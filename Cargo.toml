@@ -1,0 +1,6 @@
+[package]
+name = "Defy27-Project-Submissions"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
