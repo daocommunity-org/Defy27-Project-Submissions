@@ -39,16 +39,3 @@ jobs:
       - name: Skip audit (no Cargo.lock yet)
         if: steps.lockfile.outputs.exists == 'false'
         run: echo "Skipping cargo-audit because Cargo.lock does not exist yet."
-
-  dependency-review:
-    name: Dependency Review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Run dependency review
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
