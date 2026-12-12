@@ -5,7 +5,9 @@ pub mod root;
 
 use axum::Router;
 
+use crate::state::AppState;
+
 /// Aggregates all v1 routes into a single router.
-pub fn router() -> Router {
+pub fn router() -> Router<AppState> {
     Router::new().merge(root::router()).merge(health::router())
 }

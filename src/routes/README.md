@@ -18,19 +18,21 @@ src/main.rs
 
 - **Exports**:
   - `pub mod v1;` — API v1 route module ([`v1/README.md`](./v1/README.md))
-  - `pub fn create_router() -> Router`
-- **What `create_router()` takes**: No arguments (`()`).
-- **What `create_router()` returns**: `axum::Router` ready to be passed to `axum::serve(listener, app)`.
-- **What `create_router()` calls**:
+  - `pub fn create_router(state: AppState) -> Router`
+- **What `create_router(state)` takes**: `state: AppState` (containing the SeaORM `DatabaseConnection` and `Config`).
+- **What `create_router(state)` returns**: `axum::Router` with `AppState` attached via `.with_state(state)`, ready for `axum::serve(listener, app)`.
+- **What `create_router(state)` calls**:
   1. `v1::root::router()` — merged at `/` so root requests hit `GET /`.
   2. `v1::health::router()` — merged at `/` so health probes hit `GET /health`.
   3. `v1::router()` — nested under `/api/v1` so all v1 routes are available under `/api/v1/*`.
 - **Usage in `src/main.rs`**:
   ```rust
-  use project_submission::routes::create_router;
+  let config = Config::from_env();
+  let db = connect_db(&config.database_url).await;
+  let state = AppState::new(db, config);
 
-  let app = create_router();
-  let listener = TcpListener::bind("0.0.0.0:3000").await.unwrap();
+  let app = create_router(state);
+  let listener = TcpListener::bind(&addr).await.unwrap();
   axum::serve(listener, app).await.unwrap();
   ```
 
