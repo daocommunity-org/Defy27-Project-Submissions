@@ -1,4 +1,5 @@
 //! API v1 request handlers.
 
+pub mod auth;
 pub mod health;
 pub mod root;
