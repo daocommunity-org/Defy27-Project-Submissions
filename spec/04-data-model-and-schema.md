@@ -3,7 +3,7 @@
 This document specifies the complete PostgreSQL logical data model, custom enum types, every table, every column's data type, nullability, default values, key/uniqueness rules, check constraints, indexes, and cross-row transactional invariants.
 
 > [!NOTE]
-> All UUID primary keys default to `gen_random_uuid()`. All timestamps use `timestamptz` stored in UTC. Case-insensitive text fields use PostgreSQL `citext`.
+> All UUID primary keys default to `gen_random_uuid()`. All timestamps use `timestamptz` stored in UTC. Case-insensitive email uniqueness is enforced via `text` + functional unique indexes on `lower(email)`.
 
 ---
 
@@ -29,12 +29,11 @@ Global verified user accounts and profile metadata. Stores no passwords or OAuth
 | Field | Data Type | Nullable | Default | Constraints / Rules | Description |
 |---|---|---|---|---|---|
 | `id` | `uuid` | No | `gen_random_uuid()` | Primary Key | System-generated user identifier |
-| `email` | `citext` | No | — | Unique | Normalized verified email; private |
+| `email` | `text` | No | — | Unique (`lower(email)`) | Normalized verified email; private |
 | `display_name` | `text` | No | — | Length 1–100 chars | Publicly projectable display name |
 | `avatar_url` | `text` | Yes | `NULL` | — | Optional profile image URL |
 | `github_url` | `text` | Yes | `NULL` | — | Optional GitHub profile URL |
 | `linkedin_url` | `text` | Yes | `NULL` | — | Optional LinkedIn profile URL |
-| `is_main_admin` | `boolean` | No | `false` | Partial Unique Index (`WHERE is_main_admin`) | Cached marker for singleton admin; never sufficient alone for auth |
 | `disabled_at` | `timestamptz` | Yes | `NULL` | — | Account disabled timestamp; `NULL` = enabled |
 | `created_at` | `timestamptz` | No | `now()` | — | Creation timestamp (UTC) |
 | `updated_at` | `timestamptz` | No | `now()` | — | Last mutation timestamp (UTC) |
@@ -54,7 +53,7 @@ Singleton persisted authorization for the main administrator, seeded offline.
 | Field | Data Type | Nullable | Default | Constraints / Rules | Description |
 |---|---|---|---|---|---|
 | `singleton` | `boolean` | No | `true` | Primary Key; `CHECK (singleton)` | Enforces at most one row globally |
-| `email` | `citext` | No | — | Unique | Approved admin email; private |
+| `email` | `text` | No | — | Unique (`lower(email)`) | Approved admin email; private |
 | `user_id` | `uuid` | Yes | `NULL` | Unique; FK → `users.id` | Bound on first authorized admin login |
 | `created_at` | `timestamptz` | No | `now()` | — | Creation timestamp (UTC) |
 | `revoked_at` | `timestamptz` | Yes | `NULL` | — | Revocation timestamp; `NULL` = active |
@@ -82,24 +81,23 @@ Opaque server-side sessions bound to explicit access authorization.
 | `user_id` | `uuid` | No | — | FK → `users.id`; Indexed | Authenticated user |
 | `token_hash` | `bytea` | No | — | Unique | SHA-256 hash of opaque session cookie token |
 | `csrf_hash` | `bytea` | No | — | — | Hash of active session-bound CSRF token |
-| `event_access_id` | `uuid` | Yes | `NULL` | FK → `event_access.id`; Partial Index (`WHERE revoked_at IS NULL`) | Event allowlist row (`NULL` for admin) |
-| `admin_access` | `boolean` | Yes | `NULL` | FK → `admin_login_allowlist.singleton` | Admin allowlist marker (`NULL` for event roles) |
+| `allowlist_id` | `uuid` | Yes | `NULL` | FK → `allowlist.id`; Partial Index (`WHERE revoked_at IS NULL`) | Allowlist row (`NULL` for admin) |
+| `admin_access` | `boolean` | Yes | `NULL` | FK → `admin_login_allowlist.singleton` | Admin allowlist marker (`NULL` for non-admin roles) |
 | `created_at` | `timestamptz` | No | `now()` | — | Creation timestamp (UTC) |
 | `expires_at` | `timestamptz` | No | — | Indexed | Absolute expiry (24h from creation) |
 | `revoked_at` | `timestamptz` | Yes | `NULL` | — | Revocation timestamp; `NULL` = active |
 
-*Table Constraint:* Exactly one of `event_access_id` or `admin_access` must be non-null (`num_nonnulls(event_access_id, admin_access) = 1`).
+*Table Constraint:* Exactly one of `allowlist_id` or `admin_access` must be non-null (`num_nonnulls(allowlist_id, admin_access) = 1`).
 
-### 2.6 `event_access`
-Event-scoped email allowlist and role appointments (may exist prior to first login).
+### 2.6 `allowlist`
+Single-event email allowlist and role appointments (may exist prior to first login).
 
 | Field | Data Type | Nullable | Default | Constraints / Rules | Description |
 |---|---|---|---|---|---|
 | `id` | `uuid` | No | `gen_random_uuid()` | Primary Key | Access entry identifier |
-| `event_id` | `uuid` | No | — | FK → `events.id`; Unique (`event_id`, `email`), Unique (`event_id`, `user_id`) | Owning event |
-| `email` | `citext` | No | — | — | Normalized approved email |
-| `role` | `platform_role` | No | — | `CHECK (role <> 'ADMIN')`; Partial Index (`event_id`, `role` `WHERE revoked_at IS NULL`) | `PARTICIPANT`, `SPONSOR`, or `OC` |
-| `user_id` | `uuid` | Yes | `NULL` | FK → `users.id` | Bound on first authorized login |
+| `email` | `text` | No | — | Unique (`lower(email)`) | Normalized approved email |
+| `role` | `platform_role` | No | — | `CHECK (role <> 'ADMIN')`; Partial Index (`role` `WHERE revoked_at IS NULL`) | `PARTICIPANT`, `SPONSOR`, or `OC` |
+| `user_id` | `uuid` | Yes | `NULL` | Unique; FK → `users.id` | Bound on first authorized login |
 | `appointed_by` | `uuid` | No | — | FK → `users.id` | Admin or OC who created entry |
 | `created_at` | `timestamptz` | No | `now()` | — | Creation timestamp (UTC) |
 | `revoked_at` | `timestamptz` | Yes | `NULL` | — | Revocation timestamp; `NULL` = active |
@@ -108,27 +106,21 @@ Event-scoped email allowlist and role appointments (may exist prior to first log
 
 ## 3. Event & Track Tables
 
-### 3.1 `events`
-Event configuration, phase windows, and policy limits.
+### 3.1 `event_settings`
+Singleton hackathon configuration, phase window, showcase release time, and team size limits.
 
 | Field | Data Type | Nullable | Default | Constraints / Rules | Description |
 |---|---|---|---|---|---|
-| `id` | `uuid` | No | `gen_random_uuid()` | Primary Key | Event identifier |
-| `slug` | `text` | No | — | Unique | URL-safe public slug |
+| `singleton` | `boolean` | No | `true` | Primary Key; `CHECK (singleton)` | Enforces single event row |
 | `name` | `text` | No | — | — | Display name |
 | `timezone` | `text` | No | `'Asia/Kolkata'` | — | IANA display timezone |
 | `rules_version` | `text` | No | — | — | Current rules version identifier |
 | `rules_markdown` | `text` | No | — | — | Event rules in Markdown |
-| `team_open` | `timestamptz` | No | — | — | Team formation window start (inclusive) |
-| `team_deadline` | `timestamptz` | No | — | `team_open < team_deadline` | Team membership cutoff (exclusive) |
-| `submission_open` | `timestamptz` | No | — | — | Submission window start (inclusive) |
-| `submission_deadline` | `timestamptz` | No | — | `submission_open < submission_deadline`, `team_deadline <= submission_deadline` | Final submission cutoff (exclusive) |
-| `review_release_at` | `timestamptz` | Yes | `NULL` | — | Earliest sponsor review release time |
+| `start_at` | `timestamptz` | No | — | — | Event start time (inclusive); teams can form, edit projects, and submit |
+| `end_at` | `timestamptz` | No | — | `start_at < end_at` | Event end time / deadline (exclusive); teams can no longer edit submissions or leave/change teams |
 | `showcase_release_at` | `timestamptz` | Yes | `NULL` | — | Earliest public showcase release time |
 | `min_team_size` | `integer` | No | `1` | `> 0` | Minimum eligible team size |
 | `max_team_size` | `integer` | No | — | `>= min_team_size` | Maximum eligible team size |
-| `max_sponsors` | `integer` | Yes | `NULL` | `>= 0` | Optional cap on sponsor applications per project |
-| `active` | `boolean` | No | `false` | Partial Unique Index (`WHERE active`) | At most one active event in UI |
 
 ### 3.2 `tracks`
 Exactly three numbered track slots per active event.
@@ -550,7 +542,7 @@ Transactional outbox for reliable email and async event dispatch.
 
 1. **OAuth & Session Binding:** Attempts are atomically consumed; access and account checks run under row locks before session issuance. Admin singleton must be active and bound to the same user; `users.is_main_admin` alone never authorizes.
 2. **Event & Track Activation:** Exactly 3 active track slots (1–3) must exist before an event can be activated. Track/prize definitions freeze once submissions open (or require audited migration). Referenced catalog items are deactivated, never deleted.
-3. **Team Leadership:** Every non-archived, non-empty team has **exactly one** `LEADER` (partial unique index enforces ≤ 1; service transactions enforce ≥ 1). Capacity and `team_deadline` are checked under lock; `UNIQUE(event_id, user_id)` prevents concurrent double-join.
+3. **Team Leadership:** Every non-archived, non-empty team has **exactly one** `LEADER` (partial unique index enforces ≤ 1; service transactions enforce ≥ 1). Capacity and `end_at` are checked under lock; `UNIQUE(event_id, user_id)` prevents concurrent double-join.
 4. **Sponsor & Award Integrity:** `sponsor_staff` must share `event_id` and `PARTICIPANT`/`SPONSOR` role consistency (`role = SPONSOR`, active allowlist). `sponsor_reviews` require an active `sponsor_category_assignments` row. Categories with existing reviews or awards cannot be removed without an audited admin operation.
 5. **Media Attachment:** `project_media.kind` must match `media_assets.kind` and `status = READY`, with `deleted_at IS NULL`. Gallery positions must be contiguous (`0..N-1`) at finalization.
 6. **Optimistic Concurrency & Immutable Snapshots:** All child-table draft edits lock `projects` (`FOR UPDATE`) and increment `revision` in the same transaction. `POST /submit` locks the same `projects` row, inserts `submissions`, `submitted_applications`, and `submission_assets` atomically, and updates `latest_submission_id`.

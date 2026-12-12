@@ -3,8 +3,8 @@
 ## 1. Event Phases & Authoritative Clock
 
 Event phases are derived from `events` timestamps stored in UTC (`timestamptz`) and displayed in `events.timezone` (default `Asia/Kolkata`):
-- **Opening timestamps** (`team_open`, `submission_open`) are **inclusive** (`now >= open`).
-- **Closing deadlines** (`team_deadline`, `submission_deadline`) are **exclusive** (`now < deadline`).
+- **Opening timestamp** (`start_at`) is **inclusive** (`now >= start_at`).
+- **Closing deadline** (`end_at`) is **exclusive** (`now < end_at`).
 - **Authoritative Clock:** Always use the **PostgreSQL database clock** (`now()`), never client clocks or uncalibrated app-server clocks.
 - **Synchronous Enforcement:** Deadline and lock checks are enforced synchronously inside write transactions. Scheduled jobs only materialize display statuses, never enforce security.
 
@@ -14,7 +14,7 @@ Event phases are derived from `events` timestamps stored in UTC (`timestamptz`) 
 
 - **Non-Destructive Resubmission:** Editing a draft after a successful submission **never** modifies or invalidates the previously submitted version.
 - **Latest Valid Pointer:** `projects.latest_submission_id` points to the latest valid immutable `submissions` row. Judges and sponsors see **only** the latest valid submitted version, never unsubmitted draft edits.
-- **Freeze at Deadline:** At `submission_deadline`, drafts with no `latest_submission_id` are ineligible. Projects with a valid prior submission remain eligible even if post-submit draft edits are incomplete.
+- **Freeze at Deadline:** At `end_at`, drafts with no `latest_submission_id` are ineligible. Projects with a valid prior submission remain eligible even if post-submit draft edits are incomplete.
 - **Disqualification:** `projects.disqualified_at` is an independent eligibility flag with an audited `disqualification_reason`, reversible by `ADMIN`. Historical snapshots remain intact.
 
 ---
@@ -43,7 +43,7 @@ Finalize the current draft into an immutable `submissions` version.
   2. Check `idempotency_keys` for `(user_id, scope, key)`:
      - Same key + identical `request_hash` → return stored `response_status` and `response_body` immediately (no duplicate version).
      - Same key + different `request_hash` → return `409 CONFLICT` (`IDEMPOTENCY_CONFLICT`).
-  3. Re-verify active `event_access`, `LEADER` role, `projects.locked_at IS NULL`, `projects.disqualified_at IS NULL`, `events.submission_open <= db_now < events.submission_deadline`, `rulesVersion == events.rules_version`, and `publicationConsent === true`.
+  3. Re-verify active `event_access`, `LEADER` role, `projects.locked_at IS NULL`, `projects.disqualified_at IS NULL`, `events.start_at <= db_now < events.end_at`, `rulesVersion == events.rules_version`, and `publicationConsent === true`.
   4. Verify `team_members` count ∈ `[min_team_size, max_team_size]`.
   5. Run full final validation across all 7 sections and verify all attached `media_assets` are `READY` and `deleted_at IS NULL`.
   6. Insert `submissions` (`version = max + 1`, versioned JSONB `snapshot`, unique `confirmation_code`), `submitted_applications`, and `submission_assets`.

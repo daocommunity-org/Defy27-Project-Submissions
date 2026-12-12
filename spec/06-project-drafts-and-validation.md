@@ -57,7 +57,6 @@ All required checks apply at **finalization (`POST /submit`)**, while type/lengt
 - `futurePlans` (`string | null`, optional): Max 2,000 chars; shown when `YES`/`MAYBE`, cleared if `NO`. Private to team, OC, and Admin.
 
 ### 2.6 Sponsor Applications (Optional)
-- Configurable cap (`events.max_sponsors`; default: no cap beyond active sponsors).
 - Each application targets one active `sponsorId` and requires at finalization:
   - `justification`: Markdown, nonblank, max 10,000 chars.
   - `sourceLinks`: 1–5 distinct HTTPS URLs.

@@ -33,7 +33,7 @@ To prevent deadlocks across concurrent transactions (finalization, team join/lea
 ### 2.2 Transaction Rules
 - **No Network I/O in Transactions:** Never hold a PostgreSQL transaction open across Google OIDC, Cloudflare R2, or email provider network calls.
 - **Retry Policy:** Transient PostgreSQL serialization (`40001`) and deadlock (`40P01`) errors are retried with bounded exponential backoff.
-- **Clock Consistency:** Deadlines (`team_deadline`, `submission_deadline`) are rechecked using the PostgreSQL `now()` clock **after** acquiring locks.
+- **Clock Consistency:** The event deadline (`end_at`) is rechecked using the PostgreSQL `now()` clock **after** acquiring locks.
 
 ---
 
