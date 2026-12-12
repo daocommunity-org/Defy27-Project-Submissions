@@ -3,7 +3,7 @@
 ## 1. Access Gating & Isolation
 
 - **Role & Assignment:** Requires active `event_access` (`role = SPONSOR`) **and** an active `sponsor_staff` row for `{sponsorId}`. Cross-sponsor access returns `403` or `404`.
-- **Review Release Gate:** All sponsor portal data (`S/overview`, `S/applications`, `S/feedback`, `S/analytics`, `S/exports`) is gated until `events.review_release_at` and after `submission_deadline` (unless explicitly released earlier by `ADMIN`).
+- **Immediate Access to Submitted Projects:** Sponsors can access the Sponsor Portal (`S/overview`, `S/applications`, `S/feedback`, `S/analytics`, `S/exports`) as soon as any team has submitted a project (no deadline gate). Teams can still edit and resubmit their project until `events.end_at`, and sponsors always see the latest submitted version.
 - **Frozen Latest Eligible Only:** Sponsors see **only** the latest eligible (`disqualified_at IS NULL`) `submissions` version — never working drafts or superseded versions.
 - **Full-Event Project Browsing + Isolated Applications:**
   - In the Sponsor Portal, sponsors have a dedicated view to browse **all** eligible submitted projects in the event with full submission details (`name`, `shortDescription`, `description`, `howItsMade`, `media`, `technologies`, `deployments`, `demoVideoUrl`, `sourceCodeUrl`, `liveDemoUrl`, `team` display names/profiles, `continuationIntent`, `futurePlans`).

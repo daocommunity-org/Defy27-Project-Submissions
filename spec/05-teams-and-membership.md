@@ -15,7 +15,7 @@
   - Every non-archived, non-empty team has **exactly one** `LEADER`.
   - A `LEADER` cannot leave while other members remain; they must transfer leadership first.
   - When the last member leaves, the team (`teams.archived_at`) and its draft are archived.
-- **Freeze Cutoff:** Team membership changes (create, join, leave, remove, archive) stop at `events.team_deadline` OR the team's first valid submission, whichever comes first. Admin may execute audited exceptional overrides without altering historical submission snapshots.
+- **Freeze Cutoff:** Team membership changes (create, join, leave, remove, archive) stop at `events.end_at` OR the team's first valid submission, whichever comes first. Admin may execute audited exceptional overrides without altering historical submission snapshots.
 - **Immediate Access Revocation:** Removed/leaving members lose project access immediately, including upload initiation.
 
 ---
@@ -24,7 +24,7 @@
 
 All team mutations execute inside a DB transaction following the global lock order:
 `event_access` → `teams` → `team_members` → `projects`.
-- Joining checks active `event_access`, `PARTICIPANT` role, `team_deadline`, team `archived_at IS NULL`, no existing submission, and `COUNT(team_members) < max_team_size` under row lock.
+- Joining checks active `event_access`, `PARTICIPANT` role, `end_at`, team `archived_at IS NULL`, no existing submission, and `COUNT(team_members) < max_team_size` under row lock.
 - Concurrent double-join by the same user or concurrent last-slot joins are serialized; exactly one succeeds, others receive `409 CONFLICT`.
 
 ---
@@ -36,7 +36,7 @@ All unsafe methods require `Cookie: __Host-hackathon_session=...`, `X-CSRF-Token
 
 ### 3.1 `POST /api/v1/events/{eventId}/teams`
 Create a new team.
-- **Access:** Active `PARTICIPANT` not currently in a team; within `[team_open, team_deadline)`.
+- **Access:** Active `PARTICIPANT` not currently in a team; within `[start_at, end_at)`.
 - **Request Body:**
   ```json
   { "name": "Team Nexus" }
@@ -73,7 +73,7 @@ Get the current participant's team, roster, and invite code.
 
 ### 3.4 `POST /api/v1/events/{eventId}/teams/join`
 Join an existing team using its invite code.
-- **Access:** `PARTICIPANT` without a team; within `[team_open, team_deadline)` and before team's first submission.
+- **Access:** `PARTICIPANT` without a team; within `[start_at, end_at)` and before team's first submission.
 - **Rate Limit:** Strictly rate-limited per user/IP to prevent invite code brute-forcing.
 - **Request Body:**
   ```json
@@ -96,14 +96,14 @@ Generate a new invite code, immediately invalidating the previous code.
 
 ### 3.7 `POST /api/v1/events/{eventId}/teams/{teamId}/leave`
 Leave the current team.
-- **Access:** Any member of `{teamId}` (if `LEADER`, allowed **only** when they are the sole remaining member). Within `[team_open, team_deadline)` and before first submission.
+- **Access:** Any member of `{teamId}` (if `LEADER`, allowed **only** when they are the sole remaining member). Within `[start_at, end_at)` and before first submission.
 - **Request Body:** Empty (`{}`).
 - **Response (`204 No Content`):** Membership removed; if last member, team and draft are archived.
 - **Errors:** `409 CONFLICT` (`LEADER_TRANSFER_REQUIRED` if leader tries to leave with other members present; or team already submitted).
 
 ### 3.8 `DELETE /api/v1/events/{eventId}/teams/{teamId}/members/{userId}`
 Remove a non-leader member from the team.
-- **Access:** `LEADER` of `{teamId}` only; within `[team_open, team_deadline)` and before first submission.
+- **Access:** `LEADER` of `{teamId}` only; within `[start_at, end_at)` and before first submission.
 - **Response (`204 No Content`):** Member removed; loses project/upload access immediately.
 - **Errors:** `409 CONFLICT` (cannot remove `LEADER`, or team already submitted), `404 NOT_FOUND`.
 
