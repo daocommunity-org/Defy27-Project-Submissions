@@ -1,7 +1,7 @@
 //! Root route definitions for API v1.
 
-use axum::routing::get;
 use axum::Router;
+use axum::routing::get;
 
 use crate::handlers::v1::root::root_handler;
 
@@ -9,4 +9,3 @@ use crate::handlers::v1::root::root_handler;
 pub fn router() -> Router {
     Router::new().route("/", get(root_handler))
 }
-

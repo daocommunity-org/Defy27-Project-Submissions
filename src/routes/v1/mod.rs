@@ -7,7 +7,5 @@ use axum::Router;
 
 /// Aggregates all v1 routes into a single router.
 pub fn router() -> Router {
-    Router::new()
-        .merge(root::router())
-        .merge(health::router())
+    Router::new().merge(root::router()).merge(health::router())
 }
