@@ -1,0 +1,51 @@
+# Routes (`src/routes/`)
+
+Top-level HTTP routing layer for the `project_submission` crate. Composes all versioned API routers into a single Axum `Router` consumed by `src/main.rs`.
+
+## Request Flow
+
+```text
+src/main.rs
+  └─ project_submission::routes::create_router()   [src/routes/mod.rs]
+       ├─ .merge(v1::root::router())               -> GET /
+       ├─ .merge(v1::health::router())             -> GET /health
+       └─ .nest("/api/v1", v1::router())           [src/routes/v1/mod.rs]
+            ├─ .merge(root::router())              -> GET /api/v1/
+            └─ .merge(health::router())            -> GET /api/v1/health
+```
+
+## Module Entry (`src/routes/mod.rs`)
+
+- **Exports**:
+  - `pub mod v1;` — API v1 route module ([`v1/README.md`](./v1/README.md))
+  - `pub fn create_router() -> Router`
+- **What `create_router()` takes**: No arguments (`()`).
+- **What `create_router()` returns**: `axum::Router` ready to be passed to `axum::serve(listener, app)`.
+- **What `create_router()` calls**:
+  1. `v1::root::router()` — merged at `/` so root requests hit `GET /`.
+  2. `v1::health::router()` — merged at `/` so health probes hit `GET /health`.
+  3. `v1::router()` — nested under `/api/v1` so all v1 routes are available under `/api/v1/*`.
+- **Usage in `src/main.rs`**:
+  ```rust
+  use project_submission::routes::create_router;
+
+  let app = create_router();
+  let listener = TcpListener::bind("0.0.0.0:3000").await.unwrap();
+  axum::serve(listener, app).await.unwrap();
+  ```
+
+## Adding a New API Version (`v2`, `v3`, ...)
+
+1. Create `src/routes/v2/` with per-resource route files and `src/routes/v2/mod.rs` exposing `pub fn router() -> Router`.
+2. Export `pub mod v2;` in `src/routes/mod.rs`.
+3. Mount it inside `create_router()`:
+   ```rust
+   pub fn create_router() -> Router {
+       Router::new()
+           .merge(v1::root::router())
+           .merge(v1::health::router())
+           .nest("/api/v1", v1::router())
+           .nest("/api/v2", v2::router())
+   }
+   ```
+4. Document the new version's endpoints in `src/routes/v2/README.md`.

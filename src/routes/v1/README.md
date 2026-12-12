@@ -1,0 +1,66 @@
+# API v1 Routes (`src/routes/v1/`)
+
+Route definitions for API version `v1`. Each resource/endpoint has its own file exposing `pub fn router() -> Router`, and `src/routes/v1/mod.rs` merges them together.
+
+---
+
+## Aggregator (`src/routes/v1/mod.rs`)
+
+- **Function**: `pub fn router() -> Router`
+- **Takes**: No arguments (`()`).
+- **Returns**: `axum::Router` containing all v1 routes.
+- **Calls**:
+  - `root::router()` (merged)
+  - `health::router()` (merged)
+- **Mounted by**: `src/routes/mod.rs` via `.nest("/api/v1", v1::router())`.
+
+---
+
+## Route Modules
+
+### 1. Root Route (`src/routes/v1/root.rs`)
+
+- **Function**: `pub fn router() -> Router`
+- **Takes**: No arguments (`()`).
+- **Returns**: `axum::Router`
+- **Registered Route**:
+  - **Method & Path**: `GET /`
+  - **Full Reachable URLs**:
+    - `GET /` (merged directly in `create_router()`)
+    - `GET /api/v1/` (nested via `v1::router()`)
+  - **Handler Called**: `crate::handlers::v1::root::root_handler`
+  - **Expected Request**: No path params, query params, or body.
+  - **Response**: `200 OK` (`text/plain; charset=utf-8`), body: `"Root Handler"`.
+
+---
+
+### 2. Health Check Route (`src/routes/v1/health.rs`)
+
+- **Function**: `pub fn router() -> Router`
+- **Takes**: No arguments (`()`).
+- **Returns**: `axum::Router`
+- **Registered Route**:
+  - **Method & Path**: `GET /health`
+  - **Full Reachable URLs**:
+    - `GET /health` (merged directly in `create_router()`)
+    - `GET /api/v1/health` (nested via `v1::router()`)
+  - **Handler Called**: `crate::handlers::v1::health::health_handler`
+  - **Expected Request**: No path params, query params, or body.
+  - **Response**: `200 OK` (`application/json`), body:
+    ```json
+    {
+      "status": "ok"
+    }
+    ```
+
+---
+
+## Adding a New v1 Route
+
+1. Create the handler in `src/handlers/v1/<resource>.rs` and export it in `src/handlers/v1/mod.rs`.
+2. Create `src/routes/v1/<resource>.rs` with `pub fn router() -> Router` mapping HTTP methods/paths to the handler(s).
+3. Export `pub mod <resource>;` in `src/routes/v1/mod.rs`.
+4. Merge or nest it inside `v1::router()` in `src/routes/v1/mod.rs`:
+   - Use `.merge(<resource>::router())` if `<resource>::router()` defines full paths (e.g. `/projects`).
+   - Use `.nest("/<resource>", <resource>::router())` if `<resource>::router()` defines relative paths (e.g. `/`, `/{id}`).
+5. Document the route's function signature, mounted paths, handler called, expected request, and response in this file.
