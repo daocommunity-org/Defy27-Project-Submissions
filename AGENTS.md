@@ -10,15 +10,33 @@
 
 ## Architecture & Conventions
 
-### 1. Strict Separation of Handlers and Routes
-- **One file per handler, one file per route**:
-  - Each endpoint handler MUST live in its own dedicated file under `src/handlers/v<N>/<resource>.rs`.
-  - Each route definition MUST live in its own dedicated file under `src/routes/v<N>/<resource>.rs`, exposing `pub fn router() -> Router`.
-- **No handler logic in routes, no route registration in handlers**:
-  - Handlers only extract HTTP inputs, invoke service/domain logic, and return HTTP responses.
+### 1. Layered Architecture & Separation of Concerns
+- **Layer flow**: `routes -> handlers -> services -> repositories -> models` (with `dto`, `errors`, `middleware`, and `utils` supporting across layers).
+- **Strict one item / one function per file (even if 10 lines)**:
+  - Every `enum`, every DTO/model `struct` (+ its `impl`), and every standalone function MUST live in its own dedicated file inside a `<module_name>/mod.rs` folder — even small 10-line helpers.
+  - Keep `mod.rs` lean: ONLY `pub mod ...;` declarations and `pub use ...;` re-exports — zero logic, structs, enums, or DB queries in `mod.rs`.
+  - Example:
+    - `src/errors/` -> `mod.rs`, `app_error.rs`, `field_error.rs`, `into_response.rs`
+    - `src/dto/v1/auth/` -> `mod.rs`, `google_callback_query.rs`, `user_dto.rs`, `me_response.rs`, `csrf_response.rs`
+    - `src/repositories/auth/users/` -> `mod.rs`, `find_by_id.rs`, `find_by_email.rs`, `insert.rs`, `update.rs`
+    - `src/services/auth/` -> `mod.rs`, `google_start.rs`, `google_callback.rs`, `csrf.rs`, `logout.rs`, `logout_all.rs`
+  - Each endpoint handler MUST live in its own dedicated file under `src/handlers/v<N>/<resource>.rs` (or `src/handlers/v<N>/<domain>/<action>.rs`).
+  - Each route definition MUST live in its own dedicated file under `src/routes/v<N>/<resource>.rs`, exposing `pub fn router() -> Router<AppState>`.
+- **Thin handlers, isolated DB/business logic**:
+  - Handlers only extract HTTP inputs (`State`, `AuthContext`, `ValidatedJson<T>`, `Query`, `Path`, `CookieJar`), call `services::*`, and return `AppResult<impl IntoResponse>`.
+  - Services (`src/services/`) own business logic, transactions, and domain rules.
+  - Repositories (`src/repositories/`) own SeaORM queries and mutations.
+  - DTOs (`src/dto/v<N>/`) own request/response structs (`#[serde(rename_all = "camelCase")]`, `#[serde(deny_unknown_fields)]` + `validator::Validate` for write payloads).
   - Routes only map HTTP methods/paths to handler functions.
 
-### 2. Versioned Router Composition
+### 2. Error Handling & Payload Validation
+- **Centralized Error Type (`src/errors/mod.rs`)**: All fallible handlers and services MUST return `AppResult<T>` (`Result<T, AppError>`). `AppError` implements `IntoResponse` and emits the uniform JSON envelope:
+  `{"error":{"code":"...","message":"...","fields":[...]}}` (never leaking raw SQL/internal errors).
+- **Custom Payload Validator (`src/middleware/validate.rs`)**: Use `ValidatedJson<T>` instead of raw `axum::Json<T>` on validated write endpoints:
+  - Deserialization / unknown-field rejections -> `400 BAD_REQUEST`
+  - `validator::Validate` failures -> `422 VALIDATION_FAILED` with structured `fields[]` (`path`, `code`, `message`).
+
+### 3. Versioned Router Composition
 - **Per-version aggregation**: `src/routes/v1/mod.rs` exports all v1 route modules and merges/nests them into `pub fn router() -> Router`.
 - **Top-level composition**: `src/routes/mod.rs` exports `pub fn create_router() -> Router`, which merges top-level endpoints (e.g. `/` and `/health`) and nests versioned routers (e.g. `.nest("/api/v1", v1::router())`, and future `.nest("/api/v2", v2::router())`, `/api/v3`, etc.).
 - **Clean entrypoint**: `src/main.rs` should stay minimal — import `project_submission::routes::create_router`, bind `TcpListener`, and call `axum::serve(listener, app)`. Do not add extra middleware/tracing/logging setup to `main.rs` unless explicitly requested.

@@ -12,6 +12,7 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
 - **Calls**:
   - `root::router()` (merged)
   - `health::router()` (merged)
+  - `auth::router()` (nested at `/auth` — see [`auth/README.md`](./auth/README.md))
 - **Mounted by**: `src/routes/mod.rs` via `.nest("/api/v1", v1::router())`.
 
 ---
