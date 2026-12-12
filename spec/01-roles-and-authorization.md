@@ -8,7 +8,7 @@ The platform defines exactly **four** authenticated platform roles (`platform_ro
 |---|---|---|
 | `PARTICIPANT` | Event-scoped | Allowlisted hackathon builder. Can form/join one team per event, edit their team's project draft, upload media, and submit sponsor applications. |
 | `SPONSOR` | Event-scoped + Organization-assigned | Allowlisted sponsor representative. Must have at least one active `sponsor_staff` assignment to view or judge that sponsor's submitted applications. |
-| `OC` | Event-scoped | Organizing Committee member. Operational access to participant allowlist management and read-only event-wide visibility into teams, projects, and submissions. |
+| `OC` | Event-scoped | Organizing Committee member. Can manage `PARTICIPANT` and `SPONSOR` allowlists, assign/unassign sponsor staff, and has read-only event-wide visibility into teams, projects, and submissions. |
 | `ADMIN` | Global (Singleton) | Main platform administrator. Bootstrapped offline; manages events, tracks, sponsors, prizes, deadlines, role appointments, disqualifications, publications, awards, and audited overrides. |
 
 ### Special Classifications
@@ -27,13 +27,14 @@ The platform defines exactly **four** authenticated platform roles (`platform_ro
 | Rename team, rotate invite, remove member, transfer leadership | No | Yes | No | No | Audited override only |
 | Edit own project, upload media, apply for sponsors | Yes | Yes | No | No | Audited correction policy only |
 | Finalize / resubmit project | No | Yes | No | No | No (no impersonation) |
-| View final submissions | Own | Own | Assigned sponsor applications only | Event-wide | All |
+| View final submissions | Own | Own | All eligible submitted projects (full details) + own sponsor applications | Event-wide | All |
 | View sponsor feedback / rating | Own | Own | Assigned sponsor only (after release) | Event-wide | All |
 | Export sponsor applications | No | No | Assigned sponsor only | Yes | Yes |
 | Manage participants & operational teams | No | No | No | Yes (participant scope) | Yes |
 | Manage tracks, sponsors, prize definitions, event deadlines | No | No | No | Read-only | Yes |
-| Appoint / revoke `OC` and `SPONSOR` accounts | No | No | No | No | Yes |
-| Manage participant allowlist (list, add, import, edit unbound email, revoke, restore) | No | No | No | Yes | Yes |
+| Assign / unassign `SPONSOR` staff to sponsor organizations | No | No | No | Yes | Yes |
+| Appoint / revoke `OC` accounts | No | No | No | No | Yes |
+| Manage `PARTICIPANT` & `SPONSOR` allowlists (list, add, import, edit unbound email, revoke, restore) | No | No | No | Yes | Yes |
 | Publish / unpublish showcase and award winners | No | No | No | No | Yes |
 | Assign sponsor prize categories | No | No | Assigned sponsor only | No | Audited override |
 | Submit sponsor judging scores | No | No | Assigned sponsor only | No | Read / audited override |
@@ -51,13 +52,14 @@ The platform defines exactly **four** authenticated platform roles (`platform_ro
 - Admin allowlist rotation or recovery is offline-only, audited, and must revoke all existing admin sessions.
 
 ### 3.2 OC Boundaries
-- Restricted to their assigned event and to `PARTICIPANT` allowlist entries.
-- **Cannot** appoint roles (`OC` or `SPONSOR`), modify `ADMIN`/`SPONSOR`/`OC` allowlist entries, publish/unpublish showcase projects, alter judging results, or execute team/submission overrides.
+- Restricted to their assigned event and to `PARTICIPANT` and `SPONSOR` allowlist entries (plus assigning/unassigning `SPONSOR` staff to existing sponsor organizations).
+- **Cannot** appoint/revoke `OC` or `ADMIN` accounts, modify `ADMIN` or `OC` allowlist entries, create/edit/delete sponsors, prizes, tracks, or deadlines, publish/unpublish showcase projects or awards, alter judging results, or execute team/submission overrides.
 
 ### 3.3 Sponsor Boundaries
 - Must hold an active `event_access` row with `role = SPONSOR` **and** at least one active `sponsor_staff` assignment.
 - Removing a sponsor user's last active `sponsor_staff` assignment immediately revokes their active sessions.
-- Cannot view draft projects, draft sponsor feedback, other sponsors' applications, or unsubmitted edits.
+- Has a separate Sponsor Portal view to browse **all** eligible submitted projects (full project details: info, media, technologies, deployments, video, team display names/profiles, `continuationIntent`/`futurePlans`), plus view/judge applications addressed to their own sponsor organization.
+- **Never** sees participant email addresses, working drafts, unsubmitted edits, or other sponsors' private applications/feedback.
 - Cannot edit participant answers or appoint other sponsor staff.
 
 ### 3.4 General Enforcement Rules

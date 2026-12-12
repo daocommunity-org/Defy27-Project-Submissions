@@ -87,9 +87,9 @@ CI Checks: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D wa
 | Sponsor loses last assignment | Session revoked; next login denied |
 | Restore revoked email | Old session remains revoked; fresh OAuth required |
 | Concurrent first login and revocation | Serialized by access-row lock; no usable unauthorized session |
-| Admin appoints sponsor before login | Sponsor signs in with correct assignment |
-| OC attempts to appoint sponsor/OC | `403 Forbidden` |
-| OC adds/imports/corrects/revokes/restores participant allowlist in own event | Allowed and audited; immediately enforced |
+| Admin or OC appoints sponsor before login | Sponsor signs in with correct assignment |
+| OC attempts to appoint `OC` | `403 Forbidden` |
+| OC adds/imports/corrects/revokes/restores `PARTICIPANT` or `SPONSOR` allowlist in own event | Allowed and audited; immediately enforced |
 | OC edits privileged allowlist entry or another event | `403 Forbidden` |
 | Admin or OC corrects an already bound participant email | `409 Conflict` |
 | Concurrent email correction and first OAuth login | Serialized by access-row lock; no identity reassignment |
@@ -110,7 +110,8 @@ CI Checks: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D wa
 | Non-blockchain project selects `usesBlockchain: false` | Valid |
 | Sponsor A incomplete and Sponsor B complete | Finalization blocked until A is completed or removed |
 | Rating missing, `0`, fractional, or `> 10` | Invalid (`422`) |
-| Sponsor A reads Sponsor B application or media | Denied (`403`/`404`) |
+| Sponsor A reads Sponsor B application/feedback | Denied (`403`/`404`) |
+| Sponsor A browses all eligible submitted projects (full project details) | Allowed; never includes participant emails or Sponsor B feedback |
 | Invalid YouTube URL or missing video URL | Submission blocked (`422`) |
 | Two editors use same revision | One succeeds; stale writer gets `409 Conflict` |
 | Duplicate submit with same `Idempotency-Key` | Returns original confirmation; only one version created |
