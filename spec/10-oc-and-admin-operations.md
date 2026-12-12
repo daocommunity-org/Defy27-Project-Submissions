@@ -44,9 +44,9 @@ All require `{ "reason": "..." }` in body and write `audit_logs`:
 - `PATCH A/sponsors/{sponsorId}` (`ADMIN`): Update or deactivate sponsor → `200 OK`.
 - `POST A/sponsors/{sponsorId}/prizes` (`ADMIN`): Create sponsor prize → `201 Created`.
 - `PATCH A/sponsors/{sponsorId}/prizes/{prizeId}` (`ADMIN`): Update or deactivate prize → `200 OK`.
-- `GET A/sponsors/{sponsorId}/staff` (`ADMIN`): `200 OK` assigned users and invited emails.
-- `PUT A/sponsors/{sponsorId}/staff/{accessId}` (`ADMIN`): Assign sponsor account (works pre-login via `accessId`) → `200 OK`.
-- `DELETE A/sponsors/{sponsorId}/staff/{accessId}` (`ADMIN`): Revoke assignment (revokes sessions if last active assignment) → `204 No Content`.
+- `GET A/sponsors/{sponsorId}/staff` (`OC`/`ADMIN`): `200 OK` assigned users and invited emails.
+- `PUT A/sponsors/{sponsorId}/staff/{accessId}` (`OC`/`ADMIN`): Assign sponsor account (works pre-login via `accessId`) → `200 OK`.
+- `DELETE A/sponsors/{sponsorId}/staff/{accessId}` (`OC`/`ADMIN`): Revoke assignment (revokes sessions if last active assignment) → `204 No Content`.
 - `GET A/sponsors/{sponsorId}/applications` (`OC`/`ADMIN`): `200 OK` paginated submitted applications.
 - `PUT A/sponsors/{sponsorId}/applications/{applicationId}/categories` (`ADMIN`): Body `{ "prizeIds": [...], "reason": "..." }` → `200 OK` (audited override).
 - `GET A/sponsors/{sponsorId}/analytics` (`OC`/`ADMIN`): `200 OK` counts and feedback/rating statistics.
@@ -57,8 +57,8 @@ All require `{ "reason": "..." }` in body and write `audit_logs`:
 - `PUT A/projects/{projectId}/publication` (`ADMIN`): Body `{ "submissionId": "uuid", "reason": "..." }` → `200 OK` (respects `publication_consent` and eligibility; builds sanitized `publications` projection & `search_document`).
 - `DELETE A/projects/{projectId}/publication` (`ADMIN`): Body `{ "reason": "..." }` → `204 No Content` (sets `unpublished_at`).
 - `POST A/publications/bulk` (`ADMIN`): Body `{ "action": "PUBLISH" | "UNPUBLISH", "projectIds": [...], "reason": "..." }` → `202 Accepted` async job.
-- `GET A/awards` (`OC`/`ADMIN`): `200 OK` paginated awards.
-- `POST A/awards` (`ADMIN`): Body `{ "projectId", "submissionId", "trackId"?, "prizeId"?, "title", "rank"? }` (exactly one of `trackId`/`prizeId`) → `201 Created`.
+- `GET A/awards` (`OC`/`ADMIN`): `200 OK` paginated awards (clearly separated into **Track Awards** via `trackId` and **Sponsor Awards** via `prizeId`, each with `title`, `rank`, and prize amount metadata from track/sponsor prize).
+- `POST A/awards` (`ADMIN`): Body `{ "projectId", "submissionId", "trackId"?, "prizeId"?, "title", "rank"? }` (exactly one of `trackId` for Track Winner or `prizeId` for Sponsor Winner) → `201 Created`.
 - `PATCH A/awards/{awardId}` (`ADMIN`): Body `{ "title"?, "rank"?, "published"?, "reason": "..." }` → `200 OK`.
 - `DELETE A/awards/{awardId}` (`ADMIN`): Body `{ "reason": "..." }` → `204 No Content`.
 

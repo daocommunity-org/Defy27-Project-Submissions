@@ -4,7 +4,10 @@
 
 - **Role & Assignment:** Requires active `event_access` (`role = SPONSOR`) **and** an active `sponsor_staff` row for `{sponsorId}`. Cross-sponsor access returns `403` or `404`.
 - **Review Release Gate:** All sponsor portal data (`S/overview`, `S/applications`, `S/feedback`, `S/analytics`, `S/exports`) is gated until `events.review_release_at` and after `submission_deadline` (unless explicitly released earlier by `ADMIN`).
-- **Frozen Latest Eligible Only:** Sponsors see **only** the latest eligible (`disqualified_at IS NULL`) `submissions` version — never working drafts, superseded versions, or other sponsors' applications.
+- **Frozen Latest Eligible Only:** Sponsors see **only** the latest eligible (`disqualified_at IS NULL`) `submissions` version — never working drafts or superseded versions.
+- **Full-Event Project Browsing + Isolated Applications:**
+  - In the Sponsor Portal, sponsors have a dedicated view to browse **all** eligible submitted projects in the event with full submission details (`name`, `shortDescription`, `description`, `howItsMade`, `media`, `technologies`, `deployments`, `demoVideoUrl`, `sourceCodeUrl`, `liveDemoUrl`, `team` display names/profiles, `continuationIntent`, `futurePlans`).
+  - Sponsor-specific application data (`justification`, `sourceLinks`, `feedback`, `productRating`) and judging are strictly isolated to applications addressed to `{sponsorId}` — sponsors **never** see participant emails or other sponsors' applications/feedback.
 - **Category Assignment vs. Scoring:**
   - Participants select sponsors only, **never** prize categories.
   - Sponsor staff assign their own active `sponsor_prizes` categories to `submitted_applications` (`sponsor_category_assignments`), respecting `sponsors.allow_multiple_prizes`.
@@ -84,6 +87,17 @@ Submit or update a score for an assigned category (`reviewer_id` taken from sess
   ```
   *(Note: `averageProductRating` is `null` if 0 applications; `ratingHistogram` always returns all 10 buckets `1..10`.)*
 
-### 2.11 `GET /api/v1/events/{eventId}/sponsor/{sponsorId}/exports/applications`
+### 2.11 `GET /api/v1/events/{eventId}/sponsor/{sponsorId}/projects`
+Browse **all** latest eligible submitted projects in the event (full project view for sponsors).
+- **Query Params:** `q` (search), `trackId`, `appliedToUs` (`true` | `false`), `page` (default 1), `limit` (default 25, max 100).
+- **Response (`200 OK`):** Paginated list of all eligible submitted projects in `{eventId}`.
+
+### 2.12 `GET /api/v1/events/{eventId}/sponsor/{sponsorId}/projects/{projectId}`
+- **Response (`200 OK`):** Full submitted project details (info, media, technologies, deployments, video, team display names/profiles, `continuationIntent`, `futurePlans`) + `{sponsorId}`'s own application if the project applied to `{sponsorId}` (never participant emails or other sponsors' applications/feedback).
+
+### 2.13 `GET /api/v1/events/{eventId}/sponsor/{sponsorId}/projects/{projectId}/assets/{assetId}`
+- **Response (`200 OK`):** Short-lived authorized delivery URL (`Cache-Control: no-store`) for an asset referenced in that project's latest eligible submission.
+
+### 2.14 `GET /api/v1/events/{eventId}/sponsor/{sponsorId}/exports/applications`
 - **Response (`200 OK`):** `Content-Type: text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="sponsor-applications.csv"`.
 - **Security:** Escapes cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` to prevent CSV formula injection. Audited in `audit_logs`.

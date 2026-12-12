@@ -22,11 +22,11 @@ Every authenticated user must have an active persisted allowlist entry **before*
 Base prefix: `A` = `/api/v1/events/{eventId}/admin`.
 
 ### 2.1 `GET /api/v1/events/{eventId}/admin/access`
-- **Access:** `OC` (sees `PARTICIPANT` rows only) or `ADMIN` (sees all event roles).
+- **Access:** `OC` (sees `PARTICIPANT` and `SPONSOR` rows) or `ADMIN` (sees all event roles).
 - **Headers:** `Cookie: __Host-hackathon_session=...`
 - **Query Parameters:**
   - `q` (string, optional): Case-insensitive email substring filter.
-  - `role` (`PARTICIPANT` | `SPONSOR` | `OC`, optional): Admin only; OC is implicitly filtered to `PARTICIPANT` (returns `403` if OC requests another role).
+  - `role` (`PARTICIPANT` | `SPONSOR` | `OC`, optional): `OC` may filter `PARTICIPANT` or `SPONSOR` (returns `403` if `OC` requests `OC`); `ADMIN` may filter any event role.
   - `status` (`ACTIVE` | `REVOKED`, optional)
   - `registered` (`true` | `false`, optional): `true` if `user_id IS NOT NULL`, `false` if unbound.
   - `page` (integer ≥ 1, default `1`), `limit` (integer 1–100, default `25`).
@@ -58,7 +58,7 @@ Base prefix: `A` = `/api/v1/events/{eventId}/admin`.
 
 ### 2.2 `POST /api/v1/events/{eventId}/admin/access`
 Create a single allowlist entry.
-- **Access:** `OC` (`PARTICIPANT` only) or `ADMIN` (`PARTICIPANT`, `SPONSOR`, `OC`).
+- **Access:** `OC` (`PARTICIPANT` or `SPONSOR`) or `ADMIN` (`PARTICIPANT`, `SPONSOR`, `OC`).
 - **Headers:** `Cookie`, `X-CSRF-Token`, `Origin`, `Content-Type: application/json`
 - **Request Body:**
   ```json
@@ -68,7 +68,7 @@ Create a single allowlist entry.
   }
   ```
 - **Response (`201 Created`):** Returns the created `event_access` object. Writes `audit_logs`.
-- **Errors:** `403 FORBIDDEN` (OC attempting non-participant role), `409 CONFLICT` (email already exists in event, active or revoked), `422 VALIDATION_FAILED` (invalid email format or `ADMIN` role).
+- **Errors:** `403 FORBIDDEN` (OC attempting `OC` role), `409 CONFLICT` (email already exists in event, active or revoked), `422 VALIDATION_FAILED` (invalid email format or `ADMIN` role).
 
 ### 2.3 `POST /api/v1/events/{eventId}/admin/access/import`
 Bulk import participant emails.
@@ -110,7 +110,7 @@ Bulk import participant emails.
 
 ### 2.4 `PATCH /api/v1/events/{eventId}/admin/access/{accessId}/email`
 Correct an **unbound** (`user_id IS NULL`) allowlist email address.
-- **Access:** `OC` (active `PARTICIPANT` entries only) or `ADMIN` (any active unbound event entry, subject to sponsor assignment consistency).
+- **Access:** `OC` (active `PARTICIPANT` or `SPONSOR` entries) or `ADMIN` (any active unbound event entry, subject to sponsor assignment consistency).
 - **Headers:** `Cookie`, `X-CSRF-Token`, `Origin`, `Content-Type: application/json`
 - **Request Body:**
   ```json
@@ -146,14 +146,14 @@ Change an event allowlist entry's role.
 - **Response (`200 OK`):** Returns updated `event_access` object.
 
 ### 2.6 `POST /api/v1/events/{eventId}/admin/access/{accessId}/revoke`
-- **Access:** `OC` (`PARTICIPANT` only) or `ADMIN` (any event entry).
+- **Access:** `OC` (`PARTICIPANT` or `SPONSOR`) or `ADMIN` (any event entry).
 - **Headers:** `Cookie`, `X-CSRF-Token`, `Origin`, `Content-Type: application/json`
 - **Request Body:** `{ "reason": "Withdrew from event" }`
 - **Behavior:** Sets `revoked_at = now()`, revokes all active sessions bound to `accessId` in the same transaction, and writes `audit_logs`.
 - **Response (`200 OK`):** Returns updated `event_access` object.
 
 ### 2.7 `POST /api/v1/events/{eventId}/admin/access/{accessId}/restore`
-- **Access:** `OC` (`PARTICIPANT` only) or `ADMIN` (any event entry).
+- **Access:** `OC` (`PARTICIPANT` or `SPONSOR`) or `ADMIN` (any event entry).
 - **Headers:** `Cookie`, `X-CSRF-Token`, `Origin`, `Content-Type: application/json`
 - **Request Body:** `{ "reason": "Re-admitted by organizer" }`
 - **Behavior:** Clears `revoked_at = NULL` and writes `audit_logs`. Old revoked sessions remain invalid; user must sign in again via Google OAuth.
