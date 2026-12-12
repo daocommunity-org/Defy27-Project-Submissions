@@ -4,7 +4,8 @@ Database connection helpers using SeaORM (`sea-orm` with `sqlx-postgres`).
 
 ## Files
 
-- [`mod.rs`](./mod.rs) — Exposes `connect_db`.
+- [`mod.rs`](./mod.rs) — Lean module entry re-exporting `connect::connect_db`.
+- [`connect.rs`](./connect.rs) — Defines `connect_db`.
 
 ## `connect_db`
 

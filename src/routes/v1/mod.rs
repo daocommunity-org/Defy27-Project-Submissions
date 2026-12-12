@@ -1,5 +1,6 @@
 //! API v1 route aggregation.
 
+pub mod auth;
 pub mod health;
 pub mod root;
 
@@ -9,5 +10,8 @@ use crate::state::AppState;
 
 /// Aggregates all v1 routes into a single router.
 pub fn router() -> Router<AppState> {
-    Router::new().merge(root::router()).merge(health::router())
+    Router::new()
+        .merge(root::router())
+        .merge(health::router())
+        .nest("/auth", auth::router())
 }

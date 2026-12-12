@@ -4,4 +4,5 @@ Shared infrastructure and utility modules for `project_submission`.
 
 ## Subfolders
 
+- [`auth/`](./auth/README.md) — OAuth cryptography, cookie builders, and Google OIDC verification.
 - [`db/`](./db/README.md) — PostgreSQL / SeaORM connection pool initialization (`connect_db`).
