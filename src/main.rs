@@ -1,10 +1,19 @@
+use project_submission::config::Config;
 use project_submission::routes::create_router;
+use project_submission::state::AppState;
+use project_submission::utils::db::connect_db;
 use tokio::net::TcpListener;
 
 #[tokio::main]
 async fn main() {
-    let app = create_router();
-    let listener = TcpListener::bind("0.0.0.0:3000").await.unwrap();
+    let config = Config::from_env();
+    let db = connect_db(&config.database_url).await;
+    let addr = format!("{}:{}", config.host, config.port);
+    let state = AppState::new(db, config);
 
+    let app = create_router(state);
+    let listener = TcpListener::bind(&addr).await.unwrap();
+
+    println!("Server listening on http://{}", addr);
     axum::serve(listener, app).await.unwrap();
 }

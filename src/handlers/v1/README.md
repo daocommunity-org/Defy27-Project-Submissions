@@ -31,7 +31,7 @@ All HTTP request handlers for API version `v1`. Registered and re-exported by `s
 ## 2. Health Check Handler
 
 - **File**: [`src/handlers/v1/health.rs`](./health.rs)
-- **Function**: `pub async fn health_handler() -> (StatusCode, Json<Value>)`
+- **Function**: `pub async fn health_handler(State(state): State<AppState>) -> (StatusCode, Json<Value>)`
 - **Called by**: [`src/routes/v1/health.rs`](../../routes/v1/health.rs) on `GET /health` (mounted at `/health` and `/api/v1/health`).
 
 ### Request Expectations
@@ -40,14 +40,23 @@ All HTTP request handlers for API version `v1`. Registered and re-exported by `s
 - **Query Parameters**: None
 - **Headers**: None required
 - **Request Body**: None
+- **Extracted State**: `State(state): State<AppState>` (uses `state.db.ping().await`)
 
 ### Response Output
-- **Status Code**: `200 OK` (`axum::http::StatusCode::OK`)
+- **Status Code**: `200 OK` when the database ping succeeds, `503 Service Unavailable` when it fails
 - **Content-Type**: `application/json`
 - **Return Type**: `(StatusCode, Json<serde_json::Value>)`
-- **Body**:
+- **Body (healthy)**:
   ```json
   {
-    "status": "ok"
+    "status": "ok",
+    "database": "connected"
+  }
+  ```
+- **Body (unhealthy)**:
+  ```json
+  {
+    "status": "error",
+    "database": "disconnected"
   }
   ```

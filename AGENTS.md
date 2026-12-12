@@ -24,21 +24,21 @@
 - **Clean entrypoint**: `src/main.rs` should stay minimal — import `project_submission::routes::create_router`, bind `TcpListener`, and call `axum::serve(listener, app)`. Do not add extra middleware/tracing/logging setup to `main.rs` unless explicitly requested.
 
 ### 3. Documentation Standards
-- **Rustdoc**: Every module (`//!`) and every public item/function (`///`) under `src/handlers/` and `src/routes/` MUST have clear doc comments.
-- **Folder `README.md` files**: Maintain detailed `README.md` files in each subfolder (`src/handlers/README.md`, `src/handlers/v1/README.md`, `src/routes/README.md`, `src/routes/v1/README.md`) documenting:
-  - Exact file paths and function signatures
-  - What each route/handler expects (HTTP method, path/query params, headers, body)
-  - What it returns (status code, `Content-Type`, return type, exact response body)
-  - Which handler function each route calls and the full reachable URLs
+- **Rustdoc**: Every module (`//!`) and every public item/function (`///`) under `src/` MUST have clear doc comments.
+- **Folder `README.md` files**: Maintain detailed `README.md` files in **every** subfolder under `src/` (e.g., `src/config/README.md`, `src/utils/README.md`, `src/utils/db/README.md`, `src/handlers/README.md`, `src/handlers/v1/README.md`, `src/routes/README.md`, `src/routes/v1/README.md`) and update them whenever you add or modify code in that subfolder, documenting:
+  - Exact file paths and public function/struct signatures
+  - What each module/route/handler expects (env vars, parameters, headers, body, state)
+  - What it returns (types, status codes, `Content-Type`, exact response body)
+  - Which functions/handlers it calls and any reachable URLs
 
 ### 4. Current Endpoints (v1)
 - `GET /` and `GET /api/v1/` -> `crate::handlers::v1::root::root_handler` -> `200 OK` (`text/plain`), `"Root Handler"`
-- `GET /health` and `GET /api/v1/health` -> `crate::handlers::v1::health::health_handler` -> `200 OK` (`application/json`), `{"status":"ok"}`
+- `GET /health` and `GET /api/v1/health` -> `crate::handlers::v1::health::health_handler` -> `200 OK` (`application/json`), `{"status":"ok","database":"connected"}` (or `503 Service Unavailable` if DB ping fails)
 
 ## Verification
 
 Before finishing any code or documentation change, run:
 ```bash
-cargo check && cargo doc --no-deps
+cargo fmt --check && cargo check && cargo doc --no-deps
 ```
 Ensure zero errors and zero compiler/doc warnings.

@@ -6,9 +6,9 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
 
 ## Aggregator (`src/routes/v1/mod.rs`)
 
-- **Function**: `pub fn router() -> Router`
+- **Function**: `pub fn router() -> Router<AppState>`
 - **Takes**: No arguments (`()`).
-- **Returns**: `axum::Router` containing all v1 routes.
+- **Returns**: `axum::Router<AppState>` containing all v1 routes.
 - **Calls**:
   - `root::router()` (merged)
   - `health::router()` (merged)
@@ -20,9 +20,9 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
 
 ### 1. Root Route (`src/routes/v1/root.rs`)
 
-- **Function**: `pub fn router() -> Router`
+- **Function**: `pub fn router() -> Router<AppState>`
 - **Takes**: No arguments (`()`).
-- **Returns**: `axum::Router`
+- **Returns**: `axum::Router<AppState>`
 - **Registered Route**:
   - **Method & Path**: `GET /`
   - **Full Reachable URLs**:
@@ -36,9 +36,9 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
 
 ### 2. Health Check Route (`src/routes/v1/health.rs`)
 
-- **Function**: `pub fn router() -> Router`
+- **Function**: `pub fn router() -> Router<AppState>`
 - **Takes**: No arguments (`()`).
-- **Returns**: `axum::Router`
+- **Returns**: `axum::Router<AppState>`
 - **Registered Route**:
   - **Method & Path**: `GET /health`
   - **Full Reachable URLs**:
@@ -46,12 +46,7 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
     - `GET /api/v1/health` (nested via `v1::router()`)
   - **Handler Called**: `crate::handlers::v1::health::health_handler`
   - **Expected Request**: No path params, query params, or body.
-  - **Response**: `200 OK` (`application/json`), body:
-    ```json
-    {
-      "status": "ok"
-    }
-    ```
+  - **Response**: `200 OK` (`application/json`) with `{"status": "ok", "database": "connected"}`, or `503 Service Unavailable` with `{"status": "error", "database": "disconnected"}`.
 
 ---
 
