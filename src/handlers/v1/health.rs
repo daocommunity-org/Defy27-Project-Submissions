@@ -1,8 +1,8 @@
 //! Health check handler for API v1.
 
-use axum::http::StatusCode;
 use axum::Json;
-use serde_json::{json, Value};
+use axum::http::StatusCode;
+use serde_json::{Value, json};
 
 /// Handles `GET /health` and returns `200 OK` with `{"status": "ok"}`.
 pub async fn health_handler() -> (StatusCode, Json<Value>) {

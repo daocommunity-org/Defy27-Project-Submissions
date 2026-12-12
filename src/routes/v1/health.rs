@@ -1,7 +1,7 @@
 //! Health check route definitions for API v1.
 
-use axum::routing::get;
 use axum::Router;
+use axum::routing::get;
 
 use crate::handlers::v1::health::health_handler;
 
