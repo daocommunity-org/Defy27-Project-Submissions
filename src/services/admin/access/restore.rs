@@ -60,7 +60,7 @@ pub async fn restore_access(
         ));
     }
 
-    if auth_repo::find_active_admin_allowlist(&txn, &target.email)
+    if auth_repo::find_active_admin_allowlist_unlocked(&txn, &target.email)
         .await?
         .is_some()
     {
