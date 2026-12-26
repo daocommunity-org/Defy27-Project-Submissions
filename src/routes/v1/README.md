@@ -14,6 +14,7 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
   - `health::router()` (merged)
   - `auth::router(state)` (nested at `/auth` — see [`auth/README.md`](./auth/README.md))
   - `event::router()` (nested at `/event` — see [`event/README.md`](./event/README.md))
+  - `media::router(&state)` (mounted separately in `src/routes/mod.rs` at `/api/v1/media` with dedicated `6 MiB`/`52 MiB` limits — see [`media/README.md`](./media/README.md))
   - `admin::router(state)` (nested at `/admin` — see [`admin/README.md`](./admin/README.md))
 - **Mounted by**: `src/routes/mod.rs` via `.nest("/api/v1", v1::router(&state))`.
 

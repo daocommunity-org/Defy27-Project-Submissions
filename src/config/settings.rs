@@ -41,6 +41,27 @@ pub struct Config {
     /// Whether auth cookies require HTTPS (`COOKIE_SECURE`, defaults to `true`; set `false` for local HTTP).
     #[serde(default = "default_cookie_secure")]
     pub cookie_secure: bool,
+    /// S3-compatible endpoint URL (`S3_ENDPOINT`, e.g. MinIO locally or Cloudflare R2 in production).
+    #[serde(default)]
+    pub s3_endpoint: String,
+    /// S3 signing region (`S3_REGION`, defaults to `"auto"` for Cloudflare R2).
+    #[serde(default = "default_s3_region")]
+    pub s3_region: String,
+    /// Target bucket name for uploaded images and videos (`S3_BUCKET`).
+    #[serde(default)]
+    pub s3_bucket: String,
+    /// S3 access key ID (`S3_ACCESS_KEY_ID`).
+    #[serde(default)]
+    pub s3_access_key_id: String,
+    /// S3 secret access key (`S3_SECRET_ACCESS_KEY`).
+    #[serde(default)]
+    pub s3_secret_access_key: String,
+    /// Optional public CDN/custom-domain base URL for uploaded media (`S3_PUBLIC_BASE_URL`).
+    #[serde(default)]
+    pub s3_public_base_url: String,
+    /// Whether to force path-style S3 addressing (`S3_FORCE_PATH_STYLE`, `true` for MinIO, `false` for R2).
+    #[serde(default)]
+    pub s3_force_path_style: bool,
 }
 
 impl fmt::Debug for Config {
@@ -56,6 +77,13 @@ impl fmt::Debug for Config {
             .field("frontend_origin", &self.frontend_origin)
             .field("oauth_pkce_key", &"[REDACTED]")
             .field("cookie_secure", &self.cookie_secure)
+            .field("s3_endpoint", &self.s3_endpoint)
+            .field("s3_region", &self.s3_region)
+            .field("s3_bucket", &self.s3_bucket)
+            .field("s3_access_key_id", &self.s3_access_key_id)
+            .field("s3_secret_access_key", &"[REDACTED]")
+            .field("s3_public_base_url", &self.s3_public_base_url)
+            .field("s3_force_path_style", &self.s3_force_path_style)
             .finish()
     }
 }
@@ -84,6 +112,29 @@ fn default_cookie_secure() -> bool {
     true
 }
 
+fn default_s3_region() -> String {
+    "auto".to_string()
+}
+
+fn validate_optional_http_endpoint(raw: &str, name: &str) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let parsed = Url::parse(trimmed)
+        .unwrap_or_else(|_| panic!("{name} must be a valid http:// or https:// URL"));
+    let valid_scheme = matches!(parsed.scheme(), "http" | "https");
+    let valid_host = parsed.host_str().is_some_and(|h| !h.is_empty());
+    let no_credentials = parsed.username().is_empty() && parsed.password().is_none();
+    if !valid_scheme
+        || !valid_host
+        || !no_credentials
+        || trimmed.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        panic!("{name} must be a valid http:// or https:// URL without credentials or whitespace");
+    }
+}
+
 fn validate_frontend_origin(raw: &str) {
     let parsed = Url::parse(raw).expect("FRONTEND_ORIGIN must be a valid http:// or https:// URL");
     let valid_scheme = matches!(parsed.scheme(), "http" | "https");
@@ -106,6 +157,14 @@ fn validate_frontend_origin(raw: &str) {
 }
 
 impl Config {
+    /// Returns `true` when all required S3/R2 object storage settings are configured.
+    pub fn is_storage_configured(&self) -> bool {
+        !self.s3_endpoint.trim().is_empty()
+            && !self.s3_bucket.trim().is_empty()
+            && !self.s3_access_key_id.trim().is_empty()
+            && !self.s3_secret_access_key.trim().is_empty()
+    }
+
     /// Loads `.env` (if present) and deserializes environment variables into [`Config`].
     pub fn from_env() -> Self {
         dotenvy::dotenv().ok();
@@ -113,6 +172,8 @@ impl Config {
             envy::from_env::<Config>().expect("failed to load configuration from environment");
 
         validate_frontend_origin(&config.frontend_origin);
+        validate_optional_http_endpoint(&config.s3_endpoint, "S3_ENDPOINT");
+        validate_optional_http_endpoint(&config.s3_public_base_url, "S3_PUBLIC_BASE_URL");
 
         if config.app_env == AppEnv::Production && !config.cookie_secure {
             panic!("COOKIE_SECURE must be true when APP_ENV=production");

@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 # Web & Async Runtime
-axum = "0.8.9"
+axum = { version = "0.8.9", features = ["multipart"] }
 axum-extra = { version = "0.12.6", features = ["cookie"] }
 tokio = { version = "1.54.1", features = ["full"] }
 tower = { version = "0.5.3", features = ["util"] }
@@ -30,6 +30,10 @@ sea-orm-migration = { version = "2.0.4", features = [
     "runtime-tokio-rustls",
 ] }
 
+# Object Storage (Cloudflare R2 / S3-compatible)
+aws-sdk-s3 = { version = "1", default-features = false, features = ["rt-tokio", "default-https-client"] }
+aws-credential-types = "1"
+
 # Auth, Config, Crypto & Errors
 openidconnect = "4.1.0"
 aes-gcm = "0.11.1"
@@ -46,3 +50,4 @@ uuid = { version = "1.29.3", features = ["v4", "serde"] }
 
 [dev-dependencies]
 http-body-util = "0.1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "cookies", "rustls-tls"] }

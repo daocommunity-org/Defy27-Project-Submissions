@@ -4,4 +4,5 @@ pub mod admin;
 pub mod auth;
 pub mod event;
 pub mod health;
+pub mod media;
 pub mod root;
