@@ -1,4 +1,5 @@
-//! API v1 Data Transfer Objects.
+//! API v1 request and response DTOs.
 
 pub mod admin;
 pub mod auth;
+pub mod common;

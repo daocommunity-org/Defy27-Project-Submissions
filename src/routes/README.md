@@ -13,7 +13,7 @@ src/main.rs
        │    ├─ .merge(root::router())                   -> GET /api/v1
        │    ├─ .merge(health::router())                 -> GET /api/v1/health
        │    └─ .nest("/auth", auth::router(&state))     -> /api/v1/auth/*
-       └─ apply_http_layers(router, state)              [src/middleware/http_layers.rs]
+       └─ apply_http_layers(router, state)              [src/middleware/http/apply_layers.rs]
 ```
 
 ## Module Entry (`src/routes/mod.rs`)

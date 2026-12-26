@@ -7,7 +7,7 @@ use axum::response::IntoResponse;
 use axum_extra::extract::cookie::CookieJar;
 
 use crate::errors::{AppError, AppResult};
-use crate::services::auth as auth_service;
+use crate::services::v1::auth as auth_service;
 use crate::state::AppState;
 use crate::utils::auth::cookies::{build_cookie, oauth_bind_cookie_name};
 

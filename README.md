@@ -14,15 +14,16 @@ routes -> handlers -> services -> repositories -> models
 | :--- | :--- |
 | [`src/config/`](./src/config/README.md) | Typed environment configuration (`Config::from_env()`) |
 | [`src/dto/`](./src/dto/README.md) | Versioned request and response DTOs |
-| [`src/errors/`](./src/errors/README.md) | Centralized `AppError`, `AppResult<T>`, `FieldError`, and uniform JSON error envelope |
-| [`src/handlers/`](./src/handlers/README.md) | Thin versioned Axum HTTP handlers |
-| [`src/middleware/`](./src/middleware/README.md) | `AuthContext`, reusable RBAC guards/extractors, CSRF/Origin checks, `ValidatedJson`/`Query`/`Path` |
+| [`src/errors/`](./src/errors/README.md) | Centralized `AppError`, `AppResult<T>`, `FieldError`, and shared `ErrorEnvelope`/`ErrorBody` |
+| [`src/handlers/`](./src/handlers/README.md) | Thin versioned Axum HTTP handlers (`v1/`) |
+| [`src/middleware/`](./src/middleware/README.md) | `http/`, `extractors/`, `auth/`, and `rbac/` middleware & extractors |
 | [`src/migrations/`](./src/migrations/README.md) | SeaORM SQL migrations run automatically on startup |
 | [`src/models/`](./src/models/README.md) | SeaORM entity models and PostgreSQL enum mappings |
-| [`src/repositories/`](./src/repositories/README.md) | Database queries and mutations (generic over `ConnectionTrait`) |
-| [`src/routes/`](./src/routes/README.md) | Versioned Axum router composition (`create_router(state)`) |
-| [`src/services/`](./src/services/README.md) | Business logic, allowlist gating, and transaction orchestration |
-| [`src/utils/`](./src/utils/README.md) | Shared DB pool and Google OIDC / cookie / crypto helpers |
+| [`src/repositories/`](./src/repositories/README.md) | Database queries and mutations (`audit/`, `auth/`, `sponsors/`) |
+| [`src/routes/`](./src/routes/README.md) | Versioned Axum router composition (`v1/`) |
+| [`src/services/`](./src/services/README.md) | Shared (`common/`) and versioned (`v1/`) business logic services |
+| [`src/state/`](./src/state/README.md) | Shared `AppState` (DB pool, `Config`, TTL-cached OIDC client) |
+| [`src/utils/`](./src/utils/README.md) | Shared `auth/`, `db/`, `serde/`, and `validation/` helpers |
 | [`tests/`](./tests/README.md) | Integration test suites (errors/validation, auth utils, repositories, HTTP routes) |
 
 Platform design specifications live in [`spec/README.md`](./spec/README.md).

@@ -10,7 +10,7 @@ use axum_extra::extract::cookie::CookieJar;
 use crate::dto::v1::auth::GoogleCallbackQuery;
 use crate::errors::{AppError, AppResult};
 use crate::models::enums::PlatformRole;
-use crate::services::auth::{self as auth_service, GoogleCallbackOutcome};
+use crate::services::v1::auth::{self as auth_service, GoogleCallbackOutcome};
 use crate::state::AppState;
 use crate::utils::auth::cookies::{build_cookie, oauth_bind_cookie_name, session_cookie_name};
 

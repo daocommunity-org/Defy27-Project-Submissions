@@ -1,9 +1,8 @@
 # Services (`src/services/`)
 
-Business logic and transaction orchestration layer.
+Business logic layer cleanly split between version-agnostic shared services and versioned API services.
 
 ## Subfolders
 
-- [`auth/`](./auth/README.md) — Google OAuth, allowlist verification, transactional `reverify_actor_role`, CSRF rotation, and session logout services.
-- [`audit/`](./audit/README.md) — `record_audit` append-only audit log writer.
-- [`admin/`](./admin/README.md) — Offline `bootstrap_admin`, simplified `sponsors` CRUD, and role-scoped `access` allowlist management.
+- [`common/`](./common/README.md) — Shared `audit`, `auth` (`reverify_actor_role`), and offline `bootstrap` services.
+- [`v1/`](./v1/README.md) — API v1 services mirroring `routes/v1`, `handlers/v1`, and `dto/v1`.

@@ -9,7 +9,7 @@ use std::process::ExitCode;
 
 use project_submission::config::Config;
 use project_submission::migrations::{Migrator, MigratorTrait};
-use project_submission::services::admin::{
+use project_submission::services::common::bootstrap::{
     BootstrapAdminOptions, BootstrapAdminOutcome, bootstrap_admin,
 };
 use project_submission::utils::db::connect_db;

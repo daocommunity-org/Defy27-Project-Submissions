@@ -10,7 +10,6 @@ pub mod import_outcome;
 pub mod import_row_result;
 pub mod list_access_query;
 pub mod list_access_response;
-pub mod reason_request;
 pub mod update_access_email_request;
 pub mod update_access_role_request;
 
@@ -24,6 +23,5 @@ pub use import_outcome::ImportOutcome;
 pub use import_row_result::ImportRowResult;
 pub use list_access_query::ListAccessQuery;
 pub use list_access_response::ListAccessResponse;
-pub use reason_request::ReasonRequest;
 pub use update_access_email_request::UpdateAccessEmailRequest;
 pub use update_access_role_request::UpdateAccessRoleRequest;

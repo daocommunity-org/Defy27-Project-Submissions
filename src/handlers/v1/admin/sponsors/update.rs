@@ -9,9 +9,8 @@ use uuid::Uuid;
 use crate::dto::v1::admin::sponsors::UpdateSponsorRequest;
 use crate::errors::AppResult;
 use crate::middleware::auth::AuthContext;
-use crate::middleware::validate::ValidatedJson;
-use crate::middleware::validated_path::ValidatedPath;
-use crate::services::admin::sponsors as sponsors_service;
+use crate::middleware::extractors::{ValidatedJson, ValidatedPath};
+use crate::services::v1::admin::sponsors as sponsors_service;
 use crate::state::AppState;
 
 /// Partially updates a sponsor organization (`ADMIN` only, CSRF-protected).

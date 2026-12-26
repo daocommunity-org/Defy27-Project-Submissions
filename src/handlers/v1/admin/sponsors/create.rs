@@ -8,8 +8,8 @@ use axum::response::IntoResponse;
 use crate::dto::v1::admin::sponsors::CreateSponsorRequest;
 use crate::errors::AppResult;
 use crate::middleware::auth::AuthContext;
-use crate::middleware::validate::ValidatedJson;
-use crate::services::admin::sponsors as sponsors_service;
+use crate::middleware::extractors::ValidatedJson;
+use crate::services::v1::admin::sponsors as sponsors_service;
 use crate::state::AppState;
 
 /// Creates a sponsor organization (`ADMIN` only, CSRF-protected).

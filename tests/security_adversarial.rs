@@ -11,7 +11,7 @@ use chrono::{Duration, Utc};
 use project_submission::config::{AppEnv, Config};
 use project_submission::errors::AppError;
 use project_submission::middleware::auth::verify_csrf_and_origin;
-use project_submission::middleware::validate::ValidatedJson;
+use project_submission::middleware::extractors::ValidatedJson;
 use project_submission::models::enums::PlatformRole;
 use project_submission::models::{sessions, users};
 use project_submission::repositories::auth as auth_repo;
@@ -139,7 +139,7 @@ async fn cors_allows_trusted_origin_and_blocks_untrusted_origin() {
 #[tokio::test]
 async fn body_limit_layer_rejects_oversized_payload_with_413() {
     let (_, _, state) = build_app().await;
-    let app = project_submission::middleware::http_layers::apply_http_layers(
+    let app = project_submission::middleware::http::apply_http_layers(
         Router::new().route(
             "/echo-body",
             post(|_body: axum::body::Bytes| async { StatusCode::OK }),
@@ -175,7 +175,7 @@ async fn body_limit_layer_rejects_oversized_payload_with_413() {
 #[tokio::test]
 async fn streaming_oversized_json_into_validated_json_returns_413_envelope() {
     let (_, _, state) = build_app().await;
-    let app = project_submission::middleware::http_layers::apply_http_layers(
+    let app = project_submission::middleware::http::apply_http_layers(
         Router::new().route("/profile", post(update_profile)),
         state,
     );

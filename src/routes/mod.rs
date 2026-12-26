@@ -4,7 +4,7 @@ pub mod v1;
 
 use axum::Router;
 
-use crate::middleware::http_layers::apply_http_layers;
+use crate::middleware::http::apply_http_layers;
 use crate::state::AppState;
 
 /// Builds the top-level application router by composing all versioned API routers,

@@ -1,5 +1,6 @@
-//! Shared utility modules.
+//! Shared utility modules (auth crypto/cookies/OIDC, DB helpers, serde helpers, validation helpers).
 
 pub mod auth;
 pub mod db;
+pub mod serde;
 pub mod validation;

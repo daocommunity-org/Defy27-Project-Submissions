@@ -17,4 +17,3 @@ One-item-per-file DTOs for `/api/v1/admin/access`.
 | [`import_access_response.rs`](./import_access_response.rs) | `ImportAccessResponse` | `{ dryRun, counts, results }` |
 | [`update_access_email_request.rs`](./update_access_email_request.rs) | `UpdateAccessEmailRequest` | `{ email, reason }` |
 | [`update_access_role_request.rs`](./update_access_role_request.rs) | `UpdateAccessRoleRequest` | `{ role, sponsorId?, reason }` |
-| [`reason_request.rs`](./reason_request.rs) | `ReasonRequest` | `{ reason }` |

@@ -1,0 +1,4 @@
+//! API v1 business logic services (mirrors `routes/v1`, `handlers/v1`, and `dto/v1`).
+
+pub mod admin;
+pub mod auth;

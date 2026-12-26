@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use validator::Validate;
 
-use crate::dto::v1::admin::nullable_string::deserialize_nullable_option;
+use crate::utils::serde::deserialize_nullable_option;
 
 /// Payload for partially updating a sponsor organization (`ADMIN` only).
 ///

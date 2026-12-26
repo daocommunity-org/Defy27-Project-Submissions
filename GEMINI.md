@@ -17,16 +17,61 @@
 
 ### 2. Implement (Libraries First & Strict Modular Architecture)
 - **Use established crates & predefined idioms first**: Maximize `tokio`, `tower`, `tower-http`, `axum`, `subtle`, and `openidconnect` primitives (`ServiceBuilder`, `CorsLayer`, `RequestBodyLimitLayer`, `TimeoutLayer`, `SetRequestIdLayer`/`PropagateRequestIdLayer`, `SetResponseHeaderLayer`, `axum::middleware::from_fn_with_state`, `FromRequest`/`FromRequestParts`, `subtle::ConstantTimeEq`) instead of hand-rolling infrastructure or crypto plumbing.
-- **Layer flow**: `routes -> handlers -> services -> repositories -> models` (with `config`, `dto`, `errors`, `middleware`, `utils`).
+- **Layer flow**: `routes -> handlers -> services -> repositories -> models` (with `config`, `state`, `dto`, `errors`, `middleware`, `utils`).
 - **One item / one function per file** (even 10 lines) inside `<module>/mod.rs` folders.
-  - Keep `mod.rs` lean: **only** `pub mod` and `pub use` re-exports — zero logic, structs, enums, or DB queries.
-- **Thin handlers**: Extract HTTP inputs (`State`, `AuthContext`, `ValidatedJson<T>`, `Query`, `Path`, `CookieJar`), call `services::*`, return `AppResult<impl IntoResponse>`. Enforce cross-cutting auth/CSRF/error rules in Tower/Axum middleware.
+  - Keep `mod.rs` lean: **only** `pub mod` and `pub use` re-exports — zero logic, structs, enums, or DB queries (except router composition `router(...)` in `routes/**/mod.rs`).
+- **Thin handlers**: Extract HTTP inputs (`State`, `AuthContext`, `ValidatedJson<T>`, `ValidatedQuery<T>`, `ValidatedPath<T>`, `CookieJar`), call `services::v1::*`, return `AppResult<impl IntoResponse>`. Enforce cross-cutting auth/RBAC/CSRF/error rules in Tower/Axum middleware.
 - **Environment-aware error handling (fail-closed) & validation**:
-  - Use `AppResult<T>` / `AppError` (`src/errors/`) emitting `{"error":{"code":"...","message":"...","fields":[...],"requestId":"..."}}`.
+  - Use `AppResult<T>` / `AppError` (`src/errors/`) emitting shared `ErrorEnvelope`/`ErrorBody`: `{"error":{"code":"...","message":"...","fields":[...],"requestId":"..."}}`.
   - Default `APP_ENV=production`: return generic, non-leaky messages (no SQL, parse internals, stack traces, or exact auth/CSRF failure hints). `APP_ENV=development` substitutes clear diagnostic messages via `format_error_response` middleware.
-  - Use `ValidatedJson<T>` (`src/middleware/validate.rs`) on write endpoints (`400 BAD_REQUEST` on parse/unknown fields, `422 VALIDATION_FAILED` with recursive `fields[]`).
+  - Use `ValidatedJson<T>`, `ValidatedQuery<T>`, and `ValidatedPath<T>` (`src/middleware/extractors/`) on endpoints (`400 BAD_REQUEST` on parse/unknown fields, `413 PAYLOAD_TOO_LARGE` on streaming limit, `422 VALIDATION_FAILED` with recursive `fields[]`).
 - **Minimal entrypoint**: Keep `src/main.rs` minimal (`Config::from_env()`, `connect_db`, `Migrator::up`, `AppState`, `create_router`, `TcpListener`, `axum::serve`).
 - **Standard audit columns on all domain tables**: Every mutable table MUST include `created_at` (`timestamptz NOT NULL DEFAULT now()`), `created_by` (`uuid REFERENCES users(id)`, nullable only for system/CLI/self-OAuth rows), `updated_at` (`timestamptz NOT NULL DEFAULT now()`), and `updated_by` (`uuid NULL REFERENCES users(id)`), updating `updated_at` and `updated_by` on every modification. (Append-only/ephemeral tables like `audit_logs`, `sessions`, and `oauth_login_attempts` keep their lifecycle timestamps and actor/user IDs.)
+
+### Canonical Directory & Versioning Layout
+
+Every file MUST live in its exact architectural home (zero loose helper files, zero misplaced utils/validators inside `dto/` or `services/`, zero duplicated structs across layers):
+
+```text
+src/
+├── bin/                   # Offline CLI binaries (e.g. bootstrap_admin.rs)
+├── config/                # AppEnv, Config::from_env()
+├── state/                 # AppState (DB pool, Config, OIDC TTL cache)
+├── errors/                # AppError, AppResult, FieldError, ErrorEnvelope/ErrorBody, DevErrorContext
+├── migrations/            # SeaORM migrations + sql/ scripts
+├── models/                # SeaORM entities + enums
+├── repositories/          # DB queries/mutations (audit/, auth/, sponsors/)
+├── middleware/
+│   ├── http/              # apply_http_layers, format_error_response, sanitize_request_id
+│   ├── extractors/        # ValidatedJson, ValidatedQuery, ValidatedPath
+│   ├── auth/              # AuthContext, verify_csrf_and_origin, require_csrf_middleware
+│   └── rbac/              # RolePolicy, check_roles, require_* guards, typed role extractors
+├── dto/
+│   └── v1/                # Versioned API DTOs (v2/, v3/ mirror this structure)
+│       ├── common/        # Shared v1 DTOs (PaginationDto, ReasonRequest)
+│       ├── auth/
+│       └── admin/         # sponsors/, access/
+├── services/
+│   ├── common/            # Version-agnostic services (audit/, auth/, bootstrap/)
+│   └── v1/                # Versioned API services (mirrors routes/v1, handlers/v1, dto/v1)
+│       ├── auth/
+│       └── admin/         # sponsors/, access/
+├── handlers/
+│   └── v1/                # Thin HTTP handlers (auth/, admin/, root, health)
+├── routes/
+│   └── v1/                # Axum route definitions (auth/, admin/, root, health)
+└── utils/
+    ├── auth/              # cookies/, crypto/, google/
+    ├── db/                # connect, escape_like, is_unique_violation
+    ├── serde/             # Reusable serde helpers (nullable_string)
+    └── validation/        # Reusable validators (http_url, optional_http_url, pagination, role_sponsor)
+```
+
+- **Strict placement guardrails**:
+  - **Versioned layers (`v1/`, `v2/`, ...)**: `routes/v1/`, `handlers/v1/`, `services/v1/`, `dto/v1/` (shared v1 DTOs go in `dto/v1/common/`).
+  - **Never** put serde/validation/utility functions inside `dto/` or `services/`.
+  - **Never** leave loose `.rs` files at `src/` root (except `main.rs`/`lib.rs`) or `src/middleware/` root.
+  - **Never** duplicate structs or helper functions across modules — extract to `errors/`, `dto/v1/common/`, `services/common/`, or `utils/`.
 
 ### 3. Threat-Model & Harden (Security First)
 - Security is the primary concern on every change.
