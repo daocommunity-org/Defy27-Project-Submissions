@@ -230,7 +230,7 @@ All responses include `Cache-Control: no-store`.
 
 #### `POST /api/v1/admin/sponsors`
 
-- **Access**: Root `ADMIN` only + CSRF (`256 KiB` body limit)
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
 - **Body**:
 
   ```json
@@ -247,7 +247,7 @@ All responses include `Cache-Control: no-store`.
 
 #### `PATCH /api/v1/admin/sponsors/{sponsor_id}`
 
-- **Access**: Root `ADMIN` only + CSRF (`256 KiB` body limit)
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
 - **Body**: Any subset of `name`, `logoUrl`, `description`, `websiteUrl` (explicit `null` clears optional fields; empty object returns `422`).
 - **Response**: `200 OK` `SponsorDto`, `404`, `409` (duplicate name), or `422`
 
@@ -287,7 +287,7 @@ All responses include `Cache-Control: no-store`.
 
 #### `PATCH /api/v1/admin/access/{access_id}`
 
-- **Access**: Root `ADMIN` only + CSRF (`256 KiB` body limit)
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
 - **Body**: `{ "role": "SPONSOR", "sponsorId": "<uuid>", "reason": "Moved to sponsor" }`
 - **Behavior**: Updates role/sponsor linkage and **immediately revokes** all active sessions for that entry.
 - **Response**: `200 OK` `AccessEntryDto`
