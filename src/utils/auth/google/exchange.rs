@@ -1,6 +1,6 @@
 //! Exchanges a Google OAuth authorization code and verifies its OIDC ID token via `openidconnect`.
 
-use openidconnect::{AuthorizationCode, PkceCodeVerifier, TokenResponse};
+use openidconnect::{AuthorizationCode, ClaimsVerificationError, PkceCodeVerifier, TokenResponse};
 
 use crate::state::AppState;
 use crate::utils::auth::google::{GoogleClaims, HashedNonceVerifier};
@@ -34,7 +34,7 @@ pub async fn exchange_and_verify_google_code(
         HashedNonceVerifier(expected_nonce_hash),
     ) {
         Ok(c) => c,
-        Err(_) => {
+        Err(ClaimsVerificationError::SignatureVerification(_)) => {
             let fresh_client = state.refresh_google_client().await?;
             id_token
                 .claims(
@@ -43,6 +43,7 @@ pub async fn exchange_and_verify_google_code(
                 )
                 .map_err(|e| format!("id_token verification failed after JWKS refresh: {e}"))?
         }
+        Err(e) => return Err(format!("id_token verification failed: {e}")),
     };
 
     if claims.email_verified() != Some(true) {
@@ -63,7 +64,11 @@ pub async fn exchange_and_verify_google_code(
     let picture = claims
         .picture()
         .and_then(|localized| localized.get(None))
-        .map(|p| p.as_str().to_string());
+        .map(|p| p.as_str().trim())
+        .filter(|p| {
+            p.starts_with("https://") && p.len() <= 2048 && !p.chars().any(char::is_control)
+        })
+        .map(str::to_string);
 
     Ok(GoogleClaims {
         issuer: claims.issuer().as_str().to_string(),

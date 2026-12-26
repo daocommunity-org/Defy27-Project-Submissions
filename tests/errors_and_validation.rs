@@ -313,3 +313,48 @@ async fn validated_json_returns_422_with_recursive_nested_fields() {
         && f["code"] == "url"
         && f["message"] == "Must be a valid URL"));
 }
+
+#[tokio::test]
+async fn validated_json_400_redacts_serde_details_in_production() {
+    let (db, _) = common::setup_test_db().await;
+    let prod_app = apply_http_layers(
+        validation_router(),
+        AppState::new(db.clone(), common::test_config_with_env(AppEnv::Production)),
+    );
+    let dev_app = apply_http_layers(
+        validation_router(),
+        AppState::new(db, common::test_config_with_env(AppEnv::Development)),
+    );
+
+    let payload = r#"{"displayName":"Alice","email":"alice@example.com","role":"ADMIN"}"#;
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/validate")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(payload))
+        .unwrap();
+    let (status, _, body) = common::send(prod_app, req).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let json = common::parse_json(&body);
+    assert_eq!(json["error"]["code"], "BAD_REQUEST");
+    assert_eq!(json["error"]["message"], "Invalid request payload");
+    assert!(!body.contains("unknown field"));
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/validate")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(payload))
+        .unwrap();
+    let (status, _, body) = common::send(dev_app, req).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let json = common::parse_json(&body);
+    assert_eq!(json["error"]["code"], "BAD_REQUEST");
+    assert!(
+        json["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("unknown field")
+    );
+}

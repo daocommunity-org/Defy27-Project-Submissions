@@ -154,8 +154,170 @@ async fn body_limit_layer_rejects_oversized_payload_with_413() {
         .header(header::CONTENT_TYPE, "application/octet-stream")
         .body(Body::from(oversized))
         .unwrap();
-    let (status, _, _) = common::send(app, req).await;
+    let (status, headers, body) = common::send(app, req).await;
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert!(
+        headers
+            .get(header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .contains("application/json")
+    );
+    let json = common::parse_json(&body);
+    assert_eq!(json["error"]["code"], "PAYLOAD_TOO_LARGE");
+    assert_eq!(
+        json["error"]["requestId"],
+        headers.get("x-request-id").unwrap().to_str().unwrap()
+    );
+}
+
+#[tokio::test]
+async fn streaming_oversized_json_into_validated_json_returns_413_envelope() {
+    let (_, _, state) = build_app().await;
+    let app = project_submission::middleware::http_layers::apply_http_layers(
+        Router::new().route("/profile", post(update_profile)),
+        state,
+    );
+
+    let chunk = format!(r#"{{"displayName":"{}"}}"#, "x".repeat(1024 * 1024 + 128));
+    let body = Body::from_stream(Body::from(chunk).into_data_stream());
+    let req = Request::builder()
+        .method("POST")
+        .uri("/profile")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(body)
+        .unwrap();
+    let (status, headers, resp_body) = common::send(app, req).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert!(
+        headers
+            .get(header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .contains("application/json")
+    );
+    let json = common::parse_json(&resp_body);
+    assert_eq!(json["error"]["code"], "PAYLOAD_TOO_LARGE");
+    assert_eq!(
+        json["error"]["requestId"],
+        headers.get("x-request-id").unwrap().to_str().unwrap()
+    );
+}
+
+#[tokio::test]
+async fn untrusted_request_id_is_sanitized_and_replaced() {
+    let (app, _, _) = build_app().await;
+
+    for bad_id in ["bad id with spaces", "a".repeat(65).as_str(), "inj/ection"] {
+        let req = Request::builder()
+            .uri("/nonexistent-route")
+            .header("x-request-id", bad_id)
+            .body(Body::empty())
+            .unwrap();
+        let (status, headers, body) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        assert!(
+            headers
+                .get(header::CONTENT_TYPE)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .contains("application/json")
+        );
+        let resp_id = headers.get("x-request-id").unwrap().to_str().unwrap();
+        assert_ne!(resp_id, bad_id);
+        assert!(Uuid::parse_str(resp_id).is_ok());
+        let json = common::parse_json(&body);
+        assert_eq!(json["error"]["code"], "NOT_FOUND");
+        assert_eq!(json["error"]["requestId"], resp_id);
+    }
+
+    let req = Request::builder()
+        .uri("/nonexistent-route")
+        .header("x-request-id", "first-valid")
+        .header("x-request-id", "second-valid")
+        .body(Body::empty())
+        .unwrap();
+    let (status, headers, body) = common::send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert!(
+        headers
+            .get(header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .contains("application/json")
+    );
+    let resp_id = headers.get("x-request-id").unwrap().to_str().unwrap();
+    assert!(Uuid::parse_str(resp_id).is_ok());
+    assert_eq!(common::parse_json(&body)["error"]["requestId"], resp_id);
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/health")
+        .body(Body::empty())
+        .unwrap();
+    let (status, headers, body) = common::send(app, req).await;
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+    assert!(
+        headers
+            .get(header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .contains("application/json")
+    );
+    assert_eq!(
+        common::parse_json(&body)["error"]["code"],
+        "METHOD_NOT_ALLOWED"
+    );
+}
+
+#[tokio::test]
+async fn callback_duplicate_query_params_redirect_safely_without_leaking_serde_error() {
+    let (app, _, _) = build_app().await;
+    let req = Request::builder()
+        .uri("/api/v1/auth/google/callback?code=a&code=b&state=s")
+        .body(Body::empty())
+        .unwrap();
+    let (status, headers, body) = common::send(app, req).await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        headers.get(header::LOCATION).unwrap().to_str().unwrap(),
+        "http://localhost:5173/login?error=LOGIN_FAILED"
+    );
+    assert!(body.is_empty());
+}
+
+#[tokio::test]
+async fn cors_preflight_allows_trusted_and_rejects_untrusted_origin() {
+    let (app, _, _) = build_app().await;
+
+    let req = Request::builder()
+        .method("OPTIONS")
+        .uri("/api/v1/auth/logout")
+        .header(header::ORIGIN, "http://localhost:5173")
+        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+        .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "x-csrf-token")
+        .body(Body::empty())
+        .unwrap();
+    let (_, headers, _) = common::send(app.clone(), req).await;
+    assert_eq!(
+        headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(),
+        "http://localhost:5173"
+    );
+
+    let req = Request::builder()
+        .method("OPTIONS")
+        .uri("/api/v1/auth/logout")
+        .header(header::ORIGIN, "https://evil.example.com")
+        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+        .body(Body::empty())
+        .unwrap();
+    let (_, headers, _) = common::send(app, req).await;
+    assert!(headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN).is_none());
 }
 
 #[tokio::test]

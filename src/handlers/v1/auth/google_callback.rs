@@ -1,5 +1,6 @@
 //! Google OAuth 2.0 / OIDC callback handler (`GET /api/v1/auth/google/callback`).
 
+use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::header::{CACHE_CONTROL, LOCATION};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
@@ -52,10 +53,14 @@ fn dashboard_path(role: PlatformRole) -> &'static str {
 pub async fn google_callback_handler(
     State(state): State<AppState>,
     jar: CookieJar,
-    Query(query): Query<GoogleCallbackQuery>,
+    query: Result<Query<GoogleCallbackQuery>, QueryRejection>,
 ) -> AppResult<Response> {
     let origin = state.config.frontend_origin.trim_end_matches('/');
     let login_err = |code: &str| format!("{origin}/login?error={code}");
+
+    let Ok(Query(query)) = query else {
+        return redirect_with_clear_bind(&state, jar, &login_err("LOGIN_FAILED"));
+    };
 
     if query.error.is_some() {
         return redirect_with_clear_bind(&state, jar, &login_err("ACCESS_DENIED"));

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode, header};
-use axum::middleware::from_fn_with_state;
+use axum::middleware::{from_fn, from_fn_with_state};
 use tower::ServiceBuilder;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::limit::RequestBodyLimitLayer;
@@ -13,6 +13,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::timeout::TimeoutLayer;
 
 use crate::middleware::error_response::format_error_response;
+use crate::middleware::sanitize_request_id::sanitize_request_id;
 use crate::state::AppState;
 
 const MAX_REQUEST_BODY_BYTES: usize = 1024 * 1024;
@@ -50,6 +51,7 @@ pub fn apply_http_layers(router: Router, state: AppState) -> Router {
         .expose_headers([x_request_id.clone(), etag]);
 
     let outer_layers = ServiceBuilder::new()
+        .layer(from_fn(sanitize_request_id))
         .layer(SetRequestIdLayer::new(
             x_request_id.clone(),
             MakeRequestUuid,
@@ -67,14 +69,14 @@ pub fn apply_http_layers(router: Router, state: AppState) -> Router {
             HeaderName::from_static("referrer-policy"),
             HeaderValue::from_static("no-referrer"),
         ))
-        .layer(cors)
+        .layer(cors);
+
+    router
+        .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY_BYTES))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             Duration::from_secs(REQUEST_TIMEOUT_SECS),
-        ));
-
-    router
+        ))
         .layer(from_fn_with_state(state, format_error_response))
-        .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY_BYTES))
         .layer(outer_layers)
 }

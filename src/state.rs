@@ -5,12 +5,13 @@ use std::time::{Duration, Instant};
 
 use openidconnect::reqwest as oidc_reqwest;
 use sea_orm::DatabaseConnection;
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 
 use crate::config::Config;
 use crate::utils::auth::google::{GoogleOidcClient, build_google_client, build_oidc_http_client};
 
 const OIDC_CACHE_TTL: Duration = Duration::from_secs(3600);
+const OIDC_MIN_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
 
 type CachedOidcClient = Arc<RwLock<Option<(GoogleOidcClient, Instant)>>>;
 
@@ -24,6 +25,7 @@ pub struct AppState {
     /// Shared SSRF-safe HTTP client for OIDC requests.
     pub oidc_http_client: oidc_reqwest::Client,
     google_oidc_client: CachedOidcClient,
+    oidc_refresh_lock: Arc<Mutex<()>>,
 }
 
 impl AppState {
@@ -35,34 +37,51 @@ impl AppState {
             config,
             oidc_http_client,
             google_oidc_client: Arc::new(RwLock::new(None)),
+            oidc_refresh_lock: Arc::new(Mutex::new(())),
         }
     }
 
     /// Lazily discovers and caches the Google OIDC client with a 1-hour TTL.
+    ///
+    /// Coalesces concurrent fetches via a refresh mutex so readers never block on network I/O.
     pub async fn google_client(&self) -> Result<GoogleOidcClient, String> {
+        if let Some((client, fetched_at)) = self.google_oidc_client.read().await.as_ref()
+            && fetched_at.elapsed() < OIDC_CACHE_TTL
         {
-            let guard = self.google_oidc_client.read().await;
-            if let Some((client, fetched_at)) = guard.as_ref()
-                && fetched_at.elapsed() < OIDC_CACHE_TTL
-            {
-                return Ok(client.clone());
-            }
+            return Ok(client.clone());
         }
 
-        let mut guard = self.google_oidc_client.write().await;
-        if let Some((client, fetched_at)) = guard.as_ref()
+        let _refresh_guard = self.oidc_refresh_lock.lock().await;
+        if let Some((client, fetched_at)) = self.google_oidc_client.read().await.as_ref()
             && fetched_at.elapsed() < OIDC_CACHE_TTL
         {
             return Ok(client.clone());
         }
 
         let client = build_google_client(&self.config, &self.oidc_http_client).await?;
+        let mut guard = self.google_oidc_client.write().await;
         *guard = Some((client.clone(), Instant::now()));
         Ok(client)
     }
 
-    /// Unconditionally refreshes the cached Google OIDC discovery metadata and JWKS.
+    /// Refreshes the cached Google OIDC discovery metadata and JWKS with cooldown coalescing.
+    ///
+    /// If the cache was already refreshed within the last 60 seconds, returns the cached client
+    /// to prevent outbound discovery/JWKS floods from repeated failing logins.
     pub async fn refresh_google_client(&self) -> Result<GoogleOidcClient, String> {
+        if let Some((client, fetched_at)) = self.google_oidc_client.read().await.as_ref()
+            && fetched_at.elapsed() < OIDC_MIN_REFRESH_INTERVAL
+        {
+            return Ok(client.clone());
+        }
+
+        let _refresh_guard = self.oidc_refresh_lock.lock().await;
+        if let Some((client, fetched_at)) = self.google_oidc_client.read().await.as_ref()
+            && fetched_at.elapsed() < OIDC_MIN_REFRESH_INTERVAL
+        {
+            return Ok(client.clone());
+        }
+
         let client = build_google_client(&self.config, &self.oidc_http_client).await?;
         let mut guard = self.google_oidc_client.write().await;
         *guard = Some((client.clone(), Instant::now()));
