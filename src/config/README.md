@@ -27,3 +27,4 @@ Typed application configuration loaded from environment variables (and `.env` lo
 - **Behavior**:
   1. Calls `dotenvy::dotenv().ok()` so `.env` is loaded in local dev without failing in production environments where `.env` is absent.
   2. Calls `envy::from_env::<Config>()` to deserialize uppercase environment variables into `Config`.
+  3. Panics if `COOKIE_SECURE=true` while `OAUTH_PKCE_KEY` is still the insecure development default.

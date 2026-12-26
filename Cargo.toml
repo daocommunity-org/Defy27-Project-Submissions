@@ -6,9 +6,8 @@ edition = "2024"
 [dependencies]
 # Web & Async Runtime
 axum = "0.8.9"
+axum-extra = { version = "0.12.6", features = ["cookie"] }
 tokio = { version = "1.54.1", features = ["full"] }
-tower = { version = "0.5.3", features = ["util"] }
-tower-http = { version = "0.7.1", features = ["cors", "trace", "request-id", "limit"] }
 
 # Serialization & Validation
 serde = { version = "1.0.230", features = ["derive"] }
@@ -29,22 +28,15 @@ sea-orm-migration = { version = "2.0.4", features = [
     "runtime-tokio-rustls",
 ] }
 
-# Observability & Errors
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt", "json"] }
+# Auth, Config, Crypto & Errors
+openidconnect = "4.1.0"
+aes-gcm = "0.11.1"
+base64 = "0.23.1"
+sha2 = "0.11.3"
+rand = "0.10.5"
+dotenvy = "0.15.7"
+envy = "0.4.2"
 thiserror = "2.0.21"
-
-# HTTP Client, Crypto & Utilities
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "form"] }
+chrono = { version = "0.4.46", features = ["serde"] }
 time = "0.3"
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
-chrono = { version = "0.4.46", features = ["serde"] }
-dotenvy = "0.15.7"
-sha2 = "0.11.3"
-hmac = "0.13.0"
-rand = "0.10.5"
-envy = "0.4.2"
-jsonwebtoken = "9.3.1"
-base64 = "0.23.1"
-aes-gcm = "0.11.1"
-axum-extra = { version = "0.12.6", features = ["cookie"] }

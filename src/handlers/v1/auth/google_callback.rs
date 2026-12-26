@@ -68,14 +68,8 @@ pub async fn google_callback_handler(
         return redirect_with_clear_bind(&state, jar, login_err("LOGIN_FAILED")).into_response();
     };
 
-    match auth_service::complete_google_callback(
-        &state.db,
-        &state.config,
-        &code,
-        &oauth_state,
-        &browser_binding,
-    )
-    .await
+    match auth_service::complete_google_callback(&state, &code, &oauth_state, &browser_binding)
+        .await
     {
         GoogleCallbackOutcome::Authorized {
             role,

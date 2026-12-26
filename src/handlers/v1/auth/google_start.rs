@@ -16,7 +16,7 @@ pub async fn google_start_handler(
     State(state): State<AppState>,
     jar: CookieJar,
 ) -> AppResult<impl IntoResponse> {
-    let start = auth_service::start_google_login(&state.db, &state.config).await?;
+    let start = auth_service::start_google_login(&state).await?;
 
     let bind_cookie = build_cookie(
         oauth_bind_cookie_name(state.config.cookie_secure),
