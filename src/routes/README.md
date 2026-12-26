@@ -6,12 +6,14 @@ Top-level HTTP routing layer for the `project_submission` crate. Composes all ve
 
 ```text
 src/main.rs
-  └─ project_submission::routes::create_router()   [src/routes/mod.rs]
-       ├─ .merge(v1::root::router())               -> GET /
-       ├─ .merge(v1::health::router())             -> GET /health
-       └─ .nest("/api/v1", v1::router())           [src/routes/v1/mod.rs]
-            ├─ .merge(root::router())              -> GET /api/v1
-            └─ .merge(health::router())            -> GET /api/v1/health
+  └─ project_submission::routes::create_router(state)   [src/routes/mod.rs]
+       ├─ .merge(v1::root::router())                    -> GET /
+       ├─ .merge(v1::health::router())                  -> GET /health
+       ├─ .nest("/api/v1", v1::router(&state))          [src/routes/v1/mod.rs]
+       │    ├─ .merge(root::router())                   -> GET /api/v1
+       │    ├─ .merge(health::router())                 -> GET /api/v1/health
+       │    └─ .nest("/auth", auth::router(&state))     -> /api/v1/auth/*
+       └─ apply_http_layers(router, state)              [src/middleware/http_layers.rs]
 ```
 
 ## Module Entry (`src/routes/mod.rs`)
@@ -38,16 +40,19 @@ src/main.rs
 
 ## Adding a New API Version (`v2`, `v3`, ...)
 
-1. Create `src/routes/v2/` with per-resource route files and `src/routes/v2/mod.rs` exposing `pub fn router() -> Router`.
+1. Create `src/routes/v2/` with per-resource route files and `src/routes/v2/mod.rs` exposing `pub fn router(state: &AppState) -> Router<AppState>`.
 2. Export `pub mod v2;` in `src/routes/mod.rs`.
-3. Mount it inside `create_router()`:
+3. Mount it inside `create_router(state)`:
    ```rust
-   pub fn create_router() -> Router {
-       Router::new()
+   pub fn create_router(state: AppState) -> Router {
+       let router = Router::new()
            .merge(v1::root::router())
            .merge(v1::health::router())
-           .nest("/api/v1", v1::router())
-           .nest("/api/v2", v2::router())
+           .nest("/api/v1", v1::router(&state))
+           .nest("/api/v2", v2::router(&state))
+           .with_state(state.clone());
+
+       apply_http_layers(router, state)
    }
    ```
 4. Document the new version's endpoints in `src/routes/v2/README.md`.

@@ -29,5 +29,6 @@ Typed application configuration loaded from environment variables (and `.env` lo
 - **Behavior**:
   1. Calls `dotenvy::dotenv().ok()` so `.env` is loaded in local dev without failing in production environments where `.env` is absent.
   2. Calls `envy::from_env::<Config>()` to deserialize uppercase environment variables into `Config`.
-  3. Validates `FRONTEND_ORIGIN` is a non-empty `http://` or `https://` origin without whitespace/control characters.
-  4. Panics if `(COOKIE_SECURE=true || APP_ENV=production)` while `OAUTH_PKCE_KEY` is empty, shorter than 32 chars, or still the insecure development default.
+  3. Parses and validates `FRONTEND_ORIGIN` via `openidconnect::url::Url` as a bare `http://` or `https://` origin (non-empty host, no userinfo, no subpath beyond `/`, no query/fragment, no whitespace/control chars).
+  4. Panics if `APP_ENV=production` and `COOKIE_SECURE=false`.
+  5. Panics if `(COOKIE_SECURE=true || APP_ENV=production)` while `OAUTH_PKCE_KEY` (trimmed) is empty, shorter than 32 chars, or still the insecure development default.

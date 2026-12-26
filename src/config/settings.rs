@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use openidconnect::url::Url;
 use serde::Deserialize;
 
 use crate::config::AppEnv;
@@ -83,6 +84,27 @@ fn default_cookie_secure() -> bool {
     true
 }
 
+fn validate_frontend_origin(raw: &str) {
+    let parsed = Url::parse(raw).expect("FRONTEND_ORIGIN must be a valid http:// or https:// URL");
+    let valid_scheme = matches!(parsed.scheme(), "http" | "https");
+    let valid_host = parsed.host_str().is_some_and(|h| !h.is_empty());
+    let no_credentials = parsed.username().is_empty() && parsed.password().is_none();
+    let no_subpath = parsed.path().is_empty() || parsed.path() == "/";
+    let no_query_or_frag = parsed.query().is_none() && parsed.fragment().is_none();
+
+    if !valid_scheme
+        || !valid_host
+        || !no_credentials
+        || !no_subpath
+        || !no_query_or_frag
+        || raw.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        panic!(
+            "FRONTEND_ORIGIN must be a bare http:// or https:// origin URL (no userinfo, path, query, or fragment)"
+        );
+    }
+}
+
 impl Config {
     /// Loads `.env` (if present) and deserializes environment variables into [`Config`].
     pub fn from_env() -> Self {
@@ -90,18 +112,17 @@ impl Config {
         let config =
             envy::from_env::<Config>().expect("failed to load configuration from environment");
 
-        let origin = config.frontend_origin.trim_end_matches('/');
-        if origin.is_empty()
-            || origin.chars().any(|c| c.is_whitespace() || c.is_control())
-            || !(origin.starts_with("http://") || origin.starts_with("https://"))
-        {
-            panic!("FRONTEND_ORIGIN must be a valid http:// or https:// origin URL");
+        validate_frontend_origin(&config.frontend_origin);
+
+        if config.app_env == AppEnv::Production && !config.cookie_secure {
+            panic!("COOKIE_SECURE must be true when APP_ENV=production");
         }
 
+        let pkce_key = config.oauth_pkce_key.trim();
         if (config.cookie_secure || config.app_env == AppEnv::Production)
-            && (config.oauth_pkce_key.is_empty()
-                || config.oauth_pkce_key == default_oauth_pkce_key()
-                || config.oauth_pkce_key.len() < 32)
+            && (pkce_key.is_empty()
+                || pkce_key == default_oauth_pkce_key()
+                || pkce_key.chars().count() < 32)
         {
             panic!(
                 "OAUTH_PKCE_KEY must be explicitly set (>= 32 chars) when COOKIE_SECURE=true or APP_ENV=production"

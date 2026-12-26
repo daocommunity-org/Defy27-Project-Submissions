@@ -2,7 +2,8 @@
 
 use axum::Json;
 use axum::extract::{Request, State};
-use axum::http::header::CONTENT_LENGTH;
+use axum::http::StatusCode;
+use axum::http::header::{CONTENT_LENGTH, CONTENT_TYPE};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
@@ -27,8 +28,9 @@ struct ErrorBody<'a> {
     request_id: Option<&'a str>,
 }
 
-/// Rewrites `AppError` responses with `requestId` and selects generic safe messages in
-/// [`AppEnv::Production`] or detailed diagnostic messages in [`AppEnv::Development`].
+/// Rewrites `AppError` responses and bare framework `404`/`405`/`408`/`413` responses with
+/// `requestId`, selecting generic safe messages in [`AppEnv::Production`] or detailed diagnostic
+/// messages in [`AppEnv::Development`].
 pub async fn format_error_response(
     State(state): State<AppState>,
     req: Request,
@@ -41,26 +43,61 @@ pub async fn format_error_response(
         .map(str::to_string);
 
     let mut response = next.run(req).await;
-    let Some(ctx) = response.extensions_mut().remove::<DevErrorContext>() else {
-        return response;
-    };
+    if let Some(ctx) = response.extensions_mut().remove::<DevErrorContext>() {
+        let message = match state.config.app_env {
+            AppEnv::Development => ctx.dev_message.as_str(),
+            AppEnv::Production => ctx.safe_message,
+        };
 
-    let message = match state.config.app_env {
-        AppEnv::Development => ctx.dev_message.as_str(),
-        AppEnv::Production => ctx.safe_message,
+        let mut headers = response.headers().clone();
+        headers.remove(CONTENT_LENGTH);
+        headers.remove(CONTENT_TYPE);
+
+        let envelope = ErrorEnvelope {
+            error: ErrorBody {
+                code: ctx.code,
+                message,
+                fields: &ctx.fields,
+                request_id: request_id.as_deref(),
+            },
+        };
+
+        return (ctx.status, headers, Json(envelope)).into_response();
+    }
+
+    let is_json = response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|ct| ct.contains("application/json"));
+    if is_json {
+        return response;
+    }
+
+    let status = response.status();
+    let (code, message) = match status {
+        StatusCode::NOT_FOUND => ("NOT_FOUND", "Resource not found"),
+        StatusCode::METHOD_NOT_ALLOWED => ("METHOD_NOT_ALLOWED", "Method not allowed"),
+        StatusCode::REQUEST_TIMEOUT => ("REQUEST_TIMEOUT", "Request timed out"),
+        StatusCode::PAYLOAD_TOO_LARGE => (
+            "PAYLOAD_TOO_LARGE",
+            "Request payload exceeds maximum allowed size",
+        ),
+        _ => return response,
     };
 
     let mut headers = response.headers().clone();
     headers.remove(CONTENT_LENGTH);
+    headers.remove(CONTENT_TYPE);
 
     let envelope = ErrorEnvelope {
         error: ErrorBody {
-            code: ctx.code,
+            code,
             message,
-            fields: &ctx.fields,
+            fields: &[],
             request_id: request_id.as_deref(),
         },
     };
 
-    (ctx.status, headers, Json(envelope)).into_response()
+    (status, headers, Json(envelope)).into_response()
 }

@@ -1,3 +1,5 @@
+//! `project_submission` backend library crate.
+
 pub mod config;
 pub mod dto;
 pub mod errors;

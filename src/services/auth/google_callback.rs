@@ -143,6 +143,12 @@ pub async fn complete_google_callback(
                 };
 
                 let (role, allowlist_id, admin_access) = if let Some(admin) = admin_entry {
+                    if auth_repo::find_active_allowlist_by_user_id(txn, user.id)
+                        .await?
+                        .is_some()
+                    {
+                        return Ok(GoogleCallbackOutcome::Denied("LOGIN_FAILED"));
+                    }
                     match admin.user_id {
                         Some(bound_id) if bound_id != user.id => {
                             return Ok(GoogleCallbackOutcome::Denied("LOGIN_FAILED"));
@@ -154,6 +160,12 @@ pub async fn complete_google_callback(
                     }
                     (PlatformRole::Admin, None, Some(true))
                 } else if let Some(entry) = event_entry {
+                    if auth_repo::find_active_admin_by_user_id(txn, user.id)
+                        .await?
+                        .is_some()
+                    {
+                        return Ok(GoogleCallbackOutcome::Denied("LOGIN_FAILED"));
+                    }
                     let entry_id = entry.id;
                     let entry_role = entry.role;
                     match entry.user_id {
