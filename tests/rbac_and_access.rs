@@ -583,6 +583,28 @@ async fn sponsors_api_enforces_admin_writes_oc_reads_and_edge_cases() {
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 
+    // Search query q > 200 chars returns 422 VALIDATION_FAILED scoped to `q`.
+    let long_q = "a".repeat(201);
+    let (status, _, body) = common::send(
+        app.clone(),
+        req_with_cookie(
+            "GET",
+            &format!("/api/v1/admin/sponsors?q={long_q}"),
+            &oc_fx.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let q_err = common::parse_json(&body);
+    assert_eq!(q_err["error"]["code"], "VALIDATION_FAILED");
+    assert!(
+        q_err["error"]["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["path"] == "q")
+    );
+
     // Invalid UUID path returns fail-closed JSON 400 envelope (no Axum plain-text leak).
     let (status, _, body) = common::send(
         app,
@@ -977,6 +999,66 @@ async fn access_api_enforces_hierarchy_sponsor_rules_revocation_and_import() {
     )
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Access search q > 200 chars returns 422 scoped to `q`.
+    let long_q = "b".repeat(201);
+    let (status, _, body) = common::send(
+        prod_app.clone(),
+        req_with_cookie(
+            "GET",
+            &format!("/api/v1/admin/access?q={long_q}"),
+            &oc_fx.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        common::parse_json(&body)["error"]["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["path"] == "q")
+    );
+
+    // Single create rejects email > 254 chars (422).
+    let long_email = format!("{}@example.com", "a".repeat(250));
+    let (status, _, _) = common::send(
+        prod_app.clone(),
+        json_req(
+            "POST",
+            "/api/v1/admin/access",
+            &oc_fx.session_token,
+            &oc_fx.csrf_token,
+            json!({ "email": &long_email, "role": "PARTICIPANT" }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Bulk import flags email > 254 chars as INVALID_EMAIL and truncates echoed string to 254 chars.
+    let (status, _, body) = common::send(
+        prod_app.clone(),
+        json_req(
+            "POST",
+            "/api/v1/admin/access/import",
+            &oc_fx.session_token,
+            &oc_fx.csrf_token,
+            json!({ "dryRun": true, "emails": [&long_email] }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let trunc_json = common::parse_json(&body);
+    assert_eq!(trunc_json["counts"]["invalidEmail"], 1);
+    assert_eq!(trunc_json["results"][0]["outcome"], "INVALID_EMAIL");
+    assert_eq!(
+        trunc_json["results"][0]["email"]
+            .as_str()
+            .unwrap()
+            .chars()
+            .count(),
+        254
+    );
 
     // Live import classifies alreadyActive cleanly.
     let (status, _, body) = common::send(

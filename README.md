@@ -27,6 +27,7 @@ routes -> handlers -> services -> repositories -> models
 | [`tests/`](./tests/README.md) | Integration test suites (errors/validation, auth utils, repositories, HTTP routes) |
 
 Platform design specifications live in [`spec/README.md`](./spec/README.md).
+The full implemented API reference (auth, pagination, body/field limits, endpoints) lives in [`docs/API.md`](./docs/API.md).
 
 ## Environment Variables
 

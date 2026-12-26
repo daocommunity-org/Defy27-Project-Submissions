@@ -608,3 +608,79 @@ async fn logout_and_logout_all_emit_cache_control_no_store() {
     assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-store");
     fx2.cleanup(&db).await;
 }
+
+#[tokio::test]
+async fn per_route_body_limits_and_callback_param_caps_are_enforced() {
+    let (app, _, _) = build_app().await;
+
+    // Body-less POST /api/v1/auth/logout enforces 4 KiB limit -> 413 JSON envelope.
+    let logout_payload = vec![b'x'; 4 * 1024 + 1];
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/logout")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::CONTENT_LENGTH, logout_payload.len())
+        .body(Body::from(logout_payload))
+        .unwrap();
+    let (status, headers, body) = common::send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    let json = common::parse_json(&body);
+    assert_eq!(json["error"]["code"], "PAYLOAD_TOO_LARGE");
+    assert_eq!(
+        json["error"]["requestId"],
+        headers.get("x-request-id").unwrap().to_str().unwrap()
+    );
+
+    // Standard JSON admin writes enforce 64 KiB limit -> 413 JSON envelope.
+    for uri in ["/api/v1/admin/sponsors", "/api/v1/admin/access"] {
+        let payload = vec![b'a'; 64 * 1024 + 1];
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::CONTENT_LENGTH, payload.len())
+            .body(Body::from(payload))
+            .unwrap();
+        let (status, _, body) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "uri={uri}");
+        assert_eq!(
+            common::parse_json(&body)["error"]["code"],
+            "PAYLOAD_TOO_LARGE"
+        );
+    }
+
+    // Bulk import enforces 512 KiB limit -> 413 JSON envelope.
+    let import_payload = vec![b'a'; 512 * 1024 + 1];
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/admin/access/import")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::CONTENT_LENGTH, import_payload.len())
+        .body(Body::from(import_payload))
+        .unwrap();
+    let (status, _, body) = common::send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(
+        common::parse_json(&body)["error"]["code"],
+        "PAYLOAD_TOO_LARGE"
+    );
+
+    // Oversized code or state on OAuth callback redirects safely to LOGIN_FAILED.
+    let long_code = "c".repeat(2049);
+    let long_state = "s".repeat(513);
+    for query in [
+        format!("code={long_code}&state=ok"),
+        format!("code=ok&state={long_state}"),
+    ] {
+        let req = Request::builder()
+            .uri(format!("/api/v1/auth/google/callback?{query}"))
+            .body(Body::empty())
+            .unwrap();
+        let (status, headers, _) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::SEE_OTHER);
+        assert_eq!(
+            headers.get(header::LOCATION).unwrap().to_str().unwrap(),
+            "http://localhost:5173/login?error=LOGIN_FAILED"
+        );
+    }
+}

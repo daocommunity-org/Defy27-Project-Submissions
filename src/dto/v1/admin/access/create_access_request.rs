@@ -10,8 +10,11 @@ use crate::models::enums::PlatformRole;
 #[derive(Debug, Deserialize, Validate)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CreateAccessRequest {
-    /// Email address to allowlist (normalized with `trim().to_lowercase()`).
-    #[validate(email(message = "Must be a valid email address"))]
+    /// Email address to allowlist (max 254 chars; normalized with `trim().to_lowercase()`).
+    #[validate(
+        length(max = 254, message = "Must be at most 254 characters"),
+        email(message = "Must be a valid email address")
+    )]
     pub email: String,
     /// Role to assign (`PARTICIPANT`, `SPONSOR`, or `OC` for `ADMIN` actors only).
     pub role: PlatformRole,
