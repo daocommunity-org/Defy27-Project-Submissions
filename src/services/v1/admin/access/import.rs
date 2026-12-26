@@ -21,6 +21,8 @@ use crate::services::common::auth::reverify_actor_role;
 use crate::state::AppState;
 use crate::utils::db::is_unique_violation;
 
+const MAX_EMAIL_CHARS: usize = 254;
+
 /// Validates, deduplicates, and optionally inserts up to 1,000 `PARTICIPANT` emails.
 pub async fn import_access(
     state: &AppState,
@@ -51,10 +53,10 @@ pub async fn import_access(
     for raw in req.emails {
         let email = raw.trim().to_lowercase();
 
-        if !email.validate_email() {
+        if email.chars().count() > MAX_EMAIL_CHARS || !email.validate_email() {
             counts.invalid_email += 1;
             results.push(ImportRowResult {
-                email,
+                email: email.chars().take(MAX_EMAIL_CHARS).collect(),
                 outcome: ImportOutcome::InvalidEmail,
             });
             continue;

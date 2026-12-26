@@ -12,11 +12,11 @@ use tower_http::request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetReques
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::timeout::TimeoutLayer;
 
+use crate::middleware::http::body_limits::MAX_GLOBAL_BODY_BYTES;
 use crate::middleware::http::error_response::format_error_response;
 use crate::middleware::http::sanitize_request_id::sanitize_request_id;
 use crate::state::AppState;
 
-const MAX_REQUEST_BODY_BYTES: usize = 1024 * 1024;
 const REQUEST_TIMEOUT_SECS: u64 = 30;
 
 /// Attaches the production `tower-http` middleware stack and environment-aware error formatter.
@@ -72,7 +72,7 @@ pub fn apply_http_layers(router: Router, state: AppState) -> Router {
         .layer(cors);
 
     router
-        .layer(RequestBodyLimitLayer::new(MAX_REQUEST_BODY_BYTES))
+        .layer(RequestBodyLimitLayer::new(MAX_GLOBAL_BODY_BYTES))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             Duration::from_secs(REQUEST_TIMEOUT_SECS),

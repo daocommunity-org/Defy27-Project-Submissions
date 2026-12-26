@@ -70,6 +70,10 @@ pub async fn google_callback_handler(
         return redirect_with_clear_bind(&state, jar, &login_err("LOGIN_FAILED"));
     };
 
+    if code.is_empty() || code.len() > 2048 || oauth_state.is_empty() || oauth_state.len() > 512 {
+        return redirect_with_clear_bind(&state, jar, &login_err("LOGIN_FAILED"));
+    }
+
     let bind_cookie_name = oauth_bind_cookie_name(state.config.cookie_secure);
     let Some(browser_binding) = jar
         .get(bind_cookie_name)

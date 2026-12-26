@@ -1,0 +1,278 @@
+# API Reference (`v1`)
+
+Complete reference for all implemented `project_submission` HTTP endpoints, authentication, pagination, input limits, and error envelopes.
+
+---
+
+## Base URL & Security Conventions
+
+- **API prefix**: `/api/v1` (root `/` and `/health` are also mounted at top level for probes).
+- **Session cookie**:
+  - Production (`COOKIE_SECURE=true`, default): `__Host-hackathon_session` (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`).
+  - Local HTTP (`COOKIE_SECURE=false`): `hackathon_session`.
+- **CSRF protection (all unsafe state-changing routes)**:
+  - Fetch a token via `GET /api/v1/auth/csrf`.
+  - Send `X-CSRF-Token: <token>` **and** a trusted `Origin` (or `Referer`) matching `FRONTEND_ORIGIN`.
+- **Standard response headers**:
+  - `X-Request-Id` (validated single ASCII `[A-Za-z0-9-]` `<= 64` bytes or server-generated UUID v4).
+  - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`.
+  - `Cache-Control: no-store` on all `/api/v1/admin/*` and session-mutating responses.
+- **CORS**: Strict allowlist for `FRONTEND_ORIGIN` with credentials enabled.
+- **Timeout**: `30s` global request timeout (`408 REQUEST_TIMEOUT`).
+- **Unknown JSON/query fields**: Rejected with `400 BAD_REQUEST` (`#[serde(deny_unknown_fields)]`).
+
+---
+
+## Standard Error Envelope
+
+All error responses (`4xx`/`5xx`, including bare `404`/`405`/`408`/`413`) return JSON:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "Request validation failed",
+    "fields": [
+      {
+        "path": "q",
+        "code": "length",
+        "message": "Must be at most 200 characters"
+      }
+    ],
+    "requestId": "9f8c2a1b-4d3e-4f5a-8b6c-1d2e3f4a5b6c"
+  }
+}
+```
+
+- `APP_ENV=production` (default, fail-closed): generic safe `message` (never leaks SQL, parse internals, stack traces, or exact CSRF/auth failure reasons).
+- `APP_ENV=development`: diagnostic `message` for local debugging.
+- `fields` is omitted when empty.
+
+---
+
+## Pagination Standard
+
+Every collection/list endpoint is paginated via query parameters and returns `{ "items": [...], "pagination": { ... } }`:
+
+| Query Param | Type | Default | Limits | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `page` | integer (`u64`) | `1` | `>= 1`, `(page - 1) * limit <= i64::MAX` | 1-based page index |
+| `limit` | integer (`u64`) | `25` | `1..=100` | Items returned per page |
+| `q` | string | omitted | `<= 200` chars | Escaped case-insensitive substring search |
+
+```json
+{
+  "items": [],
+  "pagination": {
+    "page": 1,
+    "limit": 25,
+    "totalItems": 0,
+    "totalPages": 0,
+    "hasNext": false,
+    "hasPrevious": false
+  }
+}
+```
+
+---
+
+## Input & Request Body Limits
+
+### Request Body Size Limits (`src/middleware/http/body_limits.rs`)
+
+Oversized bodies (both `Content-Length` and chunked/streaming) are rejected with `413 PAYLOAD_TOO_LARGE`:
+
+| Tier | Constant | Limit | Routes |
+| :--- | :--- | :--- | :--- |
+| Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All routes |
+| Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
+| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
+| Body-less `POST` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all` |
+
+### Per-Field Validation Caps
+
+| Field | Endpoints | Limit / Rule |
+| :--- | :--- | :--- |
+| `q` | `GET /api/v1/admin/sponsors`, `GET /api/v1/admin/access` | Max `200` chars |
+| `page` | `GET /api/v1/admin/sponsors`, `GET /api/v1/admin/access` | `>= 1`, `i64`-safe SQL `OFFSET` |
+| `limit` | `GET /api/v1/admin/sponsors`, `GET /api/v1/admin/access` | `1..=100` |
+| `name` | `POST`/`PATCH /api/v1/admin/sponsors` | `1..=120` chars (trimmed) |
+| `logoUrl` / `websiteUrl` | `POST`/`PATCH /api/v1/admin/sponsors` | Optional `http://`/`https://`, max `2048` bytes, no credentials/whitespace/control chars |
+| `description` | `POST`/`PATCH /api/v1/admin/sponsors` | Optional, max `2000` chars |
+| `email` | `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}/email` | Valid email, max `254` chars |
+| `emails` | `POST /api/v1/admin/access/import` | `1..=1000` items; each invalid if `> 254` chars or malformed (echoed output truncated to `254` chars) |
+| `reason` | `PATCH .../email`, `PATCH .../{access_id}`, `POST .../revoke`, `POST .../restore` | `1..=500` chars (trimmed non-empty) |
+| `code` / `state` | `GET /api/v1/auth/google/callback` | `1..=2048` bytes (`code`), `1..=512` bytes (`state`) |
+
+---
+
+## Endpoints
+
+### System
+
+#### `GET /` and `GET /api/v1`
+
+- **Access**: Public
+- **Response**: `200 OK` (`text/plain; charset=utf-8`), `"Root Handler"`
+
+#### `GET /health` and `GET /api/v1/health`
+
+- **Access**: Public
+- **Response**: `200 OK` (`{"status":"ok","database":"connected"}`) or `503 Service Unavailable`
+
+---
+
+### Auth & Sessions (`/api/v1/auth`)
+
+#### `GET /api/v1/auth/google/start`
+
+- **Access**: Public
+- **Response**: `302 Found` redirect to Google OIDC + `oauth_bind` cookie (`HttpOnly`, `SameSite=Lax`), or `503` if OAuth is unconfigured.
+
+#### `GET /api/v1/auth/google/callback`
+
+- **Access**: Public (requires valid `oauth_bind` cookie + matching `state`)
+- **Query Params**: `code` (`1..=2048`), `state` (`1..=512`), or `error`
+- **Response**: `303 See Other` to `<FRONTEND_ORIGIN>/<role>` with session cookie, or `<FRONTEND_ORIGIN>/login?error=ACCESS_DENIED|LOGIN_FAILED` (clears `oauth_bind`).
+
+#### `GET /api/v1/auth/me`
+
+- **Access**: Authenticated (`PARTICIPANT`, `SPONSOR`, `OC`, `ADMIN`)
+- **Response (`200 OK`)**:
+
+  ```json
+  {
+    "user": {
+      "id": "uuid",
+      "email": "alice@example.com",
+      "displayName": "Alice",
+      "avatarUrl": "https://..."
+    },
+    "role": "SPONSOR",
+    "sponsorId": "uuid"
+  }
+  ```
+
+  *(`sponsorId` is omitted for non-`SPONSOR` roles.)*
+
+#### `GET /api/v1/auth/csrf`
+
+- **Access**: Authenticated
+- **Response (`200 OK`)**: `{ "csrfToken": "<opaque-token>" }`
+
+#### `POST /api/v1/auth/logout`
+
+- **Access**: Authenticated + CSRF (`4 KiB` body limit)
+- **Response**: `204 No Content`, `Cache-Control: no-store` (revokes current session and clears cookie)
+
+#### `POST /api/v1/auth/logout-all`
+
+- **Access**: Authenticated + CSRF (`4 KiB` body limit)
+- **Response**: `204 No Content`, `Cache-Control: no-store` (revokes all sessions for the user and clears cookie)
+
+---
+
+### Admin — Sponsor Organizations (`/api/v1/admin/sponsors`)
+
+All responses include `Cache-Control: no-store`.
+
+#### `GET /api/v1/admin/sponsors`
+
+- **Access**: `OC`, `ADMIN`
+- **Query Params**: `q` (`<= 200`), `page` (default `1`), `limit` (`1..=100`, default `25`)
+- **Response (`200 OK`)**: `{ "items": [SponsorDto], "pagination": PaginationDto }`
+
+#### `GET /api/v1/admin/sponsors/{sponsor_id}`
+
+- **Access**: `OC`, `ADMIN`
+- **Response**: `200 OK` `SponsorDto`, `400 BAD_REQUEST` (invalid UUID), or `404 NOT_FOUND`
+
+#### `POST /api/v1/admin/sponsors`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**:
+
+  ```json
+  {
+    "name": "Acme Corp",
+    "logoUrl": "https://cdn.example.com/logo.png",
+    "description": "Hackathon sponsor",
+    "websiteUrl": "https://acme.example.com"
+  }
+  ```
+
+  *(Only `name` is required.)*
+- **Response**: `201 Created` `SponsorDto` (includes `createdAt`, `createdBy`, `updatedAt`, `updatedBy`)
+
+#### `PATCH /api/v1/admin/sponsors/{sponsor_id}`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: Any subset of `name`, `logoUrl`, `description`, `websiteUrl` (explicit `null` clears optional fields; empty object returns `422`).
+- **Response**: `200 OK` `SponsorDto`, `404`, `409` (duplicate name), or `422`
+
+---
+
+### Admin — Allowlist & Roles (`/api/v1/admin/access`)
+
+All responses include `Cache-Control: no-store`.
+
+#### `GET /api/v1/admin/access`
+
+- **Access**: `OC`, `ADMIN` (`OC` never sees or filters `OC` rows -> `403` on `?role=OC`)
+- **Query Params**: `q` (`<= 200`), `role` (`PARTICIPANT|SPONSOR|OC`), `status` (`ACTIVE|REVOKED`), `registered` (`true|false`), `sponsorId` (UUID), `page` (default `1`), `limit` (`1..=100`, default `25`)
+- **Response (`200 OK`)**: `{ "items": [AccessEntryDto], "pagination": PaginationDto }`
+
+#### `POST /api/v1/admin/access`
+
+- **Access**: `OC` (`PARTICIPANT`, `SPONSOR`) or `ADMIN` (`PARTICIPANT`, `SPONSOR`, `OC`) + CSRF (`64 KiB` body limit)
+- **Body**: `{ "email": "user@example.com", "role": "SPONSOR", "sponsorId": "<uuid>" }`
+  - `SPONSOR` requires an existing `sponsorId` (`422` if omitted, `404` if missing).
+  - Non-`SPONSOR` roles reject `sponsorId` (`422`).
+  - `ADMIN` role is always rejected (`422`).
+- **Response**: `201 Created` `AccessEntryDto`, `403`, `404`, `409` (duplicate or root admin email), or `422`
+
+#### `POST /api/v1/admin/access/import`
+
+- **Access**: `OC`, `ADMIN` + CSRF (`512 KiB` body limit)
+- **Body**: `{ "emails": ["a@example.com"], "dryRun": false }` (`1..=1000` emails; `PARTICIPANT` role only)
+- **Response (`200 OK`)**: `{ "dryRun": false, "counts": { ... }, "results": [{ "email": "...", "outcome": "CREATED|ALREADY_ACTIVE|DUPLICATE_INPUT|INVALID_EMAIL|REVOKED_EXISTS|ROLE_CONFLICT" }] }`
+
+#### `PATCH /api/v1/admin/access/{access_id}/email`
+
+- **Access**: `OC` (`PARTICIPANT`, `SPONSOR`) or `ADMIN` (any non-admin entry) + CSRF (`64 KiB` body limit)
+- **Body**: `{ "email": "fixed@example.com", "reason": "Typo fix" }`
+- **Rules**: Only works on **unbound** (`userId == null`) active entries (`409` if already registered, revoked, unchanged, or colliding).
+- **Response**: `200 OK` `AccessEntryDto`
+
+#### `PATCH /api/v1/admin/access/{access_id}`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: `{ "role": "SPONSOR", "sponsorId": "<uuid>", "reason": "Moved to sponsor" }`
+- **Behavior**: Updates role/sponsor linkage and **immediately revokes** all active sessions for that entry.
+- **Response**: `200 OK` `AccessEntryDto`
+
+#### `POST /api/v1/admin/access/{access_id}/revoke`
+
+- **Access**: `OC` (`PARTICIPANT`, `SPONSOR`) or `ADMIN` (any non-admin entry) + CSRF (`64 KiB` body limit)
+- **Body**: `{ "reason": "Withdrew" }`
+- **Behavior**: Soft-revokes (`revokedAt = now`) and **immediately revokes** all active sessions.
+- **Response**: `200 OK` `AccessEntryDto`
+
+#### `POST /api/v1/admin/access/{access_id}/restore`
+
+- **Access**: `OC` (`PARTICIPANT`, `SPONSOR`) or `ADMIN` (any non-admin entry) + CSRF (`64 KiB` body limit)
+- **Body**: `{ "reason": "Re-admitted" }`
+- **Behavior**: Clears `revokedAt` (previously revoked sessions remain permanently invalid).
+- **Response**: `200 OK` `AccessEntryDto`
+
+---
+
+## Offline CLI
+
+```bash
+# Seed singleton root ADMIN (idempotent for same email)
+cargo run --bin bootstrap_admin -- --email admin@example.com
+
+# Audited rotation / session reset (revokes all active admin sessions)
+cargo run --bin bootstrap_admin -- --email new-admin@example.com --rotate --reason "Handover"
+```
