@@ -1,6 +1,6 @@
 # Admin DTOs (`src/dto/v1/admin/`)
 
-Request and response DTOs for `/api/v1/admin/sponsors` and `/api/v1/admin/access`. Shared DTOs (`PaginationDto`, `ReasonRequest`) live in [`../common/`](../common/README.md), and `deserialize_nullable_option` lives in [`../../../utils/serde/`](../../../utils/serde/README.md).
+Request and response DTOs for `/api/v1/admin/sponsors`, `/api/v1/admin/access`, and `/api/v1/admin/event`. Shared DTOs (`PaginationDto`, `ReasonRequest`) live in [`../common/`](../common/README.md), and `deserialize_nullable_option` lives in [`../../../utils/serde/`](../../../utils/serde/README.md).
 
 ## Contents
 

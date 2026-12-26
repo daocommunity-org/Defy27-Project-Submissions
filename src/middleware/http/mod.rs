@@ -7,8 +7,8 @@ pub mod sanitize_request_id;
 
 pub use apply_layers::apply_http_layers;
 pub use body_limits::{
-    MAX_BULK_IMPORT_BODY_BYTES, MAX_EMPTY_POST_BODY_BYTES, MAX_GLOBAL_BODY_BYTES,
-    MAX_JSON_BODY_BYTES,
+    MAX_BULK_IMPORT_BODY_BYTES, MAX_EMPTY_POST_BODY_BYTES, MAX_EVENT_BODY_BYTES,
+    MAX_GLOBAL_BODY_BYTES, MAX_JSON_BODY_BYTES,
 };
 pub use error_response::format_error_response;
 pub use sanitize_request_id::sanitize_request_id;

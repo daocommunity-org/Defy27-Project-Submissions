@@ -12,7 +12,9 @@ use crate::models::event_settings;
 use crate::repositories::event as event_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
+use crate::services::v1::admin::event::validate_event_invariants;
 use crate::state::AppState;
+use crate::utils::validation::validate_trimmed_required;
 
 const DEFAULT_EVENT_NAME: &str = "Defy '27";
 const DEFAULT_TIMEZONE: &str = "Asia/Kolkata";
@@ -20,32 +22,6 @@ const DEFAULT_RULES_VERSION: &str = "1.0";
 const DEFAULT_RULES_MARKDOWN: &str = "";
 const DEFAULT_MIN_TEAM_SIZE: i32 = 4;
 const DEFAULT_MAX_TEAM_SIZE: i32 = 6;
-const MAX_TEAM_SIZE_CAP: i32 = 20;
-
-fn validate_trimmed_required(
-    value: Option<String>,
-    field_path: &'static str,
-    max_chars: usize,
-    fields: &mut Vec<FieldError>,
-) -> Option<String> {
-    match value {
-        Some(raw) => {
-            let trimmed = raw.trim().to_string();
-            let char_len = trimmed.chars().count();
-            if char_len == 0 || char_len > max_chars {
-                fields.push(FieldError {
-                    path: field_path.to_string(),
-                    code: "length".to_string(),
-                    message: format!("Must be between 1 and {max_chars} characters"),
-                });
-                None
-            } else {
-                Some(trimmed)
-            }
-        }
-        None => None,
-    }
-}
 
 /// Upserts or partially updates singleton `event_settings`, enforces chronological and
 /// team-size invariants, maintains audit columns, and records `EVENT_SETTINGS_CREATED`
@@ -83,7 +59,14 @@ pub async fn update_event_settings(
 
     let next_rules_markdown = match req.rules_markdown {
         Some(raw) => {
-            if raw.chars().count() > 50_000 {
+            if raw.contains('\0') {
+                fields.push(FieldError {
+                    path: "rulesMarkdown".to_string(),
+                    code: "invalid_char".to_string(),
+                    message: "Must not contain NUL bytes".to_string(),
+                });
+                None
+            } else if raw.chars().count() > 50_000 {
                 fields.push(FieldError {
                     path: "rulesMarkdown".to_string(),
                     code: "length".to_string(),
@@ -104,11 +87,14 @@ pub async fn update_event_settings(
         });
     }
 
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
     event_repo::lock_event_settings(&txn).await?;
 
     reverify_actor_role(&txn, auth, &[PlatformRole::Admin]).await?;
+
+    // Capture authoritative timestamp after acquiring the advisory lock so
+    // serialized updates keep monotonic `updated_at` and fresh `serverNow`.
+    let now = Utc::now().fixed_offset();
 
     let existing = event_repo::find_event_settings_for_update(&txn).await?;
 
@@ -121,7 +107,7 @@ pub async fn update_event_settings(
         let target_min = req.min_team_size.unwrap_or(existing.min_team_size);
         let target_max = req.max_team_size.unwrap_or(existing.max_team_size);
 
-        validate_invariants(
+        validate_event_invariants(
             target_start,
             target_end,
             target_showcase,
@@ -226,7 +212,7 @@ pub async fn update_event_settings(
         let min_team_size = req.min_team_size.unwrap_or(DEFAULT_MIN_TEAM_SIZE);
         let max_team_size = req.max_team_size.unwrap_or(DEFAULT_MAX_TEAM_SIZE);
 
-        validate_invariants(
+        validate_event_invariants(
             start_at,
             end_at,
             showcase_release_at,
@@ -289,49 +275,4 @@ pub async fn update_event_settings(
 
     txn.commit().await?;
     Ok(AdminEventSettingsDto::from_model(saved, now))
-}
-
-fn validate_invariants(
-    start_at: chrono::DateTime<chrono::FixedOffset>,
-    end_at: chrono::DateTime<chrono::FixedOffset>,
-    showcase_release_at: chrono::DateTime<chrono::FixedOffset>,
-    min_team_size: i32,
-    max_team_size: i32,
-    fields: &mut Vec<FieldError>,
-) {
-    if start_at >= end_at {
-        fields.push(FieldError {
-            path: "endAt".to_string(),
-            code: "range".to_string(),
-            message: "Must be strictly after startAt".to_string(),
-        });
-    }
-    if showcase_release_at < end_at {
-        fields.push(FieldError {
-            path: "showcaseReleaseAt".to_string(),
-            code: "range".to_string(),
-            message: "Must be on or after endAt".to_string(),
-        });
-    }
-    if !(1..=MAX_TEAM_SIZE_CAP).contains(&min_team_size) {
-        fields.push(FieldError {
-            path: "minTeamSize".to_string(),
-            code: "range".to_string(),
-            message: "Must be between 1 and 20".to_string(),
-        });
-    }
-    if !(1..=MAX_TEAM_SIZE_CAP).contains(&max_team_size) {
-        fields.push(FieldError {
-            path: "maxTeamSize".to_string(),
-            code: "range".to_string(),
-            message: "Must be between 1 and 20".to_string(),
-        });
-    }
-    if min_team_size > max_team_size {
-        fields.push(FieldError {
-            path: "maxTeamSize".to_string(),
-            code: "range".to_string(),
-            message: "Must be greater than or equal to minTeamSize".to_string(),
-        });
-    }
 }

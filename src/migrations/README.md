@@ -160,7 +160,7 @@ Adds standard audit columns (`created_at`, `created_by`, `updated_at`, `updated_
 
 Tightens constraints on the singleton `event_settings` table.
 
-- **Backfill & `NOT NULL`**: Sets `showcase_release_at = end_at` where `NULL`, then sets `showcase_release_at NOT NULL`.
-- **Chronological check**: `chk_event_settings_showcase_after_end` (`showcase_release_at >= end_at`).
+- **Backfill & `NOT NULL`**: Sets `showcase_release_at = end_at` where `NULL` (non-reversible on `down`), then sets `showcase_release_at NOT NULL`.
+- **Chronological check**: `chk_event_settings_showcase_after_end` (`showcase_release_at >= end_at`). Legacy rows violating the new checks intentionally fail migration loudly.
 - **Team-size defaults & cap**: `min_team_size DEFAULT 4`, `max_team_size DEFAULT 6`, `chk_event_settings_max_team_size_cap` (`max_team_size <= 20`).
 - **String length checks**: `name` (`1..=120` trimmed), `timezone` (`1..=64` trimmed), `rules_version` (`1..=40` trimmed), `rules_markdown` (`<= 50000`).
