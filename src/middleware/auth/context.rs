@@ -4,6 +4,7 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum_extra::extract::cookie::CookieJar;
 use chrono::Utc;
+use uuid::Uuid;
 
 use crate::errors::AppError;
 use crate::models::enums::PlatformRole;
@@ -13,7 +14,7 @@ use crate::state::AppState;
 use crate::utils::auth::cookies::session_cookie_name;
 use crate::utils::auth::crypto::sha256_bytes;
 
-/// Authenticated user, active session, and resolved platform role extracted from the session cookie.
+/// Authenticated user, active session, resolved platform role, and optional sponsor org ID extracted from the session cookie.
 #[derive(Clone, Debug)]
 pub struct AuthContext {
     /// Authenticated user record.
@@ -22,6 +23,8 @@ pub struct AuthContext {
     pub session: sessions::Model,
     /// Resolved active platform role (`PARTICIPANT`, `SPONSOR`, `OC`, or `ADMIN`).
     pub role: PlatformRole,
+    /// Linked sponsor organization ID when `role == PlatformRole::Sponsor`.
+    pub sponsor_id: Option<Uuid>,
 }
 
 impl FromRequestParts<AppState> for AuthContext {
@@ -59,7 +62,7 @@ impl FromRequestParts<AppState> for AuthContext {
             .filter(|u| u.disabled_at.is_none())
             .ok_or(AppError::Unauthenticated)?;
 
-        let role = if session.admin_access == Some(true) {
+        let (role, sponsor_id) = if session.admin_access == Some(true) {
             let _admin_row = auth_repo::find_active_admin_by_user_id(&state.db, user.id)
                 .await?
                 .ok_or(AppError::Unauthenticated)?;
@@ -72,7 +75,7 @@ impl FromRequestParts<AppState> for AuthContext {
                 return Err(AppError::Unauthenticated);
             }
 
-            PlatformRole::Admin
+            (PlatformRole::Admin, None)
         } else if let Some(allowlist_id) = session.allowlist_id {
             let entry = auth_repo::find_active_allowlist_by_id(&state.db, allowlist_id)
                 .await?
@@ -90,7 +93,12 @@ impl FromRequestParts<AppState> for AuthContext {
                 return Err(AppError::Unauthenticated);
             }
 
-            entry.role
+            // Sponsor accounts must remain linked to a sponsor organization.
+            if entry.role == PlatformRole::Sponsor && entry.sponsor_id.is_none() {
+                return Err(AppError::Unauthenticated);
+            }
+
+            (entry.role, entry.sponsor_id)
         } else {
             return Err(AppError::Unauthenticated);
         };
@@ -99,6 +107,7 @@ impl FromRequestParts<AppState> for AuthContext {
             user,
             session,
             role,
+            sponsor_id,
         })
     }
 }

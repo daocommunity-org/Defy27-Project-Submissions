@@ -96,6 +96,7 @@ pub async fn complete_google_callback(
                         let mut active_user: users::ActiveModel = user.clone().into();
                         active_user.avatar_url = Set(Some(pic.clone()));
                         active_user.updated_at = Set(now);
+                        active_user.updated_by = Set(Some(user.id));
                         user = auth_repo::update_user(txn, active_user).await?;
                     }
                     user
@@ -124,7 +125,9 @@ pub async fn complete_google_callback(
                             linkedin_url: Set(None),
                             disabled_at: Set(None),
                             created_at: Set(now),
+                            created_by: Set(None),
                             updated_at: Set(now),
+                            updated_by: Set(None),
                         },
                     )
                     .await?;
@@ -154,7 +157,7 @@ pub async fn complete_google_callback(
                             return Ok(GoogleCallbackOutcome::Denied("LOGIN_FAILED"));
                         }
                         None => {
-                            auth_repo::bind_admin_user(txn, admin, user.id).await?;
+                            auth_repo::bind_admin_user(txn, admin, user.id, now).await?;
                         }
                         Some(_) => {}
                     }
@@ -173,7 +176,7 @@ pub async fn complete_google_callback(
                             return Ok(GoogleCallbackOutcome::Denied("LOGIN_FAILED"));
                         }
                         None => {
-                            auth_repo::bind_allowlist_user(txn, entry, user.id).await?;
+                            auth_repo::bind_allowlist_user(txn, entry, user.id, now).await?;
                         }
                         Some(_) => {}
                     }

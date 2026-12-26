@@ -8,11 +8,12 @@ mod common;
 use chrono::{Duration, Utc};
 use project_submission::models::enums::PlatformRole;
 use project_submission::models::{
-    admin_login_allowlist, allowlist, identities, oauth_login_attempts, sessions, users,
+    admin_login_allowlist, allowlist, identities, oauth_login_attempts, sessions, sponsors, users,
 };
 use project_submission::repositories::auth as auth_repo;
+use project_submission::repositories::sponsors as sponsors_repo;
 use project_submission::utils::auth::crypto::sha256_bytes;
-use sea_orm::{ActiveModelTrait, EntityTrait, Set, TransactionTrait};
+use sea_orm::{ActiveModelTrait, ConnectionTrait, EntityTrait, Set, TransactionTrait};
 use uuid::Uuid;
 
 async fn insert_temp_user<C: sea_orm::ConnectionTrait>(db: &C, email: &str) -> users::Model {
@@ -28,7 +29,9 @@ async fn insert_temp_user<C: sea_orm::ConnectionTrait>(db: &C, email: &str) -> u
             linkedin_url: Set(None),
             disabled_at: Set(None),
             created_at: Set(now),
+            created_by: Set(None),
             updated_at: Set(now),
+            updated_by: Set(None),
         },
     )
     .await
@@ -164,20 +167,68 @@ async fn users_and_identities_crud_and_mixed_case_lookup() {
 async fn allowlist_and_admin_allowlist_mixed_case_guards_and_user_lookups() {
     let (db, _) = common::setup_test_db().await;
     let txn = db.begin().await.unwrap();
+    txn.execute_unprepared("SELECT pg_advisory_xact_lock(727001)")
+        .await
+        .unwrap();
     let now = Utc::now().fixed_offset();
 
     let user = insert_temp_user(&txn, &format!("allow-{}@example.com", Uuid::new_v4())).await;
-    let other_user = insert_temp_user(&txn, &format!("other-{}@example.com", Uuid::new_v4())).await;
     let active_email = format!("Participant-{}@Example.com", Uuid::new_v4());
     let revoked_email = format!("Revoked-{}@Example.com", Uuid::new_v4());
+
+    // DB constraint rejects SPONSOR without sponsor_id.
+    assert!(
+        allowlist::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            email: Set(format!("bad-sponsor-{}@example.com", Uuid::new_v4())),
+            role: Set(PlatformRole::Sponsor),
+            sponsor_id: Set(None),
+            user_id: Set(None),
+            created_at: Set(now),
+            created_by: Set(user.id),
+            updated_at: Set(now),
+            updated_by: Set(None),
+            revoked_at: Set(None),
+        }
+        .insert(&txn)
+        .await
+        .is_err()
+    );
+    txn.rollback().await.unwrap();
+
+    let txn = db.begin().await.unwrap();
+    txn.execute_unprepared("SELECT pg_advisory_xact_lock(727001)")
+        .await
+        .unwrap();
+    let user = insert_temp_user(&txn, &format!("allow-{}@example.com", Uuid::new_v4())).await;
+    let other_user = insert_temp_user(&txn, &format!("other-{}@example.com", Uuid::new_v4())).await;
+    let sponsor = sponsors_repo::insert_sponsor(
+        &txn,
+        sponsors::ActiveModel {
+            id: Set(Uuid::new_v4()),
+            name: Set(format!("Repo Sponsor {}", Uuid::new_v4())),
+            logo_url: Set(None),
+            description: Set(None),
+            website_url: Set(None),
+            created_at: Set(now),
+            created_by: Set(user.id),
+            updated_at: Set(now),
+            updated_by: Set(None),
+        },
+    )
+    .await
+    .unwrap();
 
     let entry = allowlist::ActiveModel {
         id: Set(Uuid::new_v4()),
         email: Set(active_email.clone()),
         role: Set(PlatformRole::Participant),
+        sponsor_id: Set(None),
         user_id: Set(None),
-        appointed_by: Set(user.id),
         created_at: Set(now),
+        created_by: Set(user.id),
+        updated_at: Set(now),
+        updated_by: Set(None),
         revoked_at: Set(None),
     }
     .insert(&txn)
@@ -188,9 +239,12 @@ async fn allowlist_and_admin_allowlist_mixed_case_guards_and_user_lookups() {
         id: Set(Uuid::new_v4()),
         email: Set(revoked_email.clone()),
         role: Set(PlatformRole::Sponsor),
+        sponsor_id: Set(Some(sponsor.id)),
         user_id: Set(None),
-        appointed_by: Set(user.id),
         created_at: Set(now),
+        created_by: Set(user.id),
+        updated_at: Set(now),
+        updated_by: Set(None),
         revoked_at: Set(Some(now)),
     }
     .insert(&txn)
@@ -213,17 +267,17 @@ async fn allowlist_and_admin_allowlist_mixed_case_guards_and_user_lookups() {
 
     // Binding revoked entry must fail.
     assert!(
-        auth_repo::bind_allowlist_user(&txn, revoked_entry, user.id)
+        auth_repo::bind_allowlist_user(&txn, revoked_entry, user.id, now)
             .await
             .is_err()
     );
 
     // Binding active unbound entry succeeds, and rebinding to another user fails.
-    auth_repo::bind_allowlist_user(&txn, entry.clone(), user.id)
+    auth_repo::bind_allowlist_user(&txn, entry.clone(), user.id, now)
         .await
         .unwrap();
     assert!(
-        auth_repo::bind_allowlist_user(&txn, entry.clone(), other_user.id)
+        auth_repo::bind_allowlist_user(&txn, entry.clone(), other_user.id, now)
             .await
             .is_err()
     );
@@ -264,6 +318,9 @@ async fn allowlist_and_admin_allowlist_mixed_case_guards_and_user_lookups() {
             email: Set(admin_email.clone()),
             user_id: Set(None),
             created_at: Set(now),
+            created_by: Set(None),
+            updated_at: Set(now),
+            updated_by: Set(None),
             revoked_at: Set(None),
         }
         .insert(&txn)
@@ -278,11 +335,11 @@ async fn allowlist_and_admin_allowlist_mixed_case_guards_and_user_lookups() {
             .expect("expected active admin allowlist entry");
     assert!(found_admin.singleton);
 
-    auth_repo::bind_admin_user(&txn, admin_row.clone(), user.id)
+    auth_repo::bind_admin_user(&txn, admin_row.clone(), user.id, now)
         .await
         .unwrap();
     assert!(
-        auth_repo::bind_admin_user(&txn, admin_row, other_user.id)
+        auth_repo::bind_admin_user(&txn, admin_row, other_user.id, now)
             .await
             .is_err()
     );
@@ -317,9 +374,12 @@ async fn sessions_lifecycle_csrf_rotation_and_scoped_revocation() {
         id: Set(Uuid::new_v4()),
         email: Set(user1.email.clone()),
         role: Set(PlatformRole::Participant),
+        sponsor_id: Set(None),
         user_id: Set(Some(user1.id)),
-        appointed_by: Set(user1.id),
         created_at: Set(now),
+        created_by: Set(user1.id),
+        updated_at: Set(now),
+        updated_by: Set(None),
         revoked_at: Set(None),
     }
     .insert(&txn)
@@ -330,9 +390,12 @@ async fn sessions_lifecycle_csrf_rotation_and_scoped_revocation() {
         id: Set(Uuid::new_v4()),
         email: Set(user2.email.clone()),
         role: Set(PlatformRole::Participant),
+        sponsor_id: Set(None),
         user_id: Set(Some(user2.id)),
-        appointed_by: Set(user2.id),
         created_at: Set(now),
+        created_by: Set(user2.id),
+        updated_at: Set(now),
+        updated_by: Set(None),
         revoked_at: Set(None),
     }
     .insert(&txn)

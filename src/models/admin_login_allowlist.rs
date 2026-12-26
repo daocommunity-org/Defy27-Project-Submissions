@@ -11,6 +11,9 @@ pub struct Model {
     pub email: String,
     pub user_id: Option<Uuid>,
     pub created_at: DateTimeWithTimeZone,
+    pub created_by: Option<Uuid>,
+    pub updated_at: DateTimeWithTimeZone,
+    pub updated_by: Option<Uuid>,
     pub revoked_at: Option<DateTimeWithTimeZone>,
 }
 

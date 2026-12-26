@@ -1,6 +1,7 @@
 //! Response body for `GET /api/v1/auth/me`.
 
 use serde::Serialize;
+use uuid::Uuid;
 
 use crate::dto::v1::auth::UserDto;
 use crate::models::enums::PlatformRole;
@@ -13,4 +14,7 @@ pub struct MeResponse {
     pub user: UserDto,
     /// Active platform role.
     pub role: PlatformRole,
+    /// Linked sponsor organization ID when `role == PlatformRole::Sponsor`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sponsor_id: Option<Uuid>,
 }

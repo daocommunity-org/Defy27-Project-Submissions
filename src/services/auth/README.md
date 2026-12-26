@@ -9,3 +9,4 @@ Lean, single-concern service modules re-exported from [`mod.rs`](./mod.rs).
 | [`csrf.rs`](./csrf.rs) | `rotate_csrf(db: &DatabaseConnection, session: sessions::Model) -> AppResult<String>` | Rotates `sessions.csrf_hash` |
 | [`logout.rs`](./logout.rs) | `logout_session(db: &DatabaseConnection, session: sessions::Model) -> AppResult<()>` | Revokes the current session |
 | [`logout_all.rs`](./logout_all.rs) | `logout_all_sessions(db: &DatabaseConnection, user_id: Uuid) -> AppResult<()>` | Revokes all active sessions for a user |
+| [`reverify_actor.rs`](./reverify_actor.rs) | `reverify_actor_role<C: ConnectionTrait>(txn: &C, auth: &AuthContext, allowed: &[PlatformRole]) -> AppResult<PlatformRole>` | Re-verifies user, allowlist/admin row (`FOR UPDATE`), dual-role exclusivity, sponsor linkage, and role membership inside write transactions |

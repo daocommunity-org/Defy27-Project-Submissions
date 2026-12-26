@@ -6,6 +6,7 @@ SeaORM database migrations for `project_submission` using `sea-orm-migration` wi
 
 - [`mod.rs`](./mod.rs) — Exposes `pub struct Migrator` implementing `MigratorTrait::migrations()`.
 - [`m20261213_000001_create_auth_tables.rs`](./m20261213_000001_create_auth_tables.rs) — Runs [`sql/0001_auth_tables.up.sql`](./sql/0001_auth_tables.up.sql) on `up` and [`sql/0001_auth_tables.down.sql`](./sql/0001_auth_tables.down.sql) on `down`.
+- [`m20261226_000002_rbac_audit_sponsors.rs`](./m20261226_000002_rbac_audit_sponsors.rs) — Runs [`sql/0002_rbac_audit_sponsors.up.sql`](./sql/0002_rbac_audit_sponsors.up.sql) on `up` and [`sql/0002_rbac_audit_sponsors.down.sql`](./sql/0002_rbac_audit_sponsors.down.sql) on `down`.
 - **Startup Execution**: `src/main.rs` calls `Migrator::up(&db, None).await` immediately after `connect_db(&config.database_url).await`.
 
 ---
@@ -135,3 +136,20 @@ Opaque server-side sessions bound to either an `allowlist` row or `admin_login_a
 ### Rollback (`down`)
 
 Runs `sql/0001_auth_tables.down.sql` to drop all 7 tables in reverse dependency order and `platform_role`.
+
+---
+
+## Migration 2: `m20261226_000002_rbac_audit_sponsors`
+
+Adds standard audit columns (`created_at`, `created_by`, `updated_at`, `updated_by`), simplified sponsor organizations, direct `allowlist.sponsor_id` linkage, and the append-only `audit_logs` table.
+
+- **Altered tables**:
+  - `users`: adds `created_by`, `updated_by` (nullable FK -> `users(id)` for self-OAuth/system creation).
+  - `event_settings`: adds `created_at`, `created_by`, `updated_at`, `updated_by`.
+  - `admin_login_allowlist`: adds `created_by`, `updated_at`, `updated_by`.
+  - `allowlist`: renames `appointed_by` -> `created_by`; adds `updated_at`, `updated_by`, and `sponsor_id` (FK -> `sponsors(id)`).
+  - Enforces `chk_allowlist_sponsor_role`: `(role = 'SPONSOR' AND sponsor_id IS NOT NULL) OR (role <> 'SPONSOR' AND sponsor_id IS NULL)`.
+- **New table `sponsors`**:
+  - `id` (`uuid` PK), `name` (`text`, 1..=120 trimmed, unique `lower(trim(name))`), `logo_url` (`text NULL`), `description` (`text NULL`, <= 2000), `website_url` (`text NULL`), `created_at`, `created_by` (NOT NULL FK -> `users(id)`), `updated_at`, `updated_by` (nullable FK -> `users(id)`).
+- **New table `audit_logs`** (append-only):
+  - `id` (`bigint GENERATED ALWAYS AS IDENTITY` PK), `actor_id` (`uuid NULL` FK -> `users(id)`), `action`, `target_type`, `target_id` (`uuid NULL`), `reason` (`text NULL`), `metadata` (`jsonb DEFAULT '{}'`), `created_at`.

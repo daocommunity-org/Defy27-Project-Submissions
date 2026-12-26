@@ -12,9 +12,12 @@ pub struct Model {
     pub id: Uuid,
     pub email: String,
     pub role: PlatformRole,
+    pub sponsor_id: Option<Uuid>,
     pub user_id: Option<Uuid>,
-    pub appointed_by: Uuid,
     pub created_at: DateTimeWithTimeZone,
+    pub created_by: Uuid,
+    pub updated_at: DateTimeWithTimeZone,
+    pub updated_by: Option<Uuid>,
     pub revoked_at: Option<DateTimeWithTimeZone>,
 }
 
