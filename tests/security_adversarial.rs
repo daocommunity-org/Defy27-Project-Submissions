@@ -8,11 +8,12 @@ use axum::http::{HeaderMap, HeaderValue, Request, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::post;
 use chrono::{Duration, Utc};
+use project_submission::config::{AppEnv, Config};
 use project_submission::errors::AppError;
 use project_submission::middleware::auth::verify_csrf_and_origin;
 use project_submission::middleware::validate::ValidatedJson;
 use project_submission::models::enums::PlatformRole;
-use project_submission::models::{allowlist, sessions, users};
+use project_submission::models::{sessions, users};
 use project_submission::repositories::auth as auth_repo;
 use project_submission::routes::create_router;
 use project_submission::state::AppState;
@@ -55,6 +56,28 @@ fn dummy_session(csrf_token: &str) -> sessions::Model {
 }
 
 #[test]
+fn config_debug_redacts_secrets() {
+    let cfg = Config {
+        app_env: AppEnv::Production,
+        database_url: "postgres://user:super-secret-db-pass@localhost/db".to_string(),
+        host: "127.0.0.1".to_string(),
+        port: 3000,
+        google_client_id: "public-client-id".to_string(),
+        google_client_secret: "super-secret-oauth-value".to_string(),
+        google_redirect_uri: "http://localhost:3000/callback".to_string(),
+        frontend_origin: "http://localhost:5173".to_string(),
+        oauth_pkce_key: "super-secret-pkce-key-0123456789abcdef".to_string(),
+        cookie_secure: true,
+    };
+
+    let dbg = format!("{cfg:?}");
+    assert!(!dbg.contains("super-secret-db-pass"));
+    assert!(!dbg.contains("super-secret-oauth-value"));
+    assert!(!dbg.contains("super-secret-pkce-key"));
+    assert!(dbg.contains("[REDACTED]"));
+}
+
+#[test]
 fn ct_eq_behaves_correctly_for_equal_differing_and_mismatched_lengths() {
     assert!(ct_eq(b"", b""));
     assert!(ct_eq(b"abcdef", b"abcdef"));
@@ -64,12 +87,134 @@ fn ct_eq_behaves_correctly_for_equal_differing_and_mismatched_lengths() {
 }
 
 #[tokio::test]
+async fn tower_http_emits_security_headers_and_request_id() {
+    let (app, _, _) = build_app().await;
+    let req = Request::builder().uri("/").body(Body::empty()).unwrap();
+    let (status, headers, _) = common::send(app, req).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(headers.get("x-content-type-options").unwrap(), "nosniff");
+    assert_eq!(headers.get("x-frame-options").unwrap(), "DENY");
+    assert_eq!(headers.get("referrer-policy").unwrap(), "no-referrer");
+    assert!(
+        headers
+            .get("x-request-id")
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|s| !s.is_empty())
+    );
+}
+
+#[tokio::test]
+async fn cors_allows_trusted_origin_and_blocks_untrusted_origin() {
+    let (app, _, _) = build_app().await;
+
+    let req = Request::builder()
+        .uri("/health")
+        .header(header::ORIGIN, "http://localhost:5173")
+        .body(Body::empty())
+        .unwrap();
+    let (status, headers, _) = common::send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(),
+        "http://localhost:5173"
+    );
+    assert_eq!(
+        headers
+            .get(header::ACCESS_CONTROL_ALLOW_CREDENTIALS)
+            .unwrap(),
+        "true"
+    );
+
+    let req = Request::builder()
+        .uri("/health")
+        .header(header::ORIGIN, "https://evil.example.com")
+        .body(Body::empty())
+        .unwrap();
+    let (status, headers, _) = common::send(app, req).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(headers.get(header::ACCESS_CONTROL_ALLOW_ORIGIN).is_none());
+}
+
+#[tokio::test]
+async fn body_limit_layer_rejects_oversized_payload_with_413() {
+    let (_, _, state) = build_app().await;
+    let app = project_submission::middleware::http_layers::apply_http_layers(
+        Router::new().route(
+            "/echo-body",
+            post(|_body: axum::body::Bytes| async { StatusCode::OK }),
+        ),
+        state,
+    );
+    let oversized = vec![b'a'; 1024 * 1024 + 64];
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/echo-body")
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .body(Body::from(oversized))
+        .unwrap();
+    let (status, _, _) = common::send(app, req).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+#[tokio::test]
+async fn csrf_error_redacts_reason_in_production_and_explains_in_development() {
+    let (db, _) = common::setup_test_db().await;
+    let fx = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let cookie = format!("hackathon_session={}", fx.session_token);
+
+    let prod_app = create_router(AppState::new(
+        db.clone(),
+        common::test_config_with_env(AppEnv::Production),
+    ));
+    let dev_app = create_router(AppState::new(
+        db.clone(),
+        common::test_config_with_env(AppEnv::Development),
+    ));
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/logout")
+        .header(header::COOKIE, &cookie)
+        .header("x-csrf-token", &fx.csrf_token)
+        .body(Body::empty())
+        .unwrap();
+    let (status, headers, body) = common::send(prod_app, req).await;
+    let json = common::parse_json(&body);
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(json["error"]["code"], "CSRF_INVALID");
+    assert_eq!(
+        json["error"]["message"],
+        "Request blocked by security policy"
+    );
+    assert_eq!(
+        json["error"]["requestId"],
+        headers.get("x-request-id").unwrap().to_str().unwrap()
+    );
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/auth/logout")
+        .header(header::COOKIE, &cookie)
+        .header("x-csrf-token", &fx.csrf_token)
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, body) = common::send(dev_app, req).await;
+    let json = common::parse_json(&body);
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(json["error"]["code"], "CSRF_INVALID");
+    assert_eq!(json["error"]["message"], "Missing Origin or Referer header");
+
+    fx.cleanup(&db).await;
+}
+
+#[tokio::test]
 async fn csrf_blocks_duplicate_origin_referer_and_csrf_header_smuggling() {
     let (_, _, state) = build_app().await;
     let csrf = "valid-csrf-token";
     let session = dummy_session(csrf);
 
-    // Duplicate Origin headers.
     let mut dup_origin = HeaderMap::new();
     dup_origin.append("origin", HeaderValue::from_static("http://localhost:5173"));
     dup_origin.append("origin", HeaderValue::from_static("https://evil.example"));
@@ -79,7 +224,6 @@ async fn csrf_blocks_duplicate_origin_referer_and_csrf_header_smuggling() {
         Err(AppError::CsrfInvalid(_))
     ));
 
-    // Duplicate Referer headers.
     let mut dup_referer = HeaderMap::new();
     dup_referer.append(
         "referer",
@@ -95,7 +239,6 @@ async fn csrf_blocks_duplicate_origin_referer_and_csrf_header_smuggling() {
         Err(AppError::CsrfInvalid(_))
     ));
 
-    // Duplicate X-CSRF-Token headers.
     let mut dup_csrf = HeaderMap::new();
     dup_csrf.insert("origin", HeaderValue::from_static("http://localhost:5173"));
     dup_csrf.append("x-csrf-token", HeaderValue::from_static(csrf));
@@ -105,7 +248,6 @@ async fn csrf_blocks_duplicate_origin_referer_and_csrf_header_smuggling() {
         Err(AppError::CsrfInvalid(_))
     ));
 
-    // Non-UTF-8 Origin header.
     let mut bad_utf8 = HeaderMap::new();
     bad_utf8.insert("origin", HeaderValue::from_bytes(b"\xff\xfe").unwrap());
     bad_utf8.insert("x-csrf-token", HeaderValue::from_static(csrf));
@@ -114,7 +256,6 @@ async fn csrf_blocks_duplicate_origin_referer_and_csrf_header_smuggling() {
         Err(AppError::CsrfInvalid(_))
     ));
 
-    // Userinfo / scheme mismatch origin spoofing.
     for spoofed in ["http://localhost:5173@evil.com", "https://localhost:5173"] {
         let mut h = HeaderMap::new();
         h.insert("origin", HeaderValue::from_static(spoofed));
@@ -163,7 +304,6 @@ async fn auth_me_blocks_cross_user_allowlist_session_mismatch() {
     let victim = common::TestUserSession::create(&db, PlatformRole::Oc).await;
     let attacker = common::TestUserSession::create(&db, PlatformRole::Participant).await;
 
-    // Tamper attacker's session row to reference victim's allowlist entry.
     let now = Utc::now().fixed_offset();
     let forged_token = random_token(32);
     let forged_session = auth_repo::insert_session(
@@ -195,13 +335,8 @@ async fn auth_me_blocks_cross_user_allowlist_session_mismatch() {
         "UNAUTHENTICATED"
     );
 
-    // Reverse-FK cleanup.
     sessions::Entity::delete_by_id(forged_session.id)
         .exec(&db)
-        .await
-        .unwrap();
-    let _ = allowlist::Entity::find_by_id(victim.allowlist.id)
-        .one(&db)
         .await
         .unwrap();
     attacker.cleanup(&db).await;
@@ -240,13 +375,11 @@ async fn sql_injection_payloads_in_auth_inputs_are_safely_rejected() {
         );
     }
 
-    // Repository parameterized query safety inside a rolled-back transaction.
     let txn = db.begin().await.unwrap();
     for payload in payloads {
         let found = auth_repo::find_user_by_email(&txn, payload).await.unwrap();
         assert!(found.is_none());
     }
-    // Verify `users` table is intact and still queryable.
     let _ = users::Entity::find()
         .filter(users::Column::Email.eq("nonexistent-check@example.com"))
         .one(&txn)

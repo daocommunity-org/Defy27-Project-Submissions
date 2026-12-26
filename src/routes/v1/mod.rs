@@ -9,9 +9,9 @@ use axum::Router;
 use crate::state::AppState;
 
 /// Aggregates all v1 routes into a single router.
-pub fn router() -> Router<AppState> {
+pub fn router(state: &AppState) -> Router<AppState> {
     Router::new()
         .merge(root::router())
         .merge(health::router())
-        .nest("/auth", auth::router())
+        .nest("/auth", auth::router(state))
 }

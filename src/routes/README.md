@@ -20,7 +20,7 @@ src/main.rs
   - `pub mod v1;` — API v1 route module ([`v1/README.md`](./v1/README.md))
   - `pub fn create_router(state: AppState) -> Router`
 - **What `create_router(state)` takes**: `state: AppState` (containing the SeaORM `DatabaseConnection` and `Config`).
-- **What `create_router(state)` returns**: `axum::Router` with `AppState` attached via `.with_state(state)`, ready for `axum::serve(listener, app)`.
+- **What `create_router(state)` returns**: `axum::Router` with `AppState` attached via `.with_state(state)` and wrapped with `apply_http_layers(router, state)` (`tower::ServiceBuilder` + `tower-http` stack + `format_error_response`).
 - **What `create_router(state)` calls**:
   1. `v1::root::router()` — merged at `/` so root requests hit `GET /`.
   2. `v1::health::router()` — merged at `/` so health probes hit `GET /health`.

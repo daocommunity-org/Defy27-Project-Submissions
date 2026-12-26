@@ -7,7 +7,9 @@ pub mod sessions;
 pub mod users;
 
 pub use allowlist::{
-    bind_admin_user, bind_allowlist_user, find_active_admin_allowlist, find_active_allowlist,
+    bind_admin_user, bind_allowlist_user, find_active_admin_allowlist,
+    find_active_admin_by_user_id, find_active_allowlist, find_active_allowlist_by_id,
+    find_active_allowlist_by_user_id,
 };
 pub use identities::{find_identity, insert_identity};
 pub use oauth_attempts::{consume_oauth_attempt, insert_oauth_attempt};

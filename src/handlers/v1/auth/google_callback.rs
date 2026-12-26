@@ -3,20 +3,31 @@
 use axum::extract::{Query, State};
 use axum::http::header::{CACHE_CONTROL, LOCATION};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
-use axum::response::IntoResponse;
+use axum::response::{IntoResponse, Response};
 use axum_extra::extract::cookie::CookieJar;
 
 use crate::dto::v1::auth::GoogleCallbackQuery;
+use crate::errors::{AppError, AppResult};
 use crate::models::enums::PlatformRole;
 use crate::services::auth::{self as auth_service, GoogleCallbackOutcome};
 use crate::state::AppState;
 use crate::utils::auth::cookies::{build_cookie, oauth_bind_cookie_name, session_cookie_name};
 
+fn build_redirect(location: &str) -> AppResult<HeaderMap> {
+    let mut headers = HeaderMap::new();
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    let loc = HeaderValue::from_str(location)
+        .map_err(|e| AppError::Internal(format!("invalid redirect Location header: {e}")))?;
+    headers.insert(LOCATION, loc);
+    Ok(headers)
+}
+
 fn redirect_with_clear_bind(
     state: &AppState,
     jar: CookieJar,
-    location: String,
-) -> impl IntoResponse {
+    location: &str,
+) -> AppResult<Response> {
+    let headers = build_redirect(location)?;
     let clear_bind = build_cookie(
         oauth_bind_cookie_name(state.config.cookie_secure),
         "",
@@ -25,13 +36,7 @@ fn redirect_with_clear_bind(
     );
     let jar = jar.add(clear_bind);
 
-    let mut headers = HeaderMap::new();
-    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    if let Ok(loc) = HeaderValue::from_str(&location) {
-        headers.insert(LOCATION, loc);
-    }
-
-    (StatusCode::SEE_OTHER, jar, headers)
+    Ok((StatusCode::SEE_OTHER, jar, headers).into_response())
 }
 
 fn dashboard_path(role: PlatformRole) -> &'static str {
@@ -48,15 +53,16 @@ pub async fn google_callback_handler(
     State(state): State<AppState>,
     jar: CookieJar,
     Query(query): Query<GoogleCallbackQuery>,
-) -> impl IntoResponse {
-    let login_err = |code: &str| format!("{}/login?error={}", state.config.frontend_origin, code);
+) -> AppResult<Response> {
+    let origin = state.config.frontend_origin.trim_end_matches('/');
+    let login_err = |code: &str| format!("{origin}/login?error={code}");
 
     if query.error.is_some() {
-        return redirect_with_clear_bind(&state, jar, login_err("ACCESS_DENIED")).into_response();
+        return redirect_with_clear_bind(&state, jar, &login_err("ACCESS_DENIED"));
     }
 
     let (Some(code), Some(oauth_state)) = (query.code, query.state) else {
-        return redirect_with_clear_bind(&state, jar, login_err("LOGIN_FAILED")).into_response();
+        return redirect_with_clear_bind(&state, jar, &login_err("LOGIN_FAILED"));
     };
 
     let bind_cookie_name = oauth_bind_cookie_name(state.config.cookie_secure);
@@ -65,7 +71,7 @@ pub async fn google_callback_handler(
         .map(|c| c.value().to_string())
         .filter(|v| !v.is_empty())
     else {
-        return redirect_with_clear_bind(&state, jar, login_err("LOGIN_FAILED")).into_response();
+        return redirect_with_clear_bind(&state, jar, &login_err("LOGIN_FAILED"));
     };
 
     match auth_service::complete_google_callback(&state, &code, &oauth_state, &browser_binding)
@@ -75,6 +81,8 @@ pub async fn google_callback_handler(
             role,
             session_token,
         } => {
+            let dest = format!("{origin}{}", dashboard_path(role));
+            let headers = build_redirect(&dest)?;
             let clear_bind = build_cookie(bind_cookie_name, "", 0, state.config.cookie_secure);
             let session_cookie = build_cookie(
                 session_cookie_name(state.config.cookie_secure),
@@ -84,17 +92,10 @@ pub async fn google_callback_handler(
             );
             let jar = jar.add(clear_bind).add(session_cookie);
 
-            let dest = format!("{}{}", state.config.frontend_origin, dashboard_path(role));
-            let mut headers = HeaderMap::new();
-            headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
-            if let Ok(loc) = HeaderValue::from_str(&dest) {
-                headers.insert(LOCATION, loc);
-            }
-
-            (StatusCode::SEE_OTHER, jar, headers).into_response()
+            Ok((StatusCode::SEE_OTHER, jar, headers).into_response())
         }
         GoogleCallbackOutcome::Denied(err_code) => {
-            redirect_with_clear_bind(&state, jar, login_err(err_code)).into_response()
+            redirect_with_clear_bind(&state, jar, &login_err(err_code))
         }
     }
 }

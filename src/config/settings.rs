@@ -1,10 +1,19 @@
 //! Application configuration loaded from environment variables.
 
+use std::fmt;
+
 use serde::Deserialize;
 
+use crate::config::AppEnv;
+
 /// Application configuration parsed from environment variables.
-#[derive(Debug, Clone, Deserialize)]
+///
+/// Implements a custom [`fmt::Debug`] that redacts secret fields.
+#[derive(Clone, Deserialize)]
 pub struct Config {
+    /// Runtime environment (`APP_ENV`, defaults to `production` — fail-closed).
+    #[serde(default)]
+    pub app_env: AppEnv,
     /// PostgreSQL connection string (`DATABASE_URL`).
     pub database_url: String,
     /// Host address to bind the HTTP server (`HOST`, defaults to `0.0.0.0`).
@@ -31,6 +40,23 @@ pub struct Config {
     /// Whether auth cookies require HTTPS (`COOKIE_SECURE`, defaults to `true`; set `false` for local HTTP).
     #[serde(default = "default_cookie_secure")]
     pub cookie_secure: bool,
+}
+
+impl fmt::Debug for Config {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Config")
+            .field("app_env", &self.app_env)
+            .field("database_url", &"[REDACTED]")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("google_client_id", &self.google_client_id)
+            .field("google_client_secret", &"[REDACTED]")
+            .field("google_redirect_uri", &self.google_redirect_uri)
+            .field("frontend_origin", &self.frontend_origin)
+            .field("oauth_pkce_key", &"[REDACTED]")
+            .field("cookie_secure", &self.cookie_secure)
+            .finish()
+    }
 }
 
 fn default_host() -> String {
@@ -63,9 +89,25 @@ impl Config {
         dotenvy::dotenv().ok();
         let config =
             envy::from_env::<Config>().expect("failed to load configuration from environment");
-        if config.cookie_secure && config.oauth_pkce_key == default_oauth_pkce_key() {
-            panic!("OAUTH_PKCE_KEY must be explicitly set when COOKIE_SECURE=true");
+
+        let origin = config.frontend_origin.trim_end_matches('/');
+        if origin.is_empty()
+            || origin.chars().any(|c| c.is_whitespace() || c.is_control())
+            || !(origin.starts_with("http://") || origin.starts_with("https://"))
+        {
+            panic!("FRONTEND_ORIGIN must be a valid http:// or https:// origin URL");
         }
+
+        if (config.cookie_secure || config.app_env == AppEnv::Production)
+            && (config.oauth_pkce_key.is_empty()
+                || config.oauth_pkce_key == default_oauth_pkce_key()
+                || config.oauth_pkce_key.len() < 32)
+        {
+            panic!(
+                "OAUTH_PKCE_KEY must be explicitly set (>= 32 chars) when COOKIE_SECURE=true or APP_ENV=production"
+            );
+        }
+
         config
     }
 }

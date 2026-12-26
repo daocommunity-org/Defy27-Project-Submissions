@@ -31,6 +31,7 @@ Platform design specifications live in [`spec/README.md`](./spec/README.md).
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
+| `APP_ENV` | No | `production` | Runtime mode (`production` redacts error details; `development` emits clear diagnostic messages) |
 | `DATABASE_URL` | Yes | — | PostgreSQL connection URL for SeaORM |
 | `HOST` | No | `0.0.0.0` | HTTP server bind host |
 | `PORT` | No | `3000` | HTTP server bind port |
@@ -47,6 +48,7 @@ Platform design specifications live in [`spec/README.md`](./spec/README.md).
 
    ```env
    DATABASE_URL="postgres://local_db:local_db@localhost:5432/project_submission"
+   APP_ENV=development
    HOST=0.0.0.0
    PORT=3000
    GOOGLE_CLIENT_ID="your-google-client-id"

@@ -1,22 +1,27 @@
 //! Exchanges a Google OAuth authorization code and verifies its OIDC ID token via `openidconnect`.
 
-use openidconnect::{AuthorizationCode, PkceCodeVerifier, TokenResponse, reqwest as oidc_reqwest};
+use openidconnect::{AuthorizationCode, PkceCodeVerifier, TokenResponse};
 
-use crate::utils::auth::google::{GoogleClaims, GoogleOidcClient, HashedNonceVerifier};
+use crate::state::AppState;
+use crate::utils::auth::google::{GoogleClaims, HashedNonceVerifier};
 
 /// Exchanges an authorization `code` with Google and cryptographically verifies the OIDC `id_token`.
+///
+/// If verification fails against the cached JWKS (e.g. after a Google key rotation), refreshes
+/// the OIDC client metadata once and retries verification on the same `id_token`.
 pub async fn exchange_and_verify_google_code(
-    client: &GoogleOidcClient,
-    http_client: &oidc_reqwest::Client,
+    state: &AppState,
     code: &str,
     pkce_verifier: &str,
     expected_nonce_hash: &[u8],
 ) -> Result<GoogleClaims, String> {
+    let client = state.google_client().await?;
+
     let token_response = client
         .exchange_code(AuthorizationCode::new(code.to_string()))
         .map_err(|e| format!("failed to build token exchange request: {e}"))?
         .set_pkce_verifier(PkceCodeVerifier::new(pkce_verifier.to_string()))
-        .request_async(http_client)
+        .request_async(&state.oidc_http_client)
         .await
         .map_err(|e| format!("google token exchange failed: {e}"))?;
 
@@ -24,10 +29,21 @@ pub async fn exchange_and_verify_google_code(
         .id_token()
         .ok_or_else(|| "google response missing id_token".to_string())?;
 
-    let id_token_verifier = client.id_token_verifier();
-    let claims = id_token
-        .claims(&id_token_verifier, HashedNonceVerifier(expected_nonce_hash))
-        .map_err(|e| format!("id_token verification failed: {e}"))?;
+    let claims = match id_token.claims(
+        &client.id_token_verifier(),
+        HashedNonceVerifier(expected_nonce_hash),
+    ) {
+        Ok(c) => c,
+        Err(_) => {
+            let fresh_client = state.refresh_google_client().await?;
+            id_token
+                .claims(
+                    &fresh_client.id_token_verifier(),
+                    HashedNonceVerifier(expected_nonce_hash),
+                )
+                .map_err(|e| format!("id_token verification failed after JWKS refresh: {e}"))?
+        }
+    };
 
     if claims.email_verified() != Some(true) {
         return Err("google email is not verified".to_string());
