@@ -1,0 +1,5 @@
+[advisories]
+# RUSTSEC-2023-0071 (Marvin Attack on RSA decryption) comes transitively via
+# openidconnect v4.1.0 -> rsa v0.9.10; this app only verifies public RS256 OIDC signatures
+# and never performs RSA decryption or handles RSA private keys.
+ignore = ["RUSTSEC-2023-0071"]

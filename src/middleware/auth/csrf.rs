@@ -13,15 +13,33 @@ pub fn verify_csrf_and_origin(
     state: &AppState,
     session: &sessions::Model,
 ) -> AppResult<()> {
-    let origin = headers
-        .get("origin")
-        .and_then(|v| v.to_str().ok())
-        .or_else(|| headers.get("referer").and_then(|v| v.to_str().ok()))
-        .ok_or_else(|| AppError::CsrfInvalid("Missing Origin or Referer header".to_string()))?;
+    let trusted = state.config.frontend_origin.trim_end_matches('/');
 
-    if !origin.starts_with(state.config.frontend_origin.as_str()) {
+    if let Some(origin_header) = headers.get("origin") {
+        let origin = origin_header
+            .to_str()
+            .map_err(|_| AppError::CsrfInvalid("Invalid Origin header".to_string()))?;
+        if origin != trusted {
+            return Err(AppError::CsrfInvalid(
+                "Origin does not match trusted frontend origin".to_string(),
+            ));
+        }
+    } else if let Some(referer_header) = headers.get("referer") {
+        let referer = referer_header
+            .to_str()
+            .map_err(|_| AppError::CsrfInvalid("Invalid Referer header".to_string()))?;
+        let matches_trusted = referer == trusted
+            || referer
+                .strip_prefix(trusted)
+                .is_some_and(|rest| rest.starts_with(['/', '?', '#']));
+        if !matches_trusted {
+            return Err(AppError::CsrfInvalid(
+                "Referer does not match trusted frontend origin".to_string(),
+            ));
+        }
+    } else {
         return Err(AppError::CsrfInvalid(
-            "Origin does not match trusted frontend origin".to_string(),
+            "Missing Origin or Referer header".to_string(),
         ));
     }
 

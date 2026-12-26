@@ -10,7 +10,7 @@ src/main.rs
        ├─ .merge(v1::root::router())               -> GET /
        ├─ .merge(v1::health::router())             -> GET /health
        └─ .nest("/api/v1", v1::router())           [src/routes/v1/mod.rs]
-            ├─ .merge(root::router())              -> GET /api/v1/
+            ├─ .merge(root::router())              -> GET /api/v1
             └─ .merge(health::router())            -> GET /api/v1/health
 ```
 

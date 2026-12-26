@@ -28,7 +28,7 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
   - **Method & Path**: `GET /`
   - **Full Reachable URLs**:
     - `GET /` (merged directly in `create_router()`)
-    - `GET /api/v1/` (nested via `v1::router()`)
+    - `GET /api/v1` (nested via `v1::router()`)
   - **Handler Called**: `crate::handlers::v1::root::root_handler`
   - **Expected Request**: No path params, query params, or body.
   - **Response**: `200 OK` (`text/plain; charset=utf-8`), body: `"Root Handler"`.
