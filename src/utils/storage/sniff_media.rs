@@ -4,40 +4,55 @@ use crate::errors::{AppError, AppResult, FieldError};
 use crate::utils::storage::media_kind::{MediaKind, ValidatedMedia};
 
 const VALID_MP4_BRANDS: &[[u8; 4]] = &[
-    *b"isom", *b"iso2", *b"mp41", *b"mp42", *b"avc1", *b"M4V ", *b"qt  ", *b"dash", *b"msnv",
+    *b"isom", *b"iso2", *b"mp41", *b"mp42", *b"avc1", *b"M4V ", *b"dash", *b"msnv",
 ];
 
 fn sniff_image(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
-    if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+    // PNG: 8-byte signature + 4-byte IHDR length + "IHDR" chunk type (min 24 bytes for IHDR header).
+    if bytes.len() >= 24 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR" {
         Some(("image/png", "png"))
-    } else if bytes.starts_with(b"\xFF\xD8\xFF") {
+    } else if bytes.len() >= 4 && bytes.starts_with(b"\xFF\xD8\xFF") && bytes[3] >= 0xC0 {
         Some(("image/jpeg", "jpg"))
-    } else if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+    } else if bytes.len() >= 16
+        && &bytes[0..4] == b"RIFF"
+        && &bytes[8..12] == b"WEBP"
+        && matches!(&bytes[12..16], b"VP8 " | b"VP8L" | b"VP8X")
+    {
         Some(("image/webp", "webp"))
     } else {
         None
     }
 }
 
+fn has_webm_doctype(bytes: &[u8]) -> bool {
+    let header = &bytes[..bytes.len().min(64)];
+    // EBML DocType element ID is 0x42 0x82, followed by VINT length 0x84 (4 bytes) and "webm".
+    header.windows(7).any(|w| w == b"\x42\x82\x84webm")
+}
+
 fn sniff_video(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
-    if bytes.len() >= 12 && &bytes[4..8] == b"ftyp" {
+    if bytes.len() >= 16 && &bytes[4..8] == b"ftyp" {
+        let box_size = u32::from_be_bytes(bytes[0..4].try_into().ok()?) as usize;
+        let valid_box_size = box_size == 1 || (box_size >= 16 && box_size <= bytes.len());
         let brand: [u8; 4] = bytes[8..12].try_into().ok()?;
-        if VALID_MP4_BRANDS.contains(&brand) {
+        if valid_box_size && VALID_MP4_BRANDS.contains(&brand) {
             return Some(("video/mp4", "mp4"));
         }
         None
-    } else if bytes.starts_with(b"\x1A\x45\xDF\xA3") {
+    } else if bytes.starts_with(b"\x1A\x45\xDF\xA3") && has_webm_doctype(bytes) {
         Some(("video/webm", "webm"))
     } else {
         None
     }
 }
 
-/// Validates non-empty size bounds and inspects actual file magic bytes,
+/// Validates non-empty size bounds and inspects actual file structure/magic bytes,
 /// ignoring untrusted client `Content-Type` headers and filenames.
 ///
-/// - `Image`: accepts PNG, JPEG, WebP up to `5 MiB` (rejects SVG, HTML, GIF, etc.).
-/// - `Video`: accepts MP4 (known `ftyp` brands) and WebM up to `50 MiB`.
+/// - `Image`: accepts PNG (with `IHDR`), JPEG (valid marker), and WebP (`VP8 `/`VP8L`/`VP8X`)
+///   up to `5 MiB` (rejects SVG, HTML, GIF, executables, truncated headers).
+/// - `Video`: accepts MP4 (valid `ftyp` box size & brand allowlist) and WebM (EBML DocType `"webm"`)
+///   up to `50 MiB`.
 pub fn sniff_and_validate_media(
     bytes: Vec<u8>,
     expected_kind: MediaKind,

@@ -675,6 +675,22 @@ async fn per_route_body_limits_and_callback_param_caps_are_enforced() {
         "PAYLOAD_TOO_LARGE"
     );
 
+    // Regression check: after splitting /api/v1/media (52 MiB outer layer),
+    // standard routes on create_router still reject > 1 MiB with 413.
+    let over_1mib = vec![b'a'; 1024 * 1024 + 1];
+    let req = Request::builder()
+        .method("GET")
+        .uri("/health")
+        .header(header::CONTENT_LENGTH, over_1mib.len())
+        .body(Body::from(over_1mib))
+        .unwrap();
+    let (status, _, body) = common::send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert_eq!(
+        common::parse_json(&body)["error"]["code"],
+        "PAYLOAD_TOO_LARGE"
+    );
+
     // Authenticated chunked/streaming bodies (no Content-Length) also return 413 JSON envelopes.
     let oc_fx = common::TestUserSession::create(&db, PlatformRole::Oc).await;
     for (uri, size) in [

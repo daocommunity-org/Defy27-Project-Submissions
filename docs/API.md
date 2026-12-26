@@ -80,7 +80,7 @@ Every collection/list endpoint is paginated via query parameters and returns `{ 
 
 ### Request Body Size Limits (`src/middleware/http/body_limits.rs`)
 
-Requests exceeding the limit via `Content-Length` are rejected upfront with `413 PAYLOAD_TOO_LARGE` before auth/CSRF. Chunked/streaming bodies (no `Content-Length`) are rejected with `413 PAYLOAD_TOO_LARGE` when consumed by `ValidatedJson<T>` on authenticated JSON write routes; body-less `POST` routes (`logout`, `logout-all`) never consume the request body and drop unread chunked bodies without buffering.
+Requests exceeding the limit via `Content-Length` on standard routes (or exceeding the outer `52 MiB` ceiling) are rejected upfront with `413 PAYLOAD_TOO_LARGE` before auth/CSRF. On `/api/v1/media/images`, `Content-Length` between `6 MiB` and `52 MiB` hits auth/CSRF (`401`/`403`) before the `6 MiB` route limit. Chunked/streaming bodies (no `Content-Length`) are rejected with `413 PAYLOAD_TOO_LARGE` when consumed by `ValidatedJson<T>` or `extract_multipart_file` on authenticated write routes; body-less `POST` routes (`logout`, `logout-all`) never consume the request body and drop unread chunked bodies without buffering.
 
 | Tier | Constant | Limit | Routes |
 | :--- | :--- | :--- | :--- |
@@ -219,7 +219,7 @@ All responses include `Cache-Control: no-store`.
 
 ### Media Uploads (`/api/v1/media`)
 
-Backend-proxied uploads backed by S3-compatible object storage (MinIO locally, Cloudflare R2 in production). Files are strictly verified by **magic bytes** — client `Content-Type` headers and filenames are ignored, and keys are server-generated UUIDs (`images/<user_id>/<uuid>.<ext>` or `videos/<user_id>/<uuid>.<ext>`). All responses include `Cache-Control: no-store`.
+Backend-proxied uploads backed by S3-compatible object storage (MinIO locally, Cloudflare R2 in production). Files are strictly verified by **magic bytes** — client `Content-Type` headers and filenames are ignored, and keys are server-generated UUIDs (`images/<user_id>/<uuid>.<ext>` or `videos/<user_id>/<uuid>.<ext>`). All responses include `Cache-Control: no-store`. In production, configure `X-Content-Type-Options: nosniff` on your Cloudflare R2 custom domain (Transform Rule / Worker).
 
 #### `POST /api/v1/media/images`
 

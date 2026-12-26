@@ -190,7 +190,7 @@ async fn live_tcp_e2e_covers_all_v1_endpoints_and_r2_media_uploads() {
 
     // 4. Sponsors create & paginated list.
     let sponsor_name = format!("Live Sponsor {}", Uuid::new_v4());
-    let sponsor: Value = client
+    let resp = client
         .post(format!("{base_url}/api/v1/admin/sponsors"))
         .header("Cookie", &cookie)
         .header("Origin", origin)
@@ -198,17 +198,14 @@ async fn live_tcp_e2e_covers_all_v1_endpoints_and_r2_media_uploads() {
         .json(&json!({ "name": &sponsor_name }))
         .send()
         .await
-        .unwrap()
-        .json()
-        .await
         .unwrap();
+    assert_eq!(resp.status(), 201);
+    let sponsor: Value = resp.json().await.unwrap();
     let sponsor_id = Uuid::parse_str(sponsor["id"].as_str().unwrap()).unwrap();
 
     let list_sponsors: Value = client
-        .get(format!(
-            "{base_url}/api/v1/admin/sponsors?q={}&page=1&limit=10",
-            sponsor_name
-        ))
+        .get(format!("{base_url}/api/v1/admin/sponsors"))
+        .query(&[("q", sponsor_name.as_str()), ("page", "1"), ("limit", "10")])
         .header("Cookie", &cookie)
         .send()
         .await
@@ -220,7 +217,7 @@ async fn live_tcp_e2e_covers_all_v1_endpoints_and_r2_media_uploads() {
 
     // 5. Access create & paginated list.
     let invited_email = format!("live-part-{}@example.com", Uuid::new_v4());
-    let created_access: Value = client
+    let resp = client
         .post(format!("{base_url}/api/v1/admin/access"))
         .header("Cookie", &cookie)
         .header("Origin", origin)
@@ -228,16 +225,18 @@ async fn live_tcp_e2e_covers_all_v1_endpoints_and_r2_media_uploads() {
         .json(&json!({ "email": &invited_email, "role": "PARTICIPANT" }))
         .send()
         .await
-        .unwrap()
-        .json()
-        .await
         .unwrap();
+    assert_eq!(resp.status(), 201);
+    let created_access: Value = resp.json().await.unwrap();
     let access_id = Uuid::parse_str(created_access["id"].as_str().unwrap()).unwrap();
 
     let list_access: Value = client
-        .get(format!(
-            "{base_url}/api/v1/admin/access?q={invited_email}&page=1&limit=10"
-        ))
+        .get(format!("{base_url}/api/v1/admin/access"))
+        .query(&[
+            ("q", invited_email.as_str()),
+            ("page", "1"),
+            ("limit", "10"),
+        ])
         .header("Cookie", &cookie)
         .send()
         .await
@@ -298,9 +297,18 @@ async fn live_tcp_e2e_covers_all_v1_endpoints_and_r2_media_uploads() {
         let fetched = client.get(&img_url).send().await.unwrap();
         assert_eq!(fetched.status(), 200);
         assert_eq!(fetched.headers().get("content-type").unwrap(), "image/png");
+        assert!(
+            fetched
+                .headers()
+                .get("cache-control")
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .contains("immutable")
+        );
         assert_eq!(fetched.bytes().await.unwrap().as_ref(), VALID_PNG);
 
-        // Valid MP4 upload -> 201 -> verify key & content type.
+        // Valid MP4 upload -> 201 -> fetch public URL and verify exact bytes & headers.
         let mp4_form = Form::new().part(
             "file",
             Part::bytes(VALID_MP4.to_vec())
@@ -320,10 +328,28 @@ async fn live_tcp_e2e_covers_all_v1_endpoints_and_r2_media_uploads() {
         assert_eq!(resp.status(), 201);
         let vid_json: Value = resp.json().await.unwrap();
         let vid_key = vid_json["key"].as_str().unwrap().to_string();
+        let vid_url = vid_json["url"].as_str().unwrap().to_string();
         assert!(vid_key.starts_with("videos/"));
         assert!(vid_key.ends_with(".mp4"));
         assert_eq!(vid_json["contentType"], "video/mp4");
         uploaded_keys.push(vid_key);
+
+        let fetched_vid = client.get(&vid_url).send().await.unwrap();
+        assert_eq!(fetched_vid.status(), 200);
+        assert_eq!(
+            fetched_vid.headers().get("content-type").unwrap(),
+            "video/mp4"
+        );
+        assert!(
+            fetched_vid
+                .headers()
+                .get("cache-control")
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .contains("immutable")
+        );
+        assert_eq!(fetched_vid.bytes().await.unwrap().as_ref(), VALID_MP4);
 
         for key in uploaded_keys {
             s.delete_object(&key)
