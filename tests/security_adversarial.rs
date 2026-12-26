@@ -611,25 +611,27 @@ async fn logout_and_logout_all_emit_cache_control_no_store() {
 
 #[tokio::test]
 async fn per_route_body_limits_and_callback_param_caps_are_enforced() {
-    let (app, _, _) = build_app().await;
+    let (app, db, _) = build_app().await;
 
-    // Body-less POST /api/v1/auth/logout enforces 4 KiB limit -> 413 JSON envelope.
-    let logout_payload = vec![b'x'; 4 * 1024 + 1];
-    let req = Request::builder()
-        .method("POST")
-        .uri("/api/v1/auth/logout")
-        .header(header::CONTENT_TYPE, "application/json")
-        .header(header::CONTENT_LENGTH, logout_payload.len())
-        .body(Body::from(logout_payload))
-        .unwrap();
-    let (status, headers, body) = common::send(app.clone(), req).await;
-    assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
-    let json = common::parse_json(&body);
-    assert_eq!(json["error"]["code"], "PAYLOAD_TOO_LARGE");
-    assert_eq!(
-        json["error"]["requestId"],
-        headers.get("x-request-id").unwrap().to_str().unwrap()
-    );
+    // Body-less POST /api/v1/auth/logout and /logout-all enforce 4 KiB limit -> 413 JSON envelope.
+    for uri in ["/api/v1/auth/logout", "/api/v1/auth/logout-all"] {
+        let logout_payload = vec![b'x'; 4 * 1024 + 1];
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::CONTENT_LENGTH, logout_payload.len())
+            .body(Body::from(logout_payload))
+            .unwrap();
+        let (status, headers, body) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "uri={uri}");
+        let json = common::parse_json(&body);
+        assert_eq!(json["error"]["code"], "PAYLOAD_TOO_LARGE");
+        assert_eq!(
+            json["error"]["requestId"],
+            headers.get("x-request-id").unwrap().to_str().unwrap()
+        );
+    }
 
     // Standard JSON admin writes enforce 64 KiB limit -> 413 JSON envelope.
     for uri in ["/api/v1/admin/sponsors", "/api/v1/admin/access"] {
@@ -664,6 +666,35 @@ async fn per_route_body_limits_and_callback_param_caps_are_enforced() {
         common::parse_json(&body)["error"]["code"],
         "PAYLOAD_TOO_LARGE"
     );
+
+    // Authenticated chunked/streaming bodies (no Content-Length) also return 413 JSON envelopes.
+    let oc_fx = common::TestUserSession::create(&db, PlatformRole::Oc).await;
+    for (uri, size) in [
+        ("/api/v1/admin/access", 64 * 1024 + 1),
+        ("/api/v1/admin/access/import", 512 * 1024 + 1),
+    ] {
+        let chunk = vec![b'z'; size];
+        let stream_body = Body::from_stream(Body::from(chunk).into_data_stream());
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("hackathon_session={}", oc_fx.session_token),
+            )
+            .header("origin", "http://localhost:5173")
+            .header("x-csrf-token", &oc_fx.csrf_token)
+            .body(stream_body)
+            .unwrap();
+        let (status, _, body) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "streaming uri={uri}");
+        assert_eq!(
+            common::parse_json(&body)["error"]["code"],
+            "PAYLOAD_TOO_LARGE"
+        );
+    }
+    oc_fx.cleanup(&db).await;
 
     // Oversized code or state on OAuth callback redirects safely to LOGIN_FAILED.
     let long_code = "c".repeat(2049);

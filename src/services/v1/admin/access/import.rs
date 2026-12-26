@@ -51,8 +51,23 @@ pub async fn import_access(
     let mut results = Vec::with_capacity(req.emails.len());
 
     for raw in req.emails {
-        let email = raw.trim().to_lowercase();
+        let trimmed = raw.trim();
+        if trimmed.chars().count() > MAX_EMAIL_CHARS {
+            let truncated: String = trimmed.chars().take(MAX_EMAIL_CHARS).collect();
+            let email: String = truncated
+                .to_lowercase()
+                .chars()
+                .take(MAX_EMAIL_CHARS)
+                .collect();
+            counts.invalid_email += 1;
+            results.push(ImportRowResult {
+                email,
+                outcome: ImportOutcome::InvalidEmail,
+            });
+            continue;
+        }
 
+        let email = trimmed.to_lowercase();
         if email.chars().count() > MAX_EMAIL_CHARS || !email.validate_email() {
             counts.invalid_email += 1;
             results.push(ImportRowResult {

@@ -80,7 +80,7 @@ Every collection/list endpoint is paginated via query parameters and returns `{ 
 
 ### Request Body Size Limits (`src/middleware/http/body_limits.rs`)
 
-Oversized bodies (both `Content-Length` and chunked/streaming) are rejected with `413 PAYLOAD_TOO_LARGE`:
+Requests exceeding the limit via `Content-Length` are rejected upfront with `413 PAYLOAD_TOO_LARGE` before auth/CSRF. Chunked/streaming bodies (no `Content-Length`) are rejected with `413 PAYLOAD_TOO_LARGE` when consumed by `ValidatedJson<T>` on authenticated JSON write routes; body-less `POST` routes (`logout`, `logout-all`) never consume the request body and drop unread chunked bodies without buffering.
 
 | Tier | Constant | Limit | Routes |
 | :--- | :--- | :--- | :--- |
@@ -127,12 +127,12 @@ Oversized bodies (both `Content-Length` and chunked/streaming) are rejected with
 #### `GET /api/v1/auth/google/start`
 
 - **Access**: Public
-- **Response**: `302 Found` redirect to Google OIDC + `oauth_bind` cookie (`HttpOnly`, `SameSite=Lax`), or `503` if OAuth is unconfigured.
+- **Response**: `302 Found` redirect to Google OIDC + `__Host-oauth_bind` cookie (`COOKIE_SECURE=true`, `Secure`) or `oauth_bind` (`COOKIE_SECURE=false`), with `HttpOnly`, `SameSite=Lax`, `Path=/`, `Max-Age=600`, or `503` if OAuth is unconfigured.
 
 #### `GET /api/v1/auth/google/callback`
 
 - **Access**: Public (requires valid `oauth_bind` cookie + matching `state`)
-- **Query Params**: `code` (`1..=2048`), `state` (`1..=512`), or `error`
+- **Query Params**: `code` (`1..=2048` bytes), `state` (`1..=512` bytes), or `error`
 - **Response**: `303 See Other` to `<FRONTEND_ORIGIN>/<role>` with session cookie, or `<FRONTEND_ORIGIN>/login?error=ACCESS_DENIED|LOGIN_FAILED` (clears `oauth_bind`).
 
 #### `GET /api/v1/auth/me`

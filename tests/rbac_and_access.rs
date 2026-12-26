@@ -1000,7 +1000,19 @@ async fn access_api_enforces_hierarchy_sponsor_rules_revocation_and_import() {
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 
-    // Access search q > 200 chars returns 422 scoped to `q`.
+    // Access search q == 200 chars is accepted; q > 200 chars returns 422 scoped to `q`.
+    let exact_q = "b".repeat(200);
+    let (status, _, _) = common::send(
+        prod_app.clone(),
+        req_with_cookie(
+            "GET",
+            &format!("/api/v1/admin/access?q={exact_q}"),
+            &oc_fx.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
     let long_q = "b".repeat(201);
     let (status, _, body) = common::send(
         prod_app.clone(),
@@ -1020,7 +1032,69 @@ async fn access_api_enforces_hierarchy_sponsor_rules_revocation_and_import() {
             .any(|f| f["path"] == "q")
     );
 
-    // Single create rejects email > 254 chars (422).
+    // Pagination bounds (limit=101, limit=0, page=0) return 422 scoped to the offending field.
+    for (query, field) in [
+        ("limit=101", "limit"),
+        ("limit=0", "limit"),
+        ("page=0", "page"),
+    ] {
+        let (status, _, body) = common::send(
+            prod_app.clone(),
+            req_with_cookie(
+                "GET",
+                &format!("/api/v1/admin/access?{query}"),
+                &oc_fx.session_token,
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "query={query}");
+        assert!(
+            common::parse_json(&body)["error"]["fields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|f| f["path"] == field),
+            "query={query}, body={body}"
+        );
+    }
+
+    // Unknown, duplicate, and overflowing query params return 400 with fail-closed prod redaction.
+    let dev_app = create_router(AppState::new(
+        db.clone(),
+        common::test_config_with_env(AppEnv::Development),
+    ));
+    for query in ["foo=bar", "q=a&q=b", "page=99999999999999999999999999"] {
+        let (status, _, body) = common::send(
+            prod_app.clone(),
+            req_with_cookie(
+                "GET",
+                &format!("/api/v1/admin/access?{query}"),
+                &oc_fx.session_token,
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "prod query={query}");
+        assert_eq!(
+            common::parse_json(&body)["error"]["message"],
+            "Invalid request payload"
+        );
+    }
+    let (status, _, dev_body) = common::send(
+        dev_app,
+        req_with_cookie(
+            "GET",
+            "/api/v1/admin/access?page=99999999999999999999999999",
+            &oc_fx.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_ne!(
+        common::parse_json(&dev_body)["error"]["message"],
+        "Invalid request payload"
+    );
+
+    // Single create and unbound email update reject email > 254 chars (422).
     let long_email = format!("{}@example.com", "a".repeat(250));
     let (status, _, _) = common::send(
         prod_app.clone(),
@@ -1035,7 +1109,23 @@ async fn access_api_enforces_hierarchy_sponsor_rules_revocation_and_import() {
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 
-    // Bulk import flags email > 254 chars as INVALID_EMAIL and truncates echoed string to 254 chars.
+    let (status, _, _) = common::send(
+        prod_app.clone(),
+        json_req(
+            "PATCH",
+            &format!("/api/v1/admin/access/{sp_access_id}/email"),
+            &oc_fx.session_token,
+            &oc_fx.csrf_token,
+            json!({ "email": &long_email, "reason": "Too long" }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Bulk import flags oversized ASCII and expanding multi-byte UTF-8 ('İ' -> "i\u{0307}")
+    // emails as INVALID_EMAIL and truncates echoed strings safely to 254 chars.
+    let multibyte_over = "İ".repeat(300);
+    let multibyte_expand = "İ".repeat(200);
     let (status, _, body) = common::send(
         prod_app.clone(),
         json_req(
@@ -1043,22 +1133,24 @@ async fn access_api_enforces_hierarchy_sponsor_rules_revocation_and_import() {
             "/api/v1/admin/access/import",
             &oc_fx.session_token,
             &oc_fx.csrf_token,
-            json!({ "dryRun": true, "emails": [&long_email] }),
+            json!({ "dryRun": true, "emails": [&long_email, &multibyte_over, &multibyte_expand] }),
         ),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
     let trunc_json = common::parse_json(&body);
-    assert_eq!(trunc_json["counts"]["invalidEmail"], 1);
-    assert_eq!(trunc_json["results"][0]["outcome"], "INVALID_EMAIL");
-    assert_eq!(
-        trunc_json["results"][0]["email"]
-            .as_str()
-            .unwrap()
-            .chars()
-            .count(),
-        254
-    );
+    assert_eq!(trunc_json["counts"]["invalidEmail"], 3);
+    for idx in 0..3 {
+        assert_eq!(trunc_json["results"][idx]["outcome"], "INVALID_EMAIL");
+        assert_eq!(
+            trunc_json["results"][idx]["email"]
+                .as_str()
+                .unwrap()
+                .chars()
+                .count(),
+            254
+        );
+    }
 
     // Live import classifies alreadyActive cleanly.
     let (status, _, body) = common::send(
