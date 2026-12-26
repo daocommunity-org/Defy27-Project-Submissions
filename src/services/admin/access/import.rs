@@ -69,7 +69,7 @@ pub async fn import_access(
             continue;
         }
 
-        if auth_repo::find_active_admin_allowlist(&txn, &email)
+        if auth_repo::find_active_admin_allowlist_unlocked(&txn, &email)
             .await?
             .is_some()
         {

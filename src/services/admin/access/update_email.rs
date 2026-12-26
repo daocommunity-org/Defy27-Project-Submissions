@@ -74,7 +74,7 @@ pub async fn update_access_email(
         ));
     }
 
-    if auth_repo::find_active_admin_allowlist(&txn, &new_email)
+    if auth_repo::find_active_admin_allowlist_unlocked(&txn, &new_email)
         .await?
         .is_some()
         || auth_repo::find_any_allowlist_by_email(&txn, &new_email)
