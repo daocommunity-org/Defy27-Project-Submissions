@@ -83,6 +83,13 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/hackathon_test
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_REGION: auto
+      S3_BUCKET: hackathon-media
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadmin
+      S3_PUBLIC_BASE_URL: http://127.0.0.1:9000/hackathon-media
+      S3_FORCE_PATH_STYLE: "true"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -92,6 +99,24 @@ jobs:
 
       - name: Restore Cargo cache
         uses: Swatinem/rust-cache@v2
+
+      - name: Start MinIO (R2-compatible object storage)
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            bitnamilegacy/minio:latest
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:9000/minio/health/live > /dev/null; then
+              echo "MinIO is healthy"
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:9000/minio/health/live > /dev/null
+          docker run --rm --network host \
+            bitnamilegacy/minio-client:latest \
+            /bin/sh -c 'for i in $(seq 1 20); do mc alias set local http://127.0.0.1:9000 minioadmin minioadmin && break; sleep 1; done && mc mb --ignore-existing local/hackathon-media && mc anonymous set download local/hackathon-media'
 
       - name: Run tests
         run: cargo test --workspace --all-targets --all-features

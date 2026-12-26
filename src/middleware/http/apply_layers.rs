@@ -19,8 +19,17 @@ use crate::state::AppState;
 
 const REQUEST_TIMEOUT_SECS: u64 = 30;
 
-/// Attaches the production `tower-http` middleware stack and environment-aware error formatter.
+/// Attaches the production `tower-http` middleware stack with the standard `1 MiB` global body limit.
 pub fn apply_http_layers(router: Router, state: AppState) -> Router {
+    apply_http_layers_with_body_limit(router, state, MAX_GLOBAL_BODY_BYTES)
+}
+
+/// Attaches the production `tower-http` middleware stack with an explicit outer body limit.
+pub fn apply_http_layers_with_body_limit(
+    router: Router,
+    state: AppState,
+    max_body_bytes: usize,
+) -> Router {
     let x_request_id = HeaderName::from_static("x-request-id");
     let x_csrf_token = HeaderName::from_static("x-csrf-token");
     let if_match = HeaderName::from_static("if-match");
@@ -72,7 +81,7 @@ pub fn apply_http_layers(router: Router, state: AppState) -> Router {
         .layer(cors);
 
     router
-        .layer(RequestBodyLimitLayer::new(MAX_GLOBAL_BODY_BYTES))
+        .layer(RequestBodyLimitLayer::new(max_body_bytes))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             Duration::from_secs(REQUEST_TIMEOUT_SECS),

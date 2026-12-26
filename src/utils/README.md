@@ -7,4 +7,5 @@ Shared version-agnostic utilities across the entire crate.
 - [`auth/`](./auth/README.md) — OAuth cryptography, cookie builders, and Google OIDC verification.
 - [`db/`](./db/README.md) — PostgreSQL / SeaORM connection pool, `ILIKE` escaper, and unique-violation detection.
 - [`serde/`](./serde/README.md) — Reusable Serde deserialization helpers (`deserialize_nullable_option`).
+- [`storage/`](./storage/README.md) — S3/R2-compatible object storage client and strict magic-byte media validation.
 - [`validation/`](./validation/README.md) — Reusable URL, pagination, and role/sponsor validators.

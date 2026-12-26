@@ -68,12 +68,20 @@ fn config_debug_redacts_secrets() {
         frontend_origin: "http://localhost:5173".to_string(),
         oauth_pkce_key: "super-secret-pkce-key-0123456789abcdef".to_string(),
         cookie_secure: true,
+        s3_endpoint: "https://account.r2.cloudflarestorage.com".to_string(),
+        s3_region: "auto".to_string(),
+        s3_bucket: "hackathon-media".to_string(),
+        s3_access_key_id: "public-access-key".to_string(),
+        s3_secret_access_key: "super-secret-r2-value".to_string(),
+        s3_public_base_url: "https://media.example.com".to_string(),
+        s3_force_path_style: false,
     };
 
     let dbg = format!("{cfg:?}");
     assert!(!dbg.contains("super-secret-db-pass"));
     assert!(!dbg.contains("super-secret-oauth-value"));
     assert!(!dbg.contains("super-secret-pkce-key"));
+    assert!(!dbg.contains("super-secret-r2-value"));
     assert!(dbg.contains("[REDACTED]"));
 }
 

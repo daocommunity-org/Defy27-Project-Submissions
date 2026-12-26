@@ -9,6 +9,7 @@ use tokio::sync::{Mutex, RwLock};
 
 use crate::config::Config;
 use crate::utils::auth::google::{GoogleOidcClient, build_google_client, build_oidc_http_client};
+use crate::utils::storage::StorageClient;
 
 const OIDC_CACHE_TTL: Duration = Duration::from_secs(3600);
 const OIDC_MIN_REFRESH_INTERVAL: Duration = Duration::from_secs(60);
@@ -24,6 +25,8 @@ pub struct AppState {
     pub config: Config,
     /// Shared SSRF-safe HTTP client for OIDC requests.
     pub oidc_http_client: oidc_reqwest::Client,
+    /// Optional S3-compatible object storage client (MinIO locally, Cloudflare R2 in production).
+    pub storage: Option<StorageClient>,
     google_oidc_client: CachedOidcClient,
     oidc_refresh_lock: Arc<Mutex<()>>,
 }
@@ -32,10 +35,12 @@ impl AppState {
     /// Creates a new [`AppState`] instance.
     pub fn new(db: DatabaseConnection, config: Config) -> Self {
         let oidc_http_client = build_oidc_http_client().expect("failed to build OIDC HTTP client");
+        let storage = StorageClient::from_config(&config);
         Self {
             db,
             config,
             oidc_http_client,
+            storage,
             google_oidc_client: Arc::new(RwLock::new(None)),
             oidc_refresh_lock: Arc::new(Mutex::new(())),
         }
