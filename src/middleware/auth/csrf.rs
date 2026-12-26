@@ -5,14 +5,29 @@ use axum::http::HeaderMap;
 use crate::errors::{AppError, AppResult};
 use crate::models::sessions;
 use crate::state::AppState;
-use crate::utils::auth::crypto::sha256_bytes;
+use crate::utils::auth::crypto::{ct_eq, sha256_bytes};
 
-/// Validates `X-CSRF-Token` against `session.csrf_hash` and checks `Origin`/`Referer` against `FRONTEND_ORIGIN`.
+/// Validates `X-CSRF-Token` against `session.csrf_hash` in constant time, rejects duplicate
+/// security headers, and enforces exact `Origin` (or bounded `Referer` fallback) against `FRONTEND_ORIGIN`.
 pub fn verify_csrf_and_origin(
     headers: &HeaderMap,
     state: &AppState,
     session: &sessions::Model,
 ) -> AppResult<()> {
+    if headers.get_all("origin").iter().count() > 1 {
+        return Err(AppError::CsrfInvalid("Multiple Origin headers".to_string()));
+    }
+    if headers.get_all("referer").iter().count() > 1 {
+        return Err(AppError::CsrfInvalid(
+            "Multiple Referer headers".to_string(),
+        ));
+    }
+    if headers.get_all("x-csrf-token").iter().count() > 1 {
+        return Err(AppError::CsrfInvalid(
+            "Multiple X-CSRF-Token headers".to_string(),
+        ));
+    }
+
     let trusted = state.config.frontend_origin.trim_end_matches('/');
 
     if let Some(origin_header) = headers.get("origin") {
@@ -49,7 +64,7 @@ pub fn verify_csrf_and_origin(
         .filter(|v| !v.is_empty())
         .ok_or_else(|| AppError::CsrfInvalid("Missing X-CSRF-Token header".to_string()))?;
 
-    if sha256_bytes(csrf_token) != session.csrf_hash {
+    if !ct_eq(&sha256_bytes(csrf_token), &session.csrf_hash) {
         return Err(AppError::CsrfInvalid("Invalid X-CSRF-Token".to_string()));
     }
 

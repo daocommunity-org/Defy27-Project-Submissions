@@ -14,7 +14,8 @@ Clean Cargo integration test suite covering error envelopes, payload validation,
 | [`errors_and_validation.rs`](./errors_and_validation.rs) | All `AppError` JSON envelopes, internal/SQL redaction, `ValidatedJson<T>` (`200`, `400`, `422`) | None |
 | [`auth_utils.rs`](./auth_utils.rs) | `random_token`, `sha256_bytes`, AES-256-GCM PKCE round-trip/tampering, cookie flags, `HashedNonceVerifier`, `verify_csrf_and_origin` (incl. prefix-bypass attacks) | Shared connection for `AppState` |
 | [`auth_repositories.rs`](./auth_repositories.rs) | `oauth_attempts`, `users`, `identities`, `allowlist`, `admin_login_allowlist`, `sessions` | Rolled-back SeaORM transaction per test |
-| [`api_routes.rs`](./api_routes.rs) | `/`, `/health`, `/api/v1/auth/{me,csrf,logout,logout-all,google/start,google/callback}` | `TestUserSession` + explicit cleanup |
+| [`api_routes.rs`](./api_routes.rs) | `/`, `/api/v1`, `/health`, `/api/v1/auth/{me,csrf,logout,logout-all,google/start,google/callback}` | `TestUserSession` + explicit cleanup |
+| [`security_adversarial.rs`](./security_adversarial.rs) | `ct_eq`, duplicate/non-UTF-8/spoofed CSRF header smuggling, cookie name mismatch, cross-user allowlist mismatch, SQL injection payloads, mass assignment, `Cache-Control: no-store` on logout | Rolled-back tx + `TestUserSession` cleanup |
 
 ## Running Tests
 
