@@ -121,10 +121,9 @@ pub async fn update_sponsor(
     let mut changed_fields: Vec<&'static str> = Vec::new();
 
     if let Some(name) = next_name {
-        if !name.eq_ignore_ascii_case(existing.name.trim())
-            && sponsors_repo::find_sponsor_by_name(&txn, &name)
-                .await?
-                .is_some()
+        if sponsors_repo::find_sponsor_by_name(&txn, &name)
+            .await?
+            .is_some_and(|found| found.id != existing.id)
         {
             return Err(AppError::Conflict(
                 "sponsor organization name already exists".to_string(),

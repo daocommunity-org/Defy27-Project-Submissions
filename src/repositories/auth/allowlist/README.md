@@ -14,9 +14,11 @@ One-function-per-file SeaORM queries and mutations for `admin_login_allowlist` a
 | [`filter.rs`](./filter.rs) | `AllowlistFilter` | Search, role-scope, status, registration, sponsor, and pagination filter struct |
 | [`find_admin_singleton_for_update.rs`](./find_admin_singleton_for_update.rs) | `find_admin_singleton_for_update` | Locks singleton `admin_login_allowlist` row (`FOR UPDATE`) regardless of `revoked_at` |
 | [`find_any_by_email.rs`](./find_any_by_email.rs) | `find_any_allowlist_by_email` | Case-insensitive lookup across active and revoked `allowlist` entries |
+| [`find_by_id.rs`](./find_by_id.rs) | `find_allowlist_by_id` | Non-locking lookup of an `allowlist` row by UUID (used for early role checks to prevent deadlocks) |
 | [`find_by_id_for_update.rs`](./find_by_id_for_update.rs) | `find_allowlist_by_id_for_update` | Locks `allowlist` row by UUID (`FOR UPDATE`) regardless of `revoked_at` |
 | [`insert.rs`](./insert.rs) | `insert_allowlist` | Inserts a new `allowlist` entry |
 | [`insert_admin.rs`](./insert_admin.rs) | `insert_admin_allowlist` | Inserts the singleton `admin_login_allowlist` row |
 | [`list.rs`](./list.rs) | `list_allowlist` | Role-scoped, filtered, paginated `allowlist` query |
+| [`lock_admin_boundary.rs`](./lock_admin_boundary.rs) | `lock_admin_allowlist_boundary` | Transaction-scoped advisory lock serializing `bootstrap_admin` (exclusive) against allowlist writes (shared) |
 | [`update.rs`](./update.rs) | `update_allowlist` | Persists changes to an `allowlist` row |
 | [`update_admin.rs`](./update_admin.rs) | `update_admin_allowlist` | Persists changes to the singleton `admin_login_allowlist` row |

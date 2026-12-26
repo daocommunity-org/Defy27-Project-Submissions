@@ -39,6 +39,13 @@ pub async fn update_access_email(
     let new_email = req.email.trim().to_lowercase();
     let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
+    auth_repo::lock_admin_allowlist_boundary(&txn, false).await?;
+
+    // Fast non-locking role check prevents OC-vs-OC FOR UPDATE deadlocks.
+    let preview = auth_repo::find_allowlist_by_id(&txn, access_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("allowlist entry not found".to_string()))?;
+    RolePolicy::ensure_can_manage_target(auth.role, preview.role)?;
 
     let live_role =
         reverify_actor_role(&txn, auth, &[PlatformRole::Admin, PlatformRole::Oc]).await?;
@@ -61,7 +68,7 @@ pub async fn update_access_email(
         ));
     }
 
-    if target.email.trim().eq_ignore_ascii_case(&new_email) {
+    if target.email.trim() == new_email {
         return Err(AppError::Conflict(
             "new email matches the existing allowlist email".to_string(),
         ));
@@ -72,7 +79,7 @@ pub async fn update_access_email(
         .is_some()
         || auth_repo::find_any_allowlist_by_email(&txn, &new_email)
             .await?
-            .is_some()
+            .is_some_and(|found| found.id != target.id)
     {
         return Err(AppError::Conflict(
             "new email already exists in allowlist".to_string(),

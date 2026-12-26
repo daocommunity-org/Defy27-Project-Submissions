@@ -78,6 +78,7 @@ pub async fn bootstrap_admin(
 
     let now = Utc::now().fixed_offset();
     let txn = db.begin().await?;
+    auth_repo::lock_admin_allowlist_boundary(&txn, true).await?;
 
     let existing = auth_repo::find_admin_singleton_for_update(&txn).await?;
 
@@ -121,7 +122,11 @@ pub async fn bootstrap_admin(
 
             BootstrapAdminOutcome::Created(email)
         }
-        Some(row) if row.email.trim().eq_ignore_ascii_case(&email) && row.revoked_at.is_none() => {
+        Some(row)
+            if !opts.rotate
+                && row.email.trim().eq_ignore_ascii_case(&email)
+                && row.revoked_at.is_none() =>
+        {
             BootstrapAdminOutcome::AlreadyConfigured(row.email)
         }
         Some(_) if !opts.rotate => {
