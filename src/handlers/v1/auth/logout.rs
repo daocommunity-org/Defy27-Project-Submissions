@@ -1,7 +1,8 @@
 //! Session logout handler (`POST /api/v1/auth/logout`).
 
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::CACHE_CONTROL;
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::IntoResponse;
 use axum_extra::extract::cookie::CookieJar;
 
@@ -29,5 +30,8 @@ pub async fn logout_handler(
     );
     let jar = jar.add(clear_session);
 
-    Ok((StatusCode::NO_CONTENT, jar))
+    let mut resp_headers = HeaderMap::new();
+    resp_headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+
+    Ok((StatusCode::NO_CONTENT, jar, resp_headers))
 }

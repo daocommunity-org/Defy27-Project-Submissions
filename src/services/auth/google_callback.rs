@@ -76,11 +76,12 @@ pub async fn complete_google_callback(
                 let email = claims.email.clone();
 
                 let admin_entry = auth_repo::find_active_admin_allowlist(txn, &email).await?;
-                let event_entry = if admin_entry.is_none() {
-                    auth_repo::find_active_allowlist(txn, &email).await?
-                } else {
-                    None
-                };
+                let event_entry = auth_repo::find_active_allowlist(txn, &email).await?;
+
+                // Reject ambiguous dual-role configuration (spec/01 §3.1: admin cannot hold an active event role).
+                if admin_entry.is_some() && event_entry.is_some() {
+                    return Ok(GoogleCallbackOutcome::Denied("LOGIN_FAILED"));
+                }
 
                 if admin_entry.is_none() && event_entry.is_none() {
                     return Ok(GoogleCallbackOutcome::Denied("ACCESS_DENIED"));
