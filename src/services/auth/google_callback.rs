@@ -1,13 +1,13 @@
 //! Service logic for completing the Google OAuth callback and allowlist gate.
 
 use chrono::{Duration, Utc};
-use sea_orm::{DatabaseConnection, DbErr, Set, TransactionTrait};
+use sea_orm::{DbErr, Set, TransactionTrait};
 use uuid::Uuid;
 
-use crate::config::Config;
 use crate::models::enums::PlatformRole;
 use crate::models::{identities, oauth_login_attempts, sessions, users};
 use crate::repositories::auth as auth_repo;
+use crate::state::AppState;
 use crate::utils::auth::crypto::{decrypt_pkce, random_token, sha256_bytes};
 use crate::utils::auth::google::exchange_and_verify_google_code;
 
@@ -26,8 +26,7 @@ pub enum GoogleCallbackOutcome {
 
 /// Completes the Google OAuth callback, enforces the allowlist, binds user/identity, and issues a session.
 pub async fn complete_google_callback(
-    db: &DatabaseConnection,
-    config: &Config,
+    state: &AppState,
     code: &str,
     oauth_state: &str,
     browser_binding: &str,
@@ -36,7 +35,8 @@ pub async fn complete_google_callback(
     let binding_hash = sha256_bytes(browser_binding);
     let now = Utc::now().fixed_offset();
 
-    let attempt = match db
+    let attempt = match state
+        .db
         .transaction::<_, Option<oauth_login_attempts::Model>, DbErr>(|txn| {
             Box::pin(async move {
                 auth_repo::consume_oauth_attempt(txn, state_hash, binding_hash, now).await
@@ -48,17 +48,29 @@ pub async fn complete_google_callback(
         _ => return GoogleCallbackOutcome::Denied("LOGIN_FAILED"),
     };
 
-    let Ok(pkce_verifier) = decrypt_pkce(&config.oauth_pkce_key, &attempt.pkce_ciphertext) else {
-        return GoogleCallbackOutcome::Denied("LOGIN_FAILED");
-    };
-
-    let Ok(claims) =
-        exchange_and_verify_google_code(config, code, &pkce_verifier, &attempt.nonce_hash).await
+    let Ok(pkce_verifier) = decrypt_pkce(&state.config.oauth_pkce_key, &attempt.pkce_ciphertext)
     else {
         return GoogleCallbackOutcome::Denied("LOGIN_FAILED");
     };
 
-    let outcome = db
+    let Ok(client) = state.google_client().await else {
+        return GoogleCallbackOutcome::Denied("LOGIN_FAILED");
+    };
+
+    let Ok(claims) = exchange_and_verify_google_code(
+        client,
+        &state.oidc_http_client,
+        code,
+        &pkce_verifier,
+        &attempt.nonce_hash,
+    )
+    .await
+    else {
+        return GoogleCallbackOutcome::Denied("LOGIN_FAILED");
+    };
+
+    let outcome = state
+        .db
         .transaction::<_, GoogleCallbackOutcome, DbErr>(|txn| {
             Box::pin(async move {
                 let email = claims.email.clone();

@@ -61,6 +61,11 @@ impl Config {
     /// Loads `.env` (if present) and deserializes environment variables into [`Config`].
     pub fn from_env() -> Self {
         dotenvy::dotenv().ok();
-        envy::from_env::<Config>().expect("failed to load configuration from environment")
+        let config =
+            envy::from_env::<Config>().expect("failed to load configuration from environment");
+        if config.cookie_secure && config.oauth_pkce_key == default_oauth_pkce_key() {
+            panic!("OAUTH_PKCE_KEY must be explicitly set when COOKIE_SECURE=true");
+        }
+        config
     }
 }

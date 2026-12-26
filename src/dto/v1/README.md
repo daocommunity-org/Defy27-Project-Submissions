@@ -4,4 +4,4 @@ Request and response structs for API `v1`.
 
 ## Subfolders
 
-- [`auth/`](./auth/mod.rs) — Auth DTOs (`google_callback_query.rs`, `user_dto.rs`, `me_response.rs`, `csrf_response.rs`).
+- [`auth/`](./auth/README.md) — Auth DTOs (`google_callback_query.rs`, `user_dto.rs`, `me_response.rs`, `csrf_response.rs`).
