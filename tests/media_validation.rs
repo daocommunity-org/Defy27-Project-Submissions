@@ -13,11 +13,13 @@ use project_submission::utils::storage::{
     MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, MediaKind, sniff_and_validate_media,
 };
 
-const VALID_PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR";
+// Minimal valid structural headers (PNG w/ IHDR, JPEG w/ marker, WebP w/ VP8 , MP4 w/ ftyp box, WebM w/ DocType).
+const VALID_PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01";
 const VALID_JPEG: &[u8] = b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01";
 const VALID_WEBP: &[u8] = b"RIFF\x24\x00\x00\x00WEBPVP8 ";
 const VALID_MP4: &[u8] = b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2";
-const VALID_WEBM: &[u8] = b"\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01";
+const VALID_WEBM: &[u8] = b"\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\x82\x84webm";
+const FAKE_MATROSKA: &[u8] = b"\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\x82\x88matroska";
 
 fn multipart_file_body(boundary: &str, filename: &str, content_type: &str, data: &[u8]) -> Vec<u8> {
     let mut body = Vec::new();
@@ -56,19 +58,22 @@ fn sniff_media_accepts_valid_images_and_videos() {
 }
 
 #[test]
-fn sniff_media_rejects_empty_spoofed_mismatched_and_oversized_files() {
+fn sniff_media_rejects_empty_spoofed_truncated_mismatched_and_oversized_files() {
     // Empty file -> 422.
     assert!(matches!(
         sniff_and_validate_media(Vec::new(), MediaKind::Image),
         Err(AppError::ValidationFailed { .. })
     ));
 
-    // XSS/SVG/HTML/GIF disguised as images -> 422.
+    // XSS/SVG/HTML/GIF/EXE and truncated headers -> 422.
     for payload in [
         b"<svg onload=alert(1)></svg>".as_slice(),
         b"<!DOCTYPE html><script>alert(1)</script>".as_slice(),
         b"GIF89a\x01\x00\x01\x00".as_slice(),
         b"MZ\x90\x00".as_slice(),
+        b"\x89PNG\r\n\x1a\n".as_slice(), // truncated PNG (missing IHDR)
+        b"\xFF\xD8\xFF".as_slice(),      // truncated JPEG (missing marker byte)
+        b"RIFF\x24\x00\x00\x00WEBP".as_slice(), // truncated WebP (missing VP8 chunk)
     ] {
         assert!(matches!(
             sniff_and_validate_media(payload.to_vec(), MediaKind::Image),
@@ -86,36 +91,46 @@ fn sniff_media_rejects_empty_spoofed_mismatched_and_oversized_files() {
         Err(AppError::ValidationFailed { .. })
     ));
 
-    // Unknown MP4 brand -> 422.
-    assert!(matches!(
-        sniff_and_validate_media(
-            b"\x00\x00\x00\x18ftypEVIL\x00\x00\x00\x00".to_vec(),
-            MediaKind::Video
-        ),
-        Err(AppError::ValidationFailed { .. })
-    ));
+    // Non-WebM Matroska/EBML, unknown MP4 brand, and invalid MP4 box size -> 422.
+    for payload in [
+        FAKE_MATROSKA,
+        b"\x1A\x45\xDF\xA3<script>".as_slice(),
+        b"\x00\x00\x00\x18ftypEVIL\x00\x00\x00\x00".as_slice(),
+        b"\x00\x00\x00\x18ftypqt  \x00\x00\x00\x00".as_slice(),
+        b"\x00\x00\x00\x04ftypisom\x00\x00\x02\x00".as_slice(), // box_size < 16
+        b"\xFF\xFF\xFF\xFFftypisom\x00\x00\x02\x00".as_slice(), // box_size > len
+    ] {
+        assert!(matches!(
+            sniff_and_validate_media(payload.to_vec(), MediaKind::Video),
+            Err(AppError::ValidationFailed { .. })
+        ));
+    }
 
-    // Oversized image (5 MiB + 1) and video (50 MiB + 1) -> 413.
-    let mut big_img = VALID_PNG.to_vec();
-    big_img.resize(MAX_IMAGE_UPLOAD_BYTES + 1, 0);
+    // Exact allowed boundaries (5 MiB image / 50 MiB video) succeed; +1 byte returns 413.
+    let mut exact_img = VALID_PNG.to_vec();
+    exact_img.resize(MAX_IMAGE_UPLOAD_BYTES, 0);
+    assert!(sniff_and_validate_media(exact_img.clone(), MediaKind::Image).is_ok());
+    exact_img.push(0);
     assert!(matches!(
-        sniff_and_validate_media(big_img, MediaKind::Image),
+        sniff_and_validate_media(exact_img, MediaKind::Image),
         Err(AppError::PayloadTooLarge(_))
     ));
 
-    let mut big_vid = VALID_MP4.to_vec();
-    big_vid.resize(MAX_VIDEO_UPLOAD_BYTES + 1, 0);
+    let mut exact_vid = VALID_MP4.to_vec();
+    exact_vid.resize(MAX_VIDEO_UPLOAD_BYTES, 0);
+    assert!(sniff_and_validate_media(exact_vid.clone(), MediaKind::Video).is_ok());
+    exact_vid.push(0);
     assert!(matches!(
-        sniff_and_validate_media(big_vid, MediaKind::Video),
+        sniff_and_validate_media(exact_vid, MediaKind::Video),
         Err(AppError::PayloadTooLarge(_))
     ));
 }
 
 #[tokio::test]
-async fn media_endpoints_enforce_auth_csrf_and_unconfigured_storage_503() {
+async fn media_endpoints_enforce_auth_csrf_json_boundary_errors_and_503() {
     let (db, _) = common::setup_test_db().await;
     let mut cfg = common::test_config_with_env(AppEnv::Production);
-    // Explicitly disable S3 to verify fail-closed 503 behavior.
+    // Explicitly disable S3 to verify fail-closed 503 behavior before buffering.
     cfg.s3_endpoint.clear();
     cfg.s3_bucket.clear();
     cfg.s3_access_key_id.clear();
@@ -124,62 +139,144 @@ async fn media_endpoints_enforce_auth_csrf_and_unconfigured_storage_503() {
 
     let boundary = "----Defy27Boundary";
     let body = multipart_file_body(boundary, "pic.png", "image/png", VALID_PNG);
-
-    // Unauthenticated -> 401.
-    let req = Request::builder()
-        .method("POST")
-        .uri("/api/v1/media/images")
-        .header(
-            header::CONTENT_TYPE,
-            format!("multipart/form-data; boundary={boundary}"),
-        )
-        .body(Body::from(body.clone()))
-        .unwrap();
-    let (status, _, _) = common::send(app.clone(), req).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-
-    // Authenticated without CSRF -> 403.
     let fx = common::TestUserSession::create(&db, PlatformRole::Participant).await;
-    let req = Request::builder()
-        .method("POST")
-        .uri("/api/v1/media/images")
-        .header(
-            header::CONTENT_TYPE,
-            format!("multipart/form-data; boundary={boundary}"),
-        )
-        .header(
-            header::COOKIE,
-            format!("hackathon_session={}", fx.session_token),
-        )
-        .header("origin", "http://localhost:5173")
-        .body(Body::from(body.clone()))
-        .unwrap();
-    let (status, _, _) = common::send(app.clone(), req).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
 
-    // Authenticated + CSRF with unconfigured storage -> 503.
-    let req = Request::builder()
-        .method("POST")
-        .uri("/api/v1/media/images")
-        .header(
-            header::CONTENT_TYPE,
-            format!("multipart/form-data; boundary={boundary}"),
-        )
-        .header(
-            header::COOKIE,
-            format!("hackathon_session={}", fx.session_token),
-        )
-        .header("origin", "http://localhost:5173")
-        .header("x-csrf-token", &fx.csrf_token)
-        .body(Body::from(body))
-        .unwrap();
-    let (status, headers, resp_body) = common::send(app, req).await;
-    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-store");
-    assert_eq!(
-        common::parse_json(&resp_body)["error"]["code"],
-        "SERVICE_UNAVAILABLE"
+    for uri in ["/api/v1/media/images", "/api/v1/media/videos"] {
+        // Unauthenticated -> 401.
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .body(Body::from(body.clone()))
+            .unwrap();
+        let (status, _, _) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "uri={uri}");
+
+        // Authenticated without CSRF -> 403.
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .header(
+                header::COOKIE,
+                format!("hackathon_session={}", fx.session_token),
+            )
+            .header("origin", "http://localhost:5173")
+            .body(Body::from(body.clone()))
+            .unwrap();
+        let (status, _, _) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "uri={uri}");
+
+        // Missing/invalid multipart Content-Type returns JSON 400 ErrorEnvelope (not raw text/plain).
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                header::COOKIE,
+                format!("hackathon_session={}", fx.session_token),
+            )
+            .header("origin", "http://localhost:5173")
+            .header("x-csrf-token", &fx.csrf_token)
+            .body(Body::from("{}"))
+            .unwrap();
+        let (status, headers, resp_body) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "uri={uri}");
+        assert!(
+            headers
+                .get(header::CONTENT_TYPE)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .contains("application/json")
+        );
+        let json = common::parse_json(&resp_body);
+        assert_eq!(json["error"]["code"], "BAD_REQUEST");
+        assert_eq!(
+            json["error"]["requestId"],
+            headers.get("x-request-id").unwrap().to_str().unwrap()
+        );
+
+        // Authenticated + CSRF with unconfigured storage -> 503 immediately.
+        let req = Request::builder()
+            .method("POST")
+            .uri(uri)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .header(
+                header::COOKIE,
+                format!("hackathon_session={}", fx.session_token),
+            )
+            .header("origin", "http://localhost:5173")
+            .header("x-csrf-token", &fx.csrf_token)
+            .body(Body::from(body.clone()))
+            .unwrap();
+        let (status, headers, resp_body) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "uri={uri}");
+        assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-store");
+        assert_eq!(
+            common::parse_json(&resp_body)["error"]["code"],
+            "SERVICE_UNAVAILABLE"
+        );
+    }
+
+    fx.cleanup(&db).await;
+}
+
+#[tokio::test]
+async fn media_endpoints_reject_duplicate_extra_and_missing_multipart_fields() {
+    let (db, _) = common::setup_test_db().await;
+    let mut cfg = common::test_config_with_env(AppEnv::Production);
+    // Point at an unreachable local address so handlers pass storage presence check without hitting network.
+    cfg.s3_endpoint = "http://127.0.0.1:1".to_string();
+    cfg.s3_bucket = "test-bucket".to_string();
+    cfg.s3_access_key_id = "test-key".to_string();
+    cfg.s3_secret_access_key = "test-secret".to_string();
+    cfg.s3_force_path_style = true;
+    let app = create_router(AppState::new(db.clone(), cfg));
+    let fx = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+
+    let boundary = "----Defy27Edge";
+    let extra_field = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"extra\"\r\n\r\nhi\r\n--{boundary}--\r\n"
     );
+    let duplicate_file = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nx\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"b.png\"\r\nContent-Type: image/png\r\n\r\ny\r\n--{boundary}--\r\n"
+    );
+    let empty_multipart = format!("--{boundary}--\r\n");
+
+    for (payload, expected_status) in [
+        (extra_field, StatusCode::BAD_REQUEST),
+        (duplicate_file, StatusCode::BAD_REQUEST),
+        (empty_multipart, StatusCode::UNPROCESSABLE_ENTITY),
+    ] {
+        let req = Request::builder()
+            .method("POST")
+            .uri("/api/v1/media/images")
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .header(
+                header::COOKIE,
+                format!("hackathon_session={}", fx.session_token),
+            )
+            .header("origin", "http://localhost:5173")
+            .header("x-csrf-token", &fx.csrf_token)
+            .body(Body::from(payload))
+            .unwrap();
+        let (status, _, _) = common::send(app.clone(), req).await;
+        assert_eq!(status, expected_status);
+    }
 
     fx.cleanup(&db).await;
 }

@@ -22,11 +22,12 @@ src/main.rs
   - `pub mod v1;` — API v1 route module ([`v1/README.md`](./v1/README.md))
   - `pub fn create_router(state: AppState) -> Router`
 - **What `create_router(state)` takes**: `state: AppState` (containing the SeaORM `DatabaseConnection` and `Config`).
-- **What `create_router(state)` returns**: `axum::Router` with `AppState` attached via `.with_state(state)` and wrapped with `apply_http_layers(router, state)` (`tower::ServiceBuilder` + `tower-http` stack + `format_error_response`).
+- **What `create_router(state)` returns**: `axum::Router` with `AppState` attached via `.with_state(state)` and wrapped with `apply_http_layers_with_body_limit(router, state, MAX_VIDEO_UPLOAD_BODY_BYTES)` (`tower::ServiceBuilder` + `tower-http` stack + `format_error_response`).
 - **What `create_router(state)` calls**:
-  1. `v1::root::router()` — merged at `/` so root requests hit `GET /`.
-  2. `v1::health::router()` — merged at `/` so health probes hit `GET /health`.
-  3. `v1::router()` — nested under `/api/v1` so all v1 routes are available under `/api/v1/*`.
+  1. `v1::root::router()` — merged at `/` inside the `1 MiB` `standard` router.
+  2. `v1::health::router()` — merged at `/` inside the `1 MiB` `standard` router.
+  3. `v1::router(&state)` — nested under `/api/v1` inside the `1 MiB` `standard` router.
+  4. `v1::media::router(&state)` — nested separately under `/api/v1/media` with dedicated `6 MiB` / `52 MiB` multipart limits.
 - **Usage in `src/main.rs`**:
   ```rust
   let config = Config::from_env();
@@ -52,7 +53,7 @@ src/main.rs
            .nest("/api/v2", v2::router(&state))
            .with_state(state.clone());
 
-       apply_http_layers(router, state)
+       apply_http_layers_with_body_limit(router, state, MAX_VIDEO_UPLOAD_BODY_BYTES)
    }
    ```
 4. Document the new version's endpoints in `src/routes/v2/README.md`.
