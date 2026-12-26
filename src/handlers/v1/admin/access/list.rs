@@ -8,8 +8,8 @@ use axum::response::IntoResponse;
 use crate::dto::v1::admin::access::ListAccessQuery;
 use crate::errors::AppResult;
 use crate::middleware::auth::AuthContext;
-use crate::middleware::validated_query::ValidatedQuery;
-use crate::services::admin::access as access_service;
+use crate::middleware::extractors::ValidatedQuery;
+use crate::services::v1::admin::access as access_service;
 use crate::state::AppState;
 
 /// Lists allowlist entries scoped by the caller's role (`OC` or `ADMIN`).

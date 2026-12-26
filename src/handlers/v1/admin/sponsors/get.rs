@@ -7,8 +7,8 @@ use axum::response::IntoResponse;
 use uuid::Uuid;
 
 use crate::errors::AppResult;
-use crate::middleware::validated_path::ValidatedPath;
-use crate::services::admin::sponsors as sponsors_service;
+use crate::middleware::extractors::ValidatedPath;
+use crate::services::v1::admin::sponsors as sponsors_service;
 use crate::state::AppState;
 
 /// Returns a single sponsor organization by UUID (`OC` and `ADMIN`).

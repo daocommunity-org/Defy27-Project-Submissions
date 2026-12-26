@@ -6,12 +6,11 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use uuid::Uuid;
 
-use crate::dto::v1::admin::access::ReasonRequest;
+use crate::dto::v1::common::ReasonRequest;
 use crate::errors::AppResult;
 use crate::middleware::auth::AuthContext;
-use crate::middleware::validate::ValidatedJson;
-use crate::middleware::validated_path::ValidatedPath;
-use crate::services::admin::access as access_service;
+use crate::middleware::extractors::{ValidatedJson, ValidatedPath};
+use crate::services::v1::admin::access as access_service;
 use crate::state::AppState;
 
 /// Restores a soft-revoked allowlist entry (old sessions remain invalid).

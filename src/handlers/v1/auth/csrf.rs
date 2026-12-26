@@ -9,7 +9,7 @@ use axum::response::IntoResponse;
 use crate::dto::v1::auth::CsrfResponse;
 use crate::errors::AppResult;
 use crate::middleware::auth::AuthContext;
-use crate::services::auth as auth_service;
+use crate::services::v1::auth as auth_service;
 use crate::state::AppState;
 
 /// Atomically rotates the active session's CSRF token and returns the new token.

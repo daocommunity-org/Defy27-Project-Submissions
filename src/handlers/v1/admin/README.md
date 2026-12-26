@@ -1,6 +1,6 @@
 # Admin Handlers (`src/handlers/v1/admin/`)
 
-Thin HTTP handlers delegating to `src/services/admin/*`.
+Thin HTTP handlers delegating to `src/services/v1/admin/*`.
 
 - [`sponsors/`](./sponsors/README.md) — `list_sponsors_handler`, `get_sponsor_handler`, `create_sponsor_handler`, `update_sponsor_handler`.
 - [`access/`](./access/README.md) — `list_access_handler`, `create_access_handler`, `import_access_handler`, `update_access_email_handler`, `update_access_role_handler`, `revoke_access_handler`, `restore_access_handler`.

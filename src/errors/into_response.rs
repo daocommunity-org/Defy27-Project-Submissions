@@ -7,23 +7,8 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use serde::Serialize;
 
-use crate::errors::{AppError, DevErrorContext, FieldError};
-
-#[derive(Serialize)]
-struct ErrorEnvelope<'a> {
-    error: ErrorBody<'a>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ErrorBody<'a> {
-    code: &'a str,
-    message: &'a str,
-    #[serde(skip_serializing_if = "<[_]>::is_empty")]
-    fields: &'a [FieldError],
-}
+use crate::errors::{AppError, DevErrorContext, ErrorBody, ErrorEnvelope};
 
 impl AppError {
     fn into_context(self) -> DevErrorContext {
@@ -145,6 +130,7 @@ impl IntoResponse for AppError {
                 code: ctx.code,
                 message: ctx.safe_message,
                 fields: &ctx.fields,
+                request_id: None,
             },
         };
         let mut response = (ctx.status, Json(envelope)).into_response();

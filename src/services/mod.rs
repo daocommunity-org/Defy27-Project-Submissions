@@ -1,5 +1,4 @@
-//! Business logic services invoked by HTTP handlers and CLI commands.
+//! Business logic services (`common/` shared across versions/CLI, `v1/` versioned API services).
 
-pub mod admin;
-pub mod audit;
-pub mod auth;
+pub mod common;
+pub mod v1;

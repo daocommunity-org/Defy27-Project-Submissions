@@ -4,9 +4,10 @@ Centralized, fail-closed HTTP/domain error handling for `project_submission`.
 
 ## Files
 
-- [`mod.rs`](./mod.rs) — Lean module entry re-exporting `AppError`, `AppResult`, `DevErrorContext`, and `FieldError`.
+- [`mod.rs`](./mod.rs) — Lean module entry re-exporting `AppError`, `AppResult`, `DevErrorContext`, `ErrorBody`, `ErrorEnvelope`, and `FieldError`.
 - [`app_error.rs`](./app_error.rs) — Defines `AppError` enum and `AppResult<T>` alias.
 - [`dev_error_context.rs`](./dev_error_context.rs) — Defines `DevErrorContext` attached to response extensions for environment-aware formatting.
+- [`envelope.rs`](./envelope.rs) — Defines shared `ErrorEnvelope` and `ErrorBody` JSON response wrappers (reused by `into_response.rs` and `middleware/http/error_response.rs`).
 - [`field_error.rs`](./field_error.rs) — Defines `FieldError`.
 - [`into_response.rs`](./into_response.rs) — Implements `IntoResponse` for `AppError`: always serializes the safe generic production envelope by default (fail-closed) and attaches `DevErrorContext` so `format_error_response` middleware can emit diagnostic messages when `APP_ENV=development`.
 

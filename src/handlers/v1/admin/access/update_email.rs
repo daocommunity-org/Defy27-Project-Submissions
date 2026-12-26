@@ -9,9 +9,8 @@ use uuid::Uuid;
 use crate::dto::v1::admin::access::UpdateAccessEmailRequest;
 use crate::errors::AppResult;
 use crate::middleware::auth::AuthContext;
-use crate::middleware::validate::ValidatedJson;
-use crate::middleware::validated_path::ValidatedPath;
-use crate::services::admin::access as access_service;
+use crate::middleware::extractors::{ValidatedJson, ValidatedPath};
+use crate::services::v1::admin::access as access_service;
 use crate::state::AppState;
 
 /// Corrects the email on an unbound (`user_id IS NULL`) active allowlist entry.

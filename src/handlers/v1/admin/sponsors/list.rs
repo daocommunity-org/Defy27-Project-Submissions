@@ -7,8 +7,8 @@ use axum::response::IntoResponse;
 
 use crate::dto::v1::admin::sponsors::ListSponsorsQuery;
 use crate::errors::AppResult;
-use crate::middleware::validated_query::ValidatedQuery;
-use crate::services::admin::sponsors as sponsors_service;
+use crate::middleware::extractors::ValidatedQuery;
+use crate::services::v1::admin::sponsors as sponsors_service;
 use crate::state::AppState;
 
 /// Lists sponsor organizations with optional search and pagination (`OC` and `ADMIN`).

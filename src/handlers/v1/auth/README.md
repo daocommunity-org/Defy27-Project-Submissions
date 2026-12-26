@@ -1,6 +1,6 @@
 # API v1 Auth Handlers (`src/handlers/v1/auth/`)
 
-Thin HTTP handlers delegating to [`src/services/auth/`](../../../services/auth/README.md) (powered by `openidconnect` discovery cached on `AppState::google_client()`) and returning `AppResult<impl IntoResponse>`.
+Thin HTTP handlers delegating to [`src/services/v1/auth/`](../../../services/v1/auth/README.md) (powered by `openidconnect` discovery cached on `AppState::google_client()`) and returning `AppResult<impl IntoResponse>`.
 
 | File | Function | Expects | Returns |
 | :--- | :--- | :--- | :--- |

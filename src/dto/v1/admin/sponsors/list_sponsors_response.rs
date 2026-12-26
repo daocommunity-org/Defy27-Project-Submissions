@@ -2,8 +2,8 @@
 
 use serde::Serialize;
 
-use crate::dto::v1::admin::PaginationDto;
 use crate::dto::v1::admin::sponsors::SponsorDto;
+use crate::dto::v1::common::PaginationDto;
 
 /// Paginated list of sponsor organizations.
 #[derive(Debug, Serialize)]

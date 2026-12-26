@@ -8,8 +8,8 @@ use axum::response::IntoResponse;
 use crate::dto::v1::admin::access::CreateAccessRequest;
 use crate::errors::AppResult;
 use crate::middleware::auth::AuthContext;
-use crate::middleware::validate::ValidatedJson;
-use crate::services::admin::access as access_service;
+use crate::middleware::extractors::ValidatedJson;
+use crate::services::v1::admin::access as access_service;
 use crate::state::AppState;
 
 /// Adds a single email + role (and required `sponsorId` for `SPONSOR`) to the allowlist.

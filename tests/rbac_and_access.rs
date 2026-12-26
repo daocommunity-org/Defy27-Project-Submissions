@@ -19,7 +19,7 @@ use project_submission::models::{
     admin_login_allowlist, allowlist, audit_logs, sessions, sponsors,
 };
 use project_submission::routes::create_router;
-use project_submission::services::admin::{
+use project_submission::services::common::bootstrap::{
     BootstrapAdminOptions, BootstrapAdminOutcome, bootstrap_admin,
 };
 use project_submission::state::AppState;

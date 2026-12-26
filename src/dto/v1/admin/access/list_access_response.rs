@@ -2,8 +2,8 @@
 
 use serde::Serialize;
 
-use crate::dto::v1::admin::PaginationDto;
 use crate::dto::v1::admin::access::AccessEntryDto;
+use crate::dto::v1::common::PaginationDto;
 
 /// Paginated list of allowlist entries.
 #[derive(Debug, Serialize)]

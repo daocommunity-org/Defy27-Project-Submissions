@@ -8,7 +8,7 @@ use axum_extra::extract::cookie::CookieJar;
 
 use crate::errors::AppResult;
 use crate::middleware::auth::AuthContext;
-use crate::services::auth as auth_service;
+use crate::services::v1::auth as auth_service;
 use crate::state::AppState;
 use crate::utils::auth::cookies::{build_cookie, session_cookie_name};
 
