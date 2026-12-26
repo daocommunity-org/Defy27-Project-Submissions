@@ -2,6 +2,7 @@
 
 pub mod admin;
 pub mod auth;
+pub mod event;
 pub mod health;
 pub mod root;
 
@@ -15,5 +16,6 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .merge(root::router())
         .merge(health::router())
         .nest("/auth", auth::router(state))
+        .nest("/event", event::router())
         .nest("/admin", admin::router(state))
 }

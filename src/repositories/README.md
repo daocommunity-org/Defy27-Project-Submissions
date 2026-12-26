@@ -6,4 +6,5 @@ Database access layer encapsulating SeaORM queries and mutations.
 
 - [`auth/`](./auth/README.md) — Repositories for `oauth_login_attempts`, `admin_login_allowlist`, `allowlist`, `users`, `identities`, and `sessions`.
 - [`audit/`](./audit/README.md) — Append-only `audit_logs` repository.
+- [`event/`](./event/README.md) — Singleton `event_settings` repository and advisory lock.
 - [`sponsors/`](./sponsors/README.md) — Simplified sponsor organizations (`sponsors`) repository.

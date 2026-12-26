@@ -1,6 +1,7 @@
 //! Administrative API v1 route aggregation (`/api/v1/admin/*`).
 
 pub mod access;
+pub mod event;
 pub mod sponsors;
 
 use axum::Router;
@@ -15,6 +16,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
     Router::new()
         .nest("/sponsors", sponsors::router(state))
         .nest("/access", access::router(state))
+        .nest("/event", event::router(state))
         .layer(SetResponseHeaderLayer::if_not_present(
             CACHE_CONTROL,
             HeaderValue::from_static("no-store"),

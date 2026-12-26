@@ -4,6 +4,7 @@ Request and response DTOs for `/api/v1/admin/sponsors` and `/api/v1/admin/access
 
 ## Contents
 
-- [`mod.rs`](./mod.rs) — Lean re-exports (`access`, `sponsors`).
+- [`mod.rs`](./mod.rs) — Lean re-exports (`access`, `event`, `sponsors`).
+- [`event/`](./event/README.md) — `AdminEventSettingsDto`, `UpdateEventSettingsRequest`.
 - [`sponsors/`](./sponsors/README.md) — `SponsorDto`, `ListSponsorsQuery`, `ListSponsorsResponse`, `CreateSponsorRequest`, `UpdateSponsorRequest`.
 - [`access/`](./access/README.md) — `AccessEntryDto`, `AccessStatusFilter`, `ListAccessQuery`, `ListAccessResponse`, `CreateAccessRequest`, `ImportAccessRequest`, `ImportAccessResponse`, `ImportCounts`, `ImportOutcome`, `ImportRowResult`, `UpdateAccessEmailRequest`, `UpdateAccessRoleRequest`.

@@ -1,6 +1,6 @@
 # API v1 Handlers (`src/handlers/v1/`)
 
-All HTTP request handlers for API version `v1`. Registered and re-exported by `src/handlers/v1/mod.rs` (`pub mod auth;`, `pub mod health;`, `pub mod root;`). See [`auth/README.md`](./auth/README.md) for all authentication handlers.
+All HTTP request handlers for API version `v1`. Registered and re-exported by `src/handlers/v1/mod.rs` (`pub mod admin;`, `pub mod auth;`, `pub mod event;`, `pub mod health;`, `pub mod root;`). See [`auth/README.md`](./auth/README.md), [`event/README.md`](./event/README.md), and [`admin/README.md`](./admin/README.md).
 
 ---
 

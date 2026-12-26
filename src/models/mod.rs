@@ -4,6 +4,7 @@ pub mod admin_login_allowlist;
 pub mod allowlist;
 pub mod audit_logs;
 pub mod enums;
+pub mod event_settings;
 pub mod identities;
 pub mod oauth_login_attempts;
 pub mod sessions;

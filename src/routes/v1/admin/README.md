@@ -2,5 +2,6 @@
 
 Composes `/api/v1/admin/*` routes with `Cache-Control: no-store`.
 
+- [`event/`](./event/README.md) — Root `ADMIN`-only CSRF-protected `PATCH /api/v1/admin/event`.
 - [`sponsors/`](./sponsors/README.md) — `OC`/`ADMIN` reads, root `ADMIN`-only CSRF-protected writes.
 - [`access/`](./access/README.md) — `OC`/`ADMIN` list/add/import/email-edit/revoke/restore, root `ADMIN`-only role changes.
