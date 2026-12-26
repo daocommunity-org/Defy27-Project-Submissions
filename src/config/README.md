@@ -27,7 +27,7 @@ Typed application configuration loaded from environment variables (and `.env` lo
 | `s3_bucket` | `S3_BUCKET` | `String` | `""` | Bucket name for uploaded images and videos |
 | `s3_access_key_id` | `S3_ACCESS_KEY_ID` | `String` | `""` | S3/R2 access key ID |
 | `s3_secret_access_key` | `S3_SECRET_ACCESS_KEY` | `String` | `""` | S3/R2 secret access key (redacted in `Debug`) |
-| `s3_public_base_url` | `S3_PUBLIC_BASE_URL` | `String` | `""` | Optional public CDN/custom-domain base URL for uploaded media |
+| `s3_public_base_url` | `S3_PUBLIC_BASE_URL` | `String` | `""` | Public CDN/custom-domain base URL (required when `S3_FORCE_PATH_STYLE=false`, e.g. Cloudflare R2) |
 | `s3_force_path_style` | `S3_FORCE_PATH_STYLE` | `bool` | `false` | Forces path-style addressing (`true` for MinIO, `false` for R2) |
 
 ## `Config::from_env()`

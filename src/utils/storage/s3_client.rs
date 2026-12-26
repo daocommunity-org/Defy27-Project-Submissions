@@ -2,13 +2,26 @@
 
 use aws_credential_types::Credentials;
 use aws_sdk_s3::Client;
-use aws_sdk_s3::config::{BehaviorVersion, Region};
+use aws_sdk_s3::config::{
+    BehaviorVersion, Region, RequestChecksumCalculation, ResponseChecksumValidation,
+};
 use aws_sdk_s3::primitives::ByteStream;
 
 use crate::config::Config;
 use crate::errors::{AppError, AppResult};
 
 const IMMUTABLE_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
+
+fn validate_object_key(key: &str) -> AppResult<()> {
+    if key.is_empty()
+        || key.starts_with('/')
+        || key.contains("..")
+        || key.chars().any(|c| c.is_control() || c == '\\')
+    {
+        return Err(AppError::Internal("invalid object storage key".to_string()));
+    }
+    Ok(())
+}
 
 /// Cloneable S3/R2 client configured from [`Config`].
 #[derive(Clone, Debug)]
@@ -21,6 +34,9 @@ pub struct StorageClient {
 
 impl StorageClient {
     /// Builds a [`StorageClient`] when all required `S3_*` settings are present.
+    ///
+    /// Uses `RequestChecksumCalculation::WhenRequired` and
+    /// `ResponseChecksumValidation::WhenRequired` for full Cloudflare R2 compatibility.
     pub fn from_config(cfg: &Config) -> Option<Self> {
         if !cfg.is_storage_configured() {
             return None;
@@ -47,6 +63,8 @@ impl StorageClient {
             .region(Region::new(region_name.to_string()))
             .endpoint_url(endpoint.clone())
             .force_path_style(cfg.s3_force_path_style)
+            .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
+            .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
             .build();
 
         let public_base_url = {
@@ -87,6 +105,7 @@ impl StorageClient {
         content_type: &str,
         bytes: Vec<u8>,
     ) -> AppResult<String> {
+        validate_object_key(key)?;
         self.client
             .put_object()
             .bucket(&self.bucket)
@@ -103,6 +122,7 @@ impl StorageClient {
 
     /// Deletes an object by key from the configured bucket.
     pub async fn delete_object(&self, key: &str) -> AppResult<()> {
+        validate_object_key(key)?;
         self.client
             .delete_object()
             .bucket(&self.bucket)

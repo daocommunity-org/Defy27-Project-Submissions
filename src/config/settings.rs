@@ -116,22 +116,35 @@ fn default_s3_region() -> String {
     "auto".to_string()
 }
 
-fn validate_optional_http_endpoint(raw: &str, name: &str) {
+fn validate_optional_http_endpoint(raw: &str, name: &str, require_https: bool) {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return;
     }
     let parsed = Url::parse(trimmed)
         .unwrap_or_else(|_| panic!("{name} must be a valid http:// or https:// URL"));
-    let valid_scheme = matches!(parsed.scheme(), "http" | "https");
+    let valid_scheme = if require_https {
+        parsed.scheme() == "https"
+    } else {
+        matches!(parsed.scheme(), "http" | "https")
+    };
     let valid_host = parsed.host_str().is_some_and(|h| !h.is_empty());
     let no_credentials = parsed.username().is_empty() && parsed.password().is_none();
+    let no_query_or_frag = parsed.query().is_none() && parsed.fragment().is_none();
     if !valid_scheme
         || !valid_host
         || !no_credentials
+        || !no_query_or_frag
         || trimmed.chars().any(|c| c.is_whitespace() || c.is_control())
     {
-        panic!("{name} must be a valid http:// or https:// URL without credentials or whitespace");
+        panic!(
+            "{name} must be a valid {} URL without credentials, query, fragment, or whitespace",
+            if require_https {
+                "https://"
+            } else {
+                "http:// or https://"
+            }
+        );
     }
 }
 
@@ -172,8 +185,21 @@ impl Config {
             envy::from_env::<Config>().expect("failed to load configuration from environment");
 
         validate_frontend_origin(&config.frontend_origin);
-        validate_optional_http_endpoint(&config.s3_endpoint, "S3_ENDPOINT");
-        validate_optional_http_endpoint(&config.s3_public_base_url, "S3_PUBLIC_BASE_URL");
+        let require_https = config.app_env == AppEnv::Production;
+        validate_optional_http_endpoint(&config.s3_endpoint, "S3_ENDPOINT", require_https);
+        validate_optional_http_endpoint(
+            &config.s3_public_base_url,
+            "S3_PUBLIC_BASE_URL",
+            require_https,
+        );
+        if config.is_storage_configured()
+            && !config.s3_force_path_style
+            && config.s3_public_base_url.trim().is_empty()
+        {
+            panic!(
+                "S3_PUBLIC_BASE_URL must be set when S3_FORCE_PATH_STYLE=false (e.g. Cloudflare R2 public/custom domain)"
+            );
+        }
 
         if config.app_env == AppEnv::Production && !config.cookie_secure {
             panic!("COOKIE_SECURE must be true when APP_ENV=production");
