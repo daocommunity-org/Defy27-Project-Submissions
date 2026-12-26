@@ -1,14 +1,20 @@
 //! Test configuration builder loaded from environment variables.
 
-use project_submission::config::Config;
+use project_submission::config::{AppEnv, Config};
 
-/// Builds a deterministic [`Config`] for integration tests using `DATABASE_URL` from the environment or `.env`.
+/// Builds a deterministic [`Config`] for integration tests defaulting to [`AppEnv::Production`].
 pub fn test_config() -> Config {
+    test_config_with_env(AppEnv::Production)
+}
+
+/// Builds a deterministic [`Config`] for integration tests with an explicit [`AppEnv`].
+pub fn test_config_with_env(app_env: AppEnv) -> Config {
     dotenvy::dotenv().ok();
     let database_url =
         std::env::var("DATABASE_URL").expect("DATABASE_URL must be set to run database tests");
 
     Config {
+        app_env,
         database_url,
         host: "127.0.0.1".to_string(),
         port: 0,

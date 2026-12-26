@@ -6,7 +6,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldError {
-    /// Dot-separated JSON field path (e.g. `"displayName"`).
+    /// Field path reported by `validator` (e.g. `"display_name"`, `"profile.email"`, or `"__all__"`).
     pub path: String,
     /// Machine-readable validation rule code (e.g. `"length"`, `"email"`).
     pub code: String,

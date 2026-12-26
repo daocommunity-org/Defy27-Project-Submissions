@@ -6,14 +6,14 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
 
 ## Aggregator (`src/routes/v1/mod.rs`)
 
-- **Function**: `pub fn router() -> Router<AppState>`
-- **Takes**: No arguments (`()`).
+- **Function**: `pub fn router(state: &AppState) -> Router<AppState>`
+- **Takes**: `state: &AppState` (passed to `auth::router(state)` for route-level middleware).
 - **Returns**: `axum::Router<AppState>` containing all v1 routes.
 - **Calls**:
   - `root::router()` (merged)
   - `health::router()` (merged)
-  - `auth::router()` (nested at `/auth` — see [`auth/README.md`](./auth/README.md))
-- **Mounted by**: `src/routes/mod.rs` via `.nest("/api/v1", v1::router())`.
+  - `auth::router(state)` (nested at `/auth` — see [`auth/README.md`](./auth/README.md))
+- **Mounted by**: `src/routes/mod.rs` via `.nest("/api/v1", v1::router(&state))`.
 
 ---
 

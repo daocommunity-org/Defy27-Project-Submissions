@@ -4,11 +4,10 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum_extra::extract::cookie::CookieJar;
 use chrono::Utc;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
 use crate::errors::AppError;
 use crate::models::enums::PlatformRole;
-use crate::models::{admin_login_allowlist, allowlist, sessions, users};
+use crate::models::{sessions, users};
 use crate::repositories::auth as auth_repo;
 use crate::state::AppState;
 use crate::utils::auth::cookies::session_cookie_name;
@@ -32,6 +31,11 @@ impl FromRequestParts<AppState> for AuthContext {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
+        // Reuse context already verified by route middleware in the same request.
+        if let Some(existing) = parts.extensions.get::<AuthContext>() {
+            return Ok(existing.clone());
+        }
+
         let jar = CookieJar::from_request_parts(parts, state)
             .await
             .map_err(|_| AppError::Unauthenticated)?;
@@ -50,33 +54,42 @@ impl FromRequestParts<AppState> for AuthContext {
             .await?
             .ok_or(AppError::Unauthenticated)?;
 
-        let user = users::Entity::find_by_id(session.user_id)
-            .filter(users::Column::DisabledAt.is_null())
-            .one(&state.db)
+        let user = auth_repo::find_user_by_id(&state.db, session.user_id)
             .await?
+            .filter(|u| u.disabled_at.is_none())
             .ok_or(AppError::Unauthenticated)?;
 
         let role = if session.admin_access == Some(true) {
-            let admin_row = admin_login_allowlist::Entity::find_by_id(true)
-                .filter(admin_login_allowlist::Column::RevokedAt.is_null())
-                .one(&state.db)
+            let _admin_row = auth_repo::find_active_admin_by_user_id(&state.db, user.id)
                 .await?
                 .ok_or(AppError::Unauthenticated)?;
 
-            if admin_row.user_id != Some(user.id) {
+            // Fail closed on ambiguous dual-role state (spec/01 §3.1).
+            if auth_repo::find_active_allowlist_by_user_id(&state.db, user.id)
+                .await?
+                .is_some()
+            {
                 return Err(AppError::Unauthenticated);
             }
+
             PlatformRole::Admin
         } else if let Some(allowlist_id) = session.allowlist_id {
-            let entry = allowlist::Entity::find_by_id(allowlist_id)
-                .filter(allowlist::Column::RevokedAt.is_null())
-                .one(&state.db)
+            let entry = auth_repo::find_active_allowlist_by_id(&state.db, allowlist_id)
                 .await?
                 .ok_or(AppError::Unauthenticated)?;
 
             if entry.user_id != Some(user.id) {
                 return Err(AppError::Unauthenticated);
             }
+
+            // Fail closed on ambiguous dual-role state (spec/01 §3.1).
+            if auth_repo::find_active_admin_by_user_id(&state.db, user.id)
+                .await?
+                .is_some()
+            {
+                return Err(AppError::Unauthenticated);
+            }
+
             entry.role
         } else {
             return Err(AppError::Unauthenticated);

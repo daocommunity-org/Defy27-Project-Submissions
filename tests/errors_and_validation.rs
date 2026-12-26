@@ -1,4 +1,4 @@
-//! Integration tests for `AppError` JSON envelopes and `ValidatedJson<T>`.
+//! Integration tests for fail-closed `AppError` envelopes, `APP_ENV` formatting, and `ValidatedJson<T>`.
 
 mod common;
 
@@ -6,11 +6,21 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use axum::response::IntoResponse;
-use axum::routing::post;
+use axum::routing::{get, post};
+use project_submission::config::AppEnv;
 use project_submission::errors::{AppError, FieldError};
+use project_submission::middleware::http_layers::apply_http_layers;
 use project_submission::middleware::validate::ValidatedJson;
+use project_submission::state::AppState;
 use serde::{Deserialize, Serialize};
 use validator::Validate;
+
+#[derive(Debug, Deserialize, Serialize, Validate)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct NestedLinks {
+    #[validate(url(message = "Must be a valid URL"))]
+    website: String,
+}
 
 #[derive(Debug, Deserialize, Serialize, Validate)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -19,6 +29,8 @@ struct SamplePayload {
     display_name: String,
     #[validate(email(message = "Must be a valid email"))]
     email: String,
+    #[validate(nested)]
+    links: Option<NestedLinks>,
 }
 
 async fn echo_validated(ValidatedJson(payload): ValidatedJson<SamplePayload>) -> impl IntoResponse {
@@ -41,13 +53,13 @@ async fn error_response(err: AppError) -> (StatusCode, serde_json::Value) {
 }
 
 #[tokio::test]
-async fn app_error_maps_all_variants_to_uniform_envelope() {
+async fn app_error_into_response_fails_closed_with_safe_production_messages() {
     let cases = vec![
         (
-            AppError::BadRequest("bad input".into()),
+            AppError::BadRequest("detailed serde parse error".into()),
             StatusCode::BAD_REQUEST,
             "BAD_REQUEST",
-            "bad input",
+            "Invalid request payload",
         ),
         (
             AppError::Unauthenticated,
@@ -56,74 +68,137 @@ async fn app_error_maps_all_variants_to_uniform_envelope() {
             "Authentication required",
         ),
         (
-            AppError::Forbidden("no access".into()),
+            AppError::Forbidden("secret role check detail".into()),
             StatusCode::FORBIDDEN,
             "FORBIDDEN",
-            "no access",
+            "Access denied",
         ),
         (
-            AppError::CsrfInvalid("bad csrf".into()),
+            AppError::CsrfInvalid("Missing Origin or Referer header".into()),
             StatusCode::FORBIDDEN,
             "CSRF_INVALID",
-            "bad csrf",
+            "Request blocked by security policy",
         ),
         (
-            AppError::DeadlinePassed("closed".into()),
+            AppError::DeadlinePassed("closed at 12:00 UTC".into()),
             StatusCode::FORBIDDEN,
             "DEADLINE_PASSED",
-            "closed",
+            "Submission window is closed",
         ),
         (
-            AppError::NotFound("missing".into()),
+            AppError::NotFound("row uuid=123 missing".into()),
             StatusCode::NOT_FOUND,
             "NOT_FOUND",
-            "missing",
+            "Resource not found",
         ),
         (
-            AppError::Conflict("duplicate".into()),
+            AppError::Conflict("unique constraint idx_users_email_lower".into()),
             StatusCode::CONFLICT,
             "CONFLICT",
-            "duplicate",
+            "Resource conflict",
         ),
         (
-            AppError::RevisionConflict("stale".into()),
+            AppError::RevisionConflict("expected 4 got 3".into()),
             StatusCode::CONFLICT,
             "REVISION_CONFLICT",
-            "stale",
+            "Resource has been modified; refresh and retry",
         ),
         (
-            AppError::PayloadTooLarge("too big".into()),
+            AppError::PayloadTooLarge("max 1 MiB".into()),
             StatusCode::PAYLOAD_TOO_LARGE,
             "PAYLOAD_TOO_LARGE",
-            "too big",
+            "Request payload exceeds maximum allowed size",
         ),
         (
-            AppError::PreconditionRequired("need if-match".into()),
+            AppError::PreconditionRequired("If-Match header absent".into()),
             StatusCode::PRECONDITION_REQUIRED,
             "PRECONDITION_REQUIRED",
-            "need if-match",
+            "Missing required precondition header",
         ),
         (
-            AppError::RateLimited("slow down".into()),
+            AppError::RateLimited("60 req/min exceeded".into()),
             StatusCode::TOO_MANY_REQUESTS,
             "RATE_LIMITED",
-            "slow down",
+            "Too many requests; please try again later",
         ),
         (
-            AppError::ServiceUnavailable("down".into()),
+            AppError::ServiceUnavailable("Google OIDC unreachable".into()),
             StatusCode::SERVICE_UNAVAILABLE,
             "SERVICE_UNAVAILABLE",
-            "down",
+            "Service temporarily unavailable",
         ),
     ];
 
-    for (err, expected_status, expected_code, expected_msg) in cases {
+    for (err, expected_status, expected_code, expected_safe_msg) in cases {
         let (status, json) = error_response(err).await;
         assert_eq!(status, expected_status);
         assert_eq!(json["error"]["code"], expected_code);
-        assert_eq!(json["error"]["message"], expected_msg);
+        assert_eq!(json["error"]["message"], expected_safe_msg);
         assert!(json["error"].get("fields").is_none());
     }
+}
+
+#[tokio::test]
+async fn error_middleware_redacts_in_production_and_shows_details_in_development() {
+    let (db, _) = common::setup_test_db().await;
+
+    let prod_state = AppState::new(db.clone(), common::test_config_with_env(AppEnv::Production));
+    let dev_state = AppState::new(db, common::test_config_with_env(AppEnv::Development));
+
+    let raw = Router::new()
+        .route(
+            "/bad",
+            get(|| async { AppError::BadRequest("missing field `foo` at line 1".into()) }),
+        )
+        .route(
+            "/db",
+            get(|| async {
+                AppError::Database(sea_orm::DbErr::Custom("SECRET SQL password=123".into()))
+            }),
+        );
+
+    let prod_app = apply_http_layers(raw.clone(), prod_state);
+    let dev_app = apply_http_layers(raw, dev_state);
+
+    // Production hides parse/SQL details and attaches requestId.
+    let req = Request::builder().uri("/bad").body(Body::empty()).unwrap();
+    let (status, headers, body) = common::send(prod_app.clone(), req).await;
+    let json = common::parse_json(&body);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["message"], "Invalid request payload");
+    assert_eq!(
+        json["error"]["requestId"],
+        headers.get("x-request-id").unwrap().to_str().unwrap()
+    );
+
+    let req = Request::builder().uri("/db").body(Body::empty()).unwrap();
+    let (status, _, body) = common::send(prod_app, req).await;
+    let json = common::parse_json(&body);
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(json["error"]["message"], "An unexpected error occurred");
+    assert!(!body.contains("SECRET SQL"));
+
+    // Development exposes clear diagnostic messages and attaches requestId.
+    let req = Request::builder().uri("/bad").body(Body::empty()).unwrap();
+    let (status, headers, body) = common::send(dev_app.clone(), req).await;
+    let json = common::parse_json(&body);
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(json["error"]["message"], "missing field `foo` at line 1");
+    assert_eq!(
+        json["error"]["requestId"],
+        headers.get("x-request-id").unwrap().to_str().unwrap()
+    );
+
+    let req = Request::builder().uri("/db").body(Body::empty()).unwrap();
+    let (status, _, body) = common::send(dev_app, req).await;
+    let json = common::parse_json(&body);
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert!(
+        json["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("SECRET SQL")
+    );
 }
 
 #[tokio::test]
@@ -131,7 +206,7 @@ async fn app_error_includes_fields_on_validation_failed() {
     let err = AppError::ValidationFailed {
         message: "Request validation failed".into(),
         fields: vec![FieldError {
-            path: "displayName".into(),
+            path: "display_name".into(),
             code: "length".into(),
             message: "Must be 2-20 chars".into(),
         }],
@@ -140,26 +215,9 @@ async fn app_error_includes_fields_on_validation_failed() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(json["error"]["code"], "VALIDATION_FAILED");
     assert_eq!(json["error"]["fields"].as_array().unwrap().len(), 1);
-    assert_eq!(json["error"]["fields"][0]["path"], "displayName");
+    assert_eq!(json["error"]["fields"][0]["path"], "display_name");
     assert_eq!(json["error"]["fields"][0]["code"], "length");
     assert_eq!(json["error"]["fields"][0]["message"], "Must be 2-20 chars");
-}
-
-#[tokio::test]
-async fn app_error_redacts_database_and_internal_details() {
-    let db_err = AppError::Database(sea_orm::DbErr::Custom("SECRET SQL password=123".into()));
-    let (status, json) = error_response(db_err).await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(json["error"]["code"], "INTERNAL_ERROR");
-    assert_eq!(json["error"]["message"], "An unexpected error occurred");
-    assert!(!json.to_string().contains("SECRET SQL"));
-
-    let internal_err = AppError::Internal("private key bytes leaked".into());
-    let (status, json) = error_response(internal_err).await;
-    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(json["error"]["code"], "INTERNAL_ERROR");
-    assert_eq!(json["error"]["message"], "An unexpected error occurred");
-    assert!(!json.to_string().contains("private key"));
 }
 
 #[tokio::test]
@@ -169,7 +227,7 @@ async fn validated_json_accepts_valid_payload() {
         .uri("/validate")
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
-            r#"{"displayName":"Alice","email":"alice@example.com"}"#,
+            r#"{"displayName":"Alice","email":"alice@example.com","links":{"website":"https://example.com"}}"#,
         ))
         .unwrap();
 
@@ -229,12 +287,14 @@ async fn validated_json_rejects_missing_content_type_with_400() {
 }
 
 #[tokio::test]
-async fn validated_json_returns_422_with_structured_fields() {
+async fn validated_json_returns_422_with_recursive_nested_fields() {
     let req = Request::builder()
         .method("POST")
         .uri("/validate")
         .header(header::CONTENT_TYPE, "application/json")
-        .body(Body::from(r#"{"displayName":"A","email":"not-an-email"}"#))
+        .body(Body::from(
+            r#"{"displayName":"A","email":"not-an-email","links":{"website":"not-a-url"}}"#,
+        ))
         .unwrap();
 
     let (status, _, body) = common::send(validation_router(), req).await;
@@ -242,11 +302,14 @@ async fn validated_json_returns_422_with_structured_fields() {
     let json = common::parse_json(&body);
     assert_eq!(json["error"]["code"], "VALIDATION_FAILED");
     let fields = json["error"]["fields"].as_array().unwrap();
-    assert_eq!(fields.len(), 2);
+    assert_eq!(fields.len(), 3);
     assert!(fields.iter().any(|f| f["path"] == "display_name"
         && f["code"] == "length"
         && f["message"] == "Must be 2-20 chars"));
     assert!(fields.iter().any(|f| f["path"] == "email"
         && f["code"] == "email"
         && f["message"] == "Must be a valid email"));
+    assert!(fields.iter().any(|f| f["path"] == "links.website"
+        && f["code"] == "url"
+        && f["message"] == "Must be a valid URL"));
 }

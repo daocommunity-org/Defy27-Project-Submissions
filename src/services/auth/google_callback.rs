@@ -53,18 +53,8 @@ pub async fn complete_google_callback(
         return GoogleCallbackOutcome::Denied("LOGIN_FAILED");
     };
 
-    let Ok(client) = state.google_client().await else {
-        return GoogleCallbackOutcome::Denied("LOGIN_FAILED");
-    };
-
-    let Ok(claims) = exchange_and_verify_google_code(
-        client,
-        &state.oidc_http_client,
-        code,
-        &pkce_verifier,
-        &attempt.nonce_hash,
-    )
-    .await
+    let Ok(claims) =
+        exchange_and_verify_google_code(state, code, &pkce_verifier, &attempt.nonce_hash).await
     else {
         return GoogleCallbackOutcome::Denied("LOGIN_FAILED");
     };

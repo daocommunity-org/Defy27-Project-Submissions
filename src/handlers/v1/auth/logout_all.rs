@@ -7,19 +7,19 @@ use axum::response::IntoResponse;
 use axum_extra::extract::cookie::CookieJar;
 
 use crate::errors::AppResult;
-use crate::middleware::auth::{AuthContext, verify_csrf_and_origin};
+use crate::middleware::auth::AuthContext;
 use crate::services::auth as auth_service;
 use crate::state::AppState;
 use crate::utils::auth::cookies::{build_cookie, session_cookie_name};
 
 /// Revokes all active sessions for the current user and clears the session cookie.
+///
+/// CSRF and `Origin`/`Referer` verification are enforced by `require_csrf_middleware`.
 pub async fn logout_all_handler(
     State(state): State<AppState>,
     auth: AuthContext,
-    headers: HeaderMap,
     jar: CookieJar,
 ) -> AppResult<impl IntoResponse> {
-    verify_csrf_and_origin(&headers, &state, &auth.session)?;
     auth_service::logout_all_sessions(&state.db, auth.user.id).await?;
 
     let clear_session = build_cookie(

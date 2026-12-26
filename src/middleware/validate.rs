@@ -1,18 +1,54 @@
-//! Custom Axum JSON extractor with `validator` payload validation.
+//! Custom Axum JSON extractor with recursive `validator` payload validation.
 
 use axum::Json;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRequest, Request};
 use serde::de::DeserializeOwned;
-use validator::Validate;
+use validator::{Validate, ValidationErrors, ValidationErrorsKind};
 
 use crate::errors::{AppError, FieldError};
 
 /// Extracts a JSON body (`application/json`) and validates it using `validator::Validate`.
 ///
 /// - Deserialization / syntax / unknown-field errors map to `400 BAD_REQUEST`.
-/// - Validation rule failures map to `422 VALIDATION_FAILED` with structured `fields[]`.
+/// - Validation rule failures (including nested structs and lists) map to `422 VALIDATION_FAILED` with structured `fields[]`.
 pub struct ValidatedJson<T>(pub T);
+
+fn collect_validation_errors(prefix: &str, errs: &ValidationErrors, out: &mut Vec<FieldError>) {
+    for (field, kind) in errs.errors() {
+        let path = if prefix.is_empty() {
+            field.to_string()
+        } else {
+            format!("{prefix}.{field}")
+        };
+
+        match kind {
+            ValidationErrorsKind::Field(field_errors) => {
+                for err in field_errors {
+                    let message = err
+                        .message
+                        .as_ref()
+                        .map(|m| m.to_string())
+                        .unwrap_or_else(|| format!("Invalid value for `{path}`"));
+                    out.push(FieldError {
+                        path: path.clone(),
+                        code: err.code.to_string(),
+                        message,
+                    });
+                }
+            }
+            ValidationErrorsKind::Struct(nested) => {
+                collect_validation_errors(&path, nested, out);
+            }
+            ValidationErrorsKind::List(items) => {
+                for (idx, nested) in items {
+                    let item_path = format!("{path}[{idx}]");
+                    collect_validation_errors(&item_path, nested, out);
+                }
+            }
+        }
+    }
+}
 
 impl<S, T> FromRequest<S> for ValidatedJson<T>
 where
@@ -28,20 +64,7 @@ where
 
         value.validate().map_err(|errs| {
             let mut fields = Vec::new();
-            for (field, field_errors) in errs.field_errors() {
-                for err in field_errors {
-                    let message = err
-                        .message
-                        .as_ref()
-                        .map(|m| m.to_string())
-                        .unwrap_or_else(|| format!("Invalid value for `{field}`"));
-                    fields.push(FieldError {
-                        path: field.to_string(),
-                        code: err.code.to_string(),
-                        message,
-                    });
-                }
-            }
+            collect_validation_errors("", &errs, &mut fields);
             AppError::ValidationFailed {
                 message: "Request validation failed".to_string(),
                 fields,

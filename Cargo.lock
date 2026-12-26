@@ -2614,10 +2614,12 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "subtle",
  "thiserror 2.0.21",
  "time",
  "tokio",
  "tower",
+ "tower-http",
  "uuid",
  "validator",
 ]
@@ -3970,11 +3972,14 @@ dependencies = [
  "futures-util",
  "http",
  "http-body",
+ "http-body-util",
  "pin-project-lite",
+ "tokio",
  "tower",
  "tower-layer",
  "tower-service",
  "url",
+ "uuid",
 ]
 
 [[package]]

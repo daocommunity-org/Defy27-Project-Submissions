@@ -110,20 +110,21 @@ async fn oauth_attempts_consume_once_and_reject_replay_wrong_binding_and_expiry(
 }
 
 #[tokio::test]
-async fn users_and_identities_crud_and_case_insensitive_lookup() {
+async fn users_and_identities_crud_and_mixed_case_lookup() {
     let (db, _) = common::setup_test_db().await;
     let txn = db.begin().await.unwrap();
 
     let id_suffix = Uuid::new_v4();
-    let mixed_email = format!("Alice-{id_suffix}@Example.COM");
-    let lower_email = mixed_email.to_lowercase();
+    let stored_email = format!("Alice-{id_suffix}@Example.COM");
+    let query_email = format!("  aLiCe-{id_suffix}@eXaMpLe.CoM  ");
 
-    let user = insert_temp_user(&txn, &mixed_email).await;
+    let user = insert_temp_user(&txn, &stored_email).await;
 
     let by_id = auth_repo::find_user_by_id(&txn, user.id).await.unwrap();
     assert_eq!(by_id.unwrap().id, user.id);
 
-    let by_email = auth_repo::find_user_by_email(&txn, &lower_email)
+    // Mixed-case, padded query must match.
+    let by_email = auth_repo::find_user_by_email(&txn, &query_email)
         .await
         .unwrap();
     assert_eq!(by_email.unwrap().id, user.id);
@@ -160,16 +161,13 @@ async fn users_and_identities_crud_and_case_insensitive_lookup() {
 }
 
 #[tokio::test]
-async fn allowlist_and_admin_allowlist_lookup_revocation_and_binding() {
+async fn allowlist_and_admin_allowlist_mixed_case_guards_and_user_lookups() {
     let (db, _) = common::setup_test_db().await;
     let txn = db.begin().await.unwrap();
     let now = Utc::now().fixed_offset();
 
-    let user = insert_temp_user(
-        &txn,
-        &format!("allow-{id}@example.com", id = Uuid::new_v4()),
-    )
-    .await;
+    let user = insert_temp_user(&txn, &format!("allow-{}@example.com", Uuid::new_v4())).await;
+    let other_user = insert_temp_user(&txn, &format!("other-{}@example.com", Uuid::new_v4())).await;
     let active_email = format!("Participant-{}@Example.com", Uuid::new_v4());
     let revoked_email = format!("Revoked-{}@Example.com", Uuid::new_v4());
 
@@ -186,7 +184,7 @@ async fn allowlist_and_admin_allowlist_lookup_revocation_and_binding() {
     .await
     .unwrap();
 
-    allowlist::ActiveModel {
+    let revoked_entry = allowlist::ActiveModel {
         id: Set(Uuid::new_v4()),
         email: Set(revoked_email.clone()),
         role: Set(PlatformRole::Sponsor),
@@ -199,27 +197,57 @@ async fn allowlist_and_admin_allowlist_lookup_revocation_and_binding() {
     .await
     .unwrap();
 
-    // Case-insensitive lookup finds active entry and excludes revoked entry.
-    let found = auth_repo::find_active_allowlist(&txn, &active_email.to_lowercase())
-        .await
-        .unwrap()
-        .expect("expected active allowlist entry");
+    // Mixed-case lookup finds active entry and excludes revoked entry.
+    let found =
+        auth_repo::find_active_allowlist(&txn, &format!("  {}  ", active_email.to_uppercase()))
+            .await
+            .unwrap()
+            .expect("expected active allowlist entry");
     assert_eq!(found.id, entry.id);
     assert!(
-        auth_repo::find_active_allowlist(&txn, &revoked_email.to_lowercase())
+        auth_repo::find_active_allowlist(&txn, &revoked_email.to_uppercase())
             .await
             .unwrap()
             .is_none()
     );
 
-    // Binding user_id persists inside the transaction.
-    let bound = auth_repo::bind_allowlist_user(&txn, entry, user.id)
+    // Binding revoked entry must fail.
+    assert!(
+        auth_repo::bind_allowlist_user(&txn, revoked_entry, user.id)
+            .await
+            .is_err()
+    );
+
+    // Binding active unbound entry succeeds, and rebinding to another user fails.
+    auth_repo::bind_allowlist_user(&txn, entry.clone(), user.id)
         .await
         .unwrap();
-    assert_eq!(bound.user_id, Some(user.id));
+    assert!(
+        auth_repo::bind_allowlist_user(&txn, entry.clone(), other_user.id)
+            .await
+            .is_err()
+    );
+
+    // Active lookups by id and user_id work.
+    assert_eq!(
+        auth_repo::find_active_allowlist_by_id(&txn, entry.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .user_id,
+        Some(user.id)
+    );
+    assert_eq!(
+        auth_repo::find_active_allowlist_by_user_id(&txn, user.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .id,
+        entry.id
+    );
 
     // Safely test singleton admin_login_allowlist inside the rolled-back transaction.
-    let admin_email = format!("admin-{}@example.com", Uuid::new_v4());
+    let admin_email = format!("Admin-{}@Example.COM", Uuid::new_v4());
     let existing_admin = admin_login_allowlist::Entity::find_by_id(true)
         .one(&txn)
         .await
@@ -243,16 +271,35 @@ async fn allowlist_and_admin_allowlist_lookup_revocation_and_binding() {
         .unwrap()
     };
 
-    let found_admin = auth_repo::find_active_admin_allowlist(&txn, &admin_email)
-        .await
-        .unwrap()
-        .expect("expected active admin allowlist entry");
+    let found_admin =
+        auth_repo::find_active_admin_allowlist(&txn, &format!(" {} ", admin_email.to_uppercase()))
+            .await
+            .unwrap()
+            .expect("expected active admin allowlist entry");
     assert!(found_admin.singleton);
 
-    let bound_admin = auth_repo::bind_admin_user(&txn, admin_row, user.id)
+    auth_repo::bind_admin_user(&txn, admin_row.clone(), user.id)
         .await
         .unwrap();
-    assert_eq!(bound_admin.user_id, Some(user.id));
+    assert!(
+        auth_repo::bind_admin_user(&txn, admin_row, other_user.id)
+            .await
+            .is_err()
+    );
+
+    // Both active admin and active allowlist lookups return Some -> dual-role detectable.
+    assert!(
+        auth_repo::find_active_admin_by_user_id(&txn, user.id)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        auth_repo::find_active_allowlist_by_user_id(&txn, user.id)
+            .await
+            .unwrap()
+            .is_some()
+    );
 
     txn.rollback().await.unwrap();
 }
@@ -365,7 +412,6 @@ async fn sessions_lifecycle_csrf_rotation_and_scoped_revocation() {
     .await
     .unwrap();
 
-    // Active lookup finds valid session and excludes expired one.
     assert!(
         auth_repo::find_active_session_by_hash(&txn, tok1a.clone(), now)
             .await
@@ -379,14 +425,12 @@ async fn sessions_lifecycle_csrf_rotation_and_scoped_revocation() {
             .is_none()
     );
 
-    // CSRF rotation persists new hash.
     let new_csrf_hash = sha256_bytes("csrf-new");
     let rotated = auth_repo::update_session_csrf(&txn, s1a, new_csrf_hash.clone())
         .await
         .unwrap();
     assert_eq!(rotated.csrf_hash, new_csrf_hash);
 
-    // Single-session revoke only revokes s1a.
     auth_repo::revoke_session(&txn, rotated, now).await.unwrap();
     assert!(
         auth_repo::find_active_session_by_hash(&txn, tok1a, now)
@@ -401,7 +445,6 @@ async fn sessions_lifecycle_csrf_rotation_and_scoped_revocation() {
             .is_some()
     );
 
-    // Revoking all sessions for user1 leaves user2 untouched.
     auth_repo::revoke_all_user_sessions(&txn, user1.id, now)
         .await
         .unwrap();

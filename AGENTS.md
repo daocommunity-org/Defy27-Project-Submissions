@@ -3,9 +3,9 @@
 ## Stack
 
 - **Crate**: `project_submission` (Rust Edition 2024)
-- **Web / Async**: Axum `0.8.9`, Tokio `1.54.1`
+- **Web / Async / Middleware**: Axum `0.8.9`, Tokio `1.54.1`, Tower `0.5.3`, `tower-http = "0.6.11"`
 - **Database / ORM**: SeaORM `2.0.4` (PostgreSQL via `sqlx-postgres`)
-- **Auth / OIDC**: `openidconnect = "4.1.0"` (Google OIDC discovery & ID token verification)
+- **Auth / Crypto**: `openidconnect = "4.1.0"`, `subtle = "2.6"`, `aes-gcm`, `sha2`, `rand`
 - **Validation / JSON**: `serde`, `serde_json`, `validator`
 
 ---
@@ -15,33 +15,34 @@
 ### 1. Branch
 - Never commit directly to `main`; always work on a dedicated feature or fix branch.
 
-### 2. Implement (Strict Modular Architecture)
+### 2. Implement (Libraries First & Strict Modular Architecture)
+- **Use established crates & predefined idioms first**: Maximize `tokio`, `tower`, `tower-http`, `axum`, `subtle`, and `openidconnect` primitives (`ServiceBuilder`, `CorsLayer`, `RequestBodyLimitLayer`, `TimeoutLayer`, `SetRequestIdLayer`/`PropagateRequestIdLayer`, `SetResponseHeaderLayer`, `axum::middleware::from_fn_with_state`, `FromRequest`/`FromRequestParts`, `subtle::ConstantTimeEq`) instead of hand-rolling infrastructure or crypto plumbing.
 - **Layer flow**: `routes -> handlers -> services -> repositories -> models` (with `config`, `dto`, `errors`, `middleware`, `utils`).
 - **One item / one function per file** (even 10 lines) inside `<module>/mod.rs` folders.
   - Keep `mod.rs` lean: **only** `pub mod` and `pub use` re-exports — zero logic, structs, enums, or DB queries.
-- **Thin handlers**: Extract HTTP inputs (`State`, `AuthContext`, `ValidatedJson<T>`, `Query`, `Path`, `CookieJar`), call `services::*`, return `AppResult<impl IntoResponse>`.
-- **Uniform errors & validation**:
-  - Use `AppResult<T>` / `AppError` (`src/errors/`) emitting `{"error":{"code":"...","message":"...","fields":[...]}}` (never leak SQL/internal errors).
-  - Use `ValidatedJson<T>` (`src/middleware/validate.rs`) on write endpoints (`400 BAD_REQUEST` on parse/unknown fields, `422 VALIDATION_FAILED` with structured `fields[]`).
+- **Thin handlers**: Extract HTTP inputs (`State`, `AuthContext`, `ValidatedJson<T>`, `Query`, `Path`, `CookieJar`), call `services::*`, return `AppResult<impl IntoResponse>`. Enforce cross-cutting auth/CSRF/error rules in Tower/Axum middleware.
+- **Environment-aware error handling (fail-closed) & validation**:
+  - Use `AppResult<T>` / `AppError` (`src/errors/`) emitting `{"error":{"code":"...","message":"...","fields":[...],"requestId":"..."}}`.
+  - Default `APP_ENV=production`: return generic, non-leaky messages (no SQL, parse internals, stack traces, or exact auth/CSRF failure hints). `APP_ENV=development` substitutes clear diagnostic messages via `format_error_response` middleware.
+  - Use `ValidatedJson<T>` (`src/middleware/validate.rs`) on write endpoints (`400 BAD_REQUEST` on parse/unknown fields, `422 VALIDATION_FAILED` with recursive `fields[]`).
 - **Minimal entrypoint**: Keep `src/main.rs` minimal (`Config::from_env()`, `connect_db`, `Migrator::up`, `AppState`, `create_router`, `TcpListener`, `axum::serve`).
 
 ### 3. Threat-Model & Harden (Security First)
 - Security is the primary concern on every change.
 - After every edit, ask: *"What are all the ways a malicious user could exploit or manipulate this?"*
 - Check and harden against:
-  - Auth/session bypass, cookie name/flag mismatches, revoked/disabled/expired sessions, cross-user binding mismatches
+  - Auth/session bypass, cookie name/flag mismatches, revoked/disabled/expired sessions, cross-user binding mismatches, dual-role ambiguity
   - CSRF, `Origin`/`Referer` prefix or subdomain spoofing, duplicate header smuggling, non-UTF-8 headers
-  - Timing side-channels on token/hash/nonce comparisons (always use `ct_eq`)
+  - Timing side-channels on token/hash/nonce comparisons (always use `subtle`-backed `ct_eq`)
   - Replay attacks and TOCTOU races (atomic updates / `FOR UPDATE` locking inside transactions)
-  - IDOR / cross-tenant access, privilege escalation, dual-role ambiguity
-  - Mass assignment / unknown fields (`#[serde(deny_unknown_fields)]` + `validator::Validate`)
-  - SQL, header, or cookie injection, open redirects, and secret/SQL error leakage
+  - IDOR / cross-tenant access, privilege escalation, mass assignment / unknown fields (`#[serde(deny_unknown_fields)]` + `validator::Validate`)
+  - SQL, header, or cookie injection, open redirects, permanent JWKS caching, and secret/SQL/error leakage (`Debug` redaction + fail-closed production errors)
 
 ### 4. Write Clean, Modular & Adversarial Tests
 - Keep tests cleanly organized under `tests/`:
   - Shared helpers: `tests/common/` (lean `mod.rs` + `config.rs`, `db.rs`, `http.rs`, `fixtures.rs`)
   - Focused suites: `errors_and_validation.rs`, `auth_utils.rs`, `auth_repositories.rs`, `api_routes.rs`, `security_adversarial.rs`
-- Always write dedicated adversarial security/abuse tests alongside happy-path tests.
+- Always write dedicated adversarial security/abuse tests alongside happy-path tests (including production vs development error redaction and middleware headers/limits/CORS).
 - **Strict DB isolation**: Rolled-back SeaORM transactions for repository tests; UUID-scoped fixtures with reverse-FK `cleanup` for HTTP tests.
 - **Test Integrity Rule**: Never weaken assertions or bend production code just to satisfy a failing test. Fix production code only when logic is genuinely buggy; fix a test only when its expectation or setup is logically wrong.
 
@@ -70,8 +71,8 @@
 | `GET` | `/api/v1/auth/google/callback` | `google_callback_handler` | `303 See Other` to `<FRONTEND_ORIGIN>/<role>` + session cookie (or `/login?error=ACCESS_DENIED\|LOGIN_FAILED`) |
 | `GET` | `/api/v1/auth/me` | `me_handler` | `200 OK` `MeResponse` (`user`, `role`) (or `401`) |
 | `GET` | `/api/v1/auth/csrf` | `csrf_handler` | `200 OK` `CsrfResponse` (`csrfToken`) (or `401`) |
-| `POST` | `/api/v1/auth/logout` | `logout_handler` | `204 No Content` (CSRF + Origin; revokes current session, clears cookie) |
-| `POST` | `/api/v1/auth/logout-all` | `logout_all_handler` | `204 No Content` (CSRF + Origin; revokes all user sessions, clears cookie) |
+| `POST` | `/api/v1/auth/logout` | `logout_handler` | `204 No Content`, `Cache-Control: no-store` (`require_csrf_middleware`; revokes current session, clears cookie) |
+| `POST` | `/api/v1/auth/logout-all` | `logout_all_handler` | `204 No Content`, `Cache-Control: no-store` (`require_csrf_middleware`; revokes all user sessions, clears cookie) |
 
 ---
 

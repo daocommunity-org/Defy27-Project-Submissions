@@ -8,5 +8,5 @@ Thin HTTP handlers delegating to [`src/services/auth/`](../../../services/auth/R
 | [`google_callback.rs`](./google_callback.rs) | `google_callback_handler` | `State<AppState>`, `CookieJar`, `Query<GoogleCallbackQuery>` | `303 See Other` to `<FRONTEND_ORIGIN>/<role>` + session cookie (`Max-Age=86400`), or `/login?error=ACCESS_DENIED\|LOGIN_FAILED` |
 | [`me.rs`](./me.rs) | `me_handler` | `AuthContext` (session cookie) | `200 OK` `MeResponse` JSON (`user`, `role`) |
 | [`csrf.rs`](./csrf.rs) | `csrf_handler` | `State<AppState>`, `AuthContext` | `200 OK` `CsrfResponse` JSON (`csrfToken`) |
-| [`logout.rs`](./logout.rs) | `logout_handler` | `State<AppState>`, `AuthContext`, `X-CSRF-Token`, `Origin`, `CookieJar` | `204 No Content`, `Cache-Control: no-store` (revokes current session & clears cookie) |
-| [`logout_all.rs`](./logout_all.rs) | `logout_all_handler` | `State<AppState>`, `AuthContext`, `X-CSRF-Token`, `Origin`, `CookieJar` | `204 No Content`, `Cache-Control: no-store` (revokes all user sessions & clears cookie) |
+| [`logout.rs`](./logout.rs) | `logout_handler` | `State<AppState>`, `AuthContext`, `CookieJar` (`require_csrf_middleware` validates CSRF & Origin) | `204 No Content`, `Cache-Control: no-store` (revokes current session & clears cookie) |
+| [`logout_all.rs`](./logout_all.rs) | `logout_all_handler` | `State<AppState>`, `AuthContext`, `CookieJar` (`require_csrf_middleware` validates CSRF & Origin) | `204 No Content`, `Cache-Control: no-store` (revokes all user sessions & clears cookie) |
