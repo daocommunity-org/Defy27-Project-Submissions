@@ -8,7 +8,7 @@ All HTTP request handlers for API version `v1`. Registered and re-exported by `s
 
 - **File**: [`src/handlers/v1/root.rs`](./root.rs)
 - **Function**: `pub async fn root_handler() -> &'static str`
-- **Called by**: [`src/routes/v1/root.rs`](../../routes/v1/root.rs) on `GET /` (mounted at `/` and `/api/v1/`).
+- **Called by**: [`src/routes/v1/root.rs`](../../routes/v1/root.rs) on `GET /` (mounted at `/` and `/api/v1`).
 
 ### Request Expectations
 - **HTTP Method**: `GET`

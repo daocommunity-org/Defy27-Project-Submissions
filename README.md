@@ -23,6 +23,7 @@ routes -> handlers -> services -> repositories -> models
 | [`src/routes/`](./src/routes/README.md) | Versioned Axum router composition (`create_router(state)`) |
 | [`src/services/`](./src/services/README.md) | Business logic, allowlist gating, and transaction orchestration |
 | [`src/utils/`](./src/utils/README.md) | Shared DB pool and Google OIDC / cookie / crypto helpers |
+| [`tests/`](./tests/README.md) | Integration test suites (errors/validation, auth utils, repositories, HTTP routes) |
 
 Platform design specifications live in [`spec/README.md`](./spec/README.md).
 
@@ -44,29 +45,29 @@ Platform design specifications live in [`spec/README.md`](./spec/README.md).
 
 1. Create a `.env` file in the repository root (ignored by `.gitignore`):
 
-```env
-DATABASE_URL="postgres://local_db:local_db@localhost:5432/project_submission"
-HOST=0.0.0.0
-PORT=3000
-GOOGLE_CLIENT_ID="your-google-client-id"
-GOOGLE_CLIENT_SECRET="your-google-client-secret"
-GOOGLE_REDIRECT_URI="http://localhost:3000/api/v1/auth/google/callback"
-FRONTEND_ORIGIN="http://localhost:5173"
-OAUTH_PKCE_KEY="dev-local-pkce-secret-change-in-prod"
-COOKIE_SECURE=false
-```
+   ```env
+   DATABASE_URL="postgres://local_db:local_db@localhost:5432/project_submission"
+   HOST=0.0.0.0
+   PORT=3000
+   GOOGLE_CLIENT_ID="your-google-client-id"
+   GOOGLE_CLIENT_SECRET="your-google-client-secret"
+   GOOGLE_REDIRECT_URI="http://localhost:3000/api/v1/auth/google/callback"
+   FRONTEND_ORIGIN="http://localhost:5173"
+   OAUTH_PKCE_KEY="dev-local-pkce-secret-change-in-prod"
+   COOKIE_SECURE=false
+   ```
 
 2. Ensure PostgreSQL is running and the target database exists, then start the server (pending migrations run automatically via `Migrator::up`):
 
-```bash
-cargo run
-```
+   ```bash
+   cargo run
+   ```
 
 3. Seed your Google email into the singleton admin allowlist before testing OAuth login:
 
-```sql
-INSERT INTO admin_login_allowlist (email) VALUES ('your-email@gmail.com');
-```
+   ```sql
+   INSERT INTO admin_login_allowlist (email) VALUES ('your-email@gmail.com');
+   ```
 
 4. Open `http://localhost:3000/api/v1/auth/google/start` in a browser to complete sign-in, then inspect `http://localhost:3000/api/v1/auth/me`.
 
@@ -74,7 +75,7 @@ INSERT INTO admin_login_allowlist (email) VALUES ('your-email@gmail.com');
 
 | Method | Path | Handler | Response |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` and `/api/v1/` | `root_handler` | `200 OK` (`text/plain`), `"Root Handler"` |
+| `GET` | `/` and `/api/v1` | `root_handler` | `200 OK` (`text/plain`), `"Root Handler"` |
 | `GET` | `/health` and `/api/v1/health` | `health_handler` | `200 OK` (`{"status":"ok","database":"connected"}`) or `503` |
 | `GET` | `/api/v1/auth/google/start` | `google_start_handler` | `302 Found` to Google OIDC + `oauth_bind` cookie |
 | `GET` | `/api/v1/auth/google/callback` | `google_callback_handler` | `303 See Other` to `<FRONTEND_ORIGIN>/<role>` + session cookie |

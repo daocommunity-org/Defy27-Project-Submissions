@@ -2606,6 +2606,7 @@ dependencies = [
  "chrono",
  "dotenvy",
  "envy",
+ "http-body-util",
  "openidconnect",
  "rand 0.10.5",
  "sea-orm",
@@ -2616,6 +2617,7 @@ dependencies = [
  "thiserror 2.0.21",
  "time",
  "tokio",
+ "tower",
  "uuid",
  "validator",
 ]

@@ -40,3 +40,7 @@ thiserror = "2.0.21"
 chrono = { version = "0.4.46", features = ["serde"] }
 time = "0.3"
 uuid = { version = "1.29.3", features = ["v4", "serde"] }
+
+[dev-dependencies]
+tower = { version = "0.5.3", features = ["util"] }
+http-body-util = "0.1"
