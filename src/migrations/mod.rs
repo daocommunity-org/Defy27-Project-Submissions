@@ -4,6 +4,7 @@ pub use sea_orm_migration::prelude::*;
 
 mod m20261213_000001_create_auth_tables;
 mod m20261226_000002_rbac_audit_sponsors;
+mod m20261226_000003_event_settings_constraints;
 
 /// Registers and executes all database migrations in order.
 pub struct Migrator;
@@ -14,6 +15,7 @@ impl MigratorTrait for Migrator {
         vec![
             Box::new(m20261213_000001_create_auth_tables::Migration),
             Box::new(m20261226_000002_rbac_audit_sponsors::Migration),
+            Box::new(m20261226_000003_event_settings_constraints::Migration),
         ]
     }
 }

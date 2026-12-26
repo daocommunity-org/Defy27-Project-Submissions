@@ -6,4 +6,5 @@ Request and response structs for API `v1`.
 
 - [`common/`](./common/README.md) — Shared v1 DTOs (`PaginationDto`, `ReasonRequest`).
 - [`auth/`](./auth/README.md) — Auth DTOs (`google_callback_query.rs`, `user_dto.rs`, `me_response.rs`, `csrf_response.rs`).
-- [`admin/`](./admin/README.md) — Admin DTOs (`sponsors/`, `access/`).
+- [`event/`](./event/README.md) — Public event DTOs (`EventPhase`, `EventSettingsDto`).
+- [`admin/`](./admin/README.md) — Admin DTOs (`sponsors/`, `access/`, `event/`).

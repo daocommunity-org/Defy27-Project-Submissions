@@ -6,6 +6,7 @@ SeaORM entity models for `project_submission`.
 
 - [`mod.rs`](./mod.rs) — Exports all entity modules.
 - [`enums.rs`](./enums.rs) — `PlatformRole` (`PARTICIPANT`, `SPONSOR`, `OC`, `ADMIN`) mapped to PostgreSQL `platform_role`.
+- [`event_settings.rs`](./event_settings.rs) — `event_settings` singleton table entity (`start_at`, `end_at`, mandatory `showcase_release_at`, team sizes, rules, audit columns).
 - [`users.rs`](./users.rs) — `users` table entity (with `created_at`, `created_by`, `updated_at`, `updated_by`).
 - [`identities.rs`](./identities.rs) — `identities` table entity (composite PK `(issuer, subject)`).
 - [`admin_login_allowlist.rs`](./admin_login_allowlist.rs) — `admin_login_allowlist` singleton table entity (with audit columns).

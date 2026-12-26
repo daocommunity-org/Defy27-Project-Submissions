@@ -86,7 +86,7 @@ Requests exceeding the limit via `Content-Length` are rejected upfront with `413
 | :--- | :--- | :--- | :--- |
 | Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All routes |
 | Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
-| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
+| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/admin/event`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
 | Body-less `POST` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all` |
 
 ### Per-Field Validation Caps
@@ -103,6 +103,9 @@ Requests exceeding the limit via `Content-Length` are rejected upfront with `413
 | `emails` | `POST /api/v1/admin/access/import` | `1..=1000` items; each invalid if `> 254` chars or malformed (echoed output truncated to `254` chars) |
 | `reason` | `PATCH .../email`, `PATCH .../{access_id}`, `POST .../revoke`, `POST .../restore` | `1..=500` chars (trimmed non-empty) |
 | `code` / `state` | `GET /api/v1/auth/google/callback` | `1..=2048` bytes (`code`), `1..=512` bytes (`state`) |
+| `name` / `timezone` / `rulesVersion` / `rulesMarkdown` | `PATCH /api/v1/admin/event` | `name`: `1..=120`, `timezone`: `1..=64`, `rulesVersion`: `1..=40` (trimmed non-empty), `rulesMarkdown`: `<= 50000` chars |
+| `minTeamSize` / `maxTeamSize` | `PATCH /api/v1/admin/event` | `1..=20`, `minTeamSize <= maxTeamSize` (defaults: `min=4`, `max=6`) |
+| `startAt` / `endAt` / `showcaseReleaseAt` | `PATCH /api/v1/admin/event` | All 3 required on initial creation; `startAt < endAt <= showcaseReleaseAt` |
 
 ---
 
@@ -169,6 +172,43 @@ Requests exceeding the limit via `Content-Length` are rejected upfront with `413
 
 - **Access**: Authenticated + CSRF (`4 KiB` body limit)
 - **Response**: `204 No Content`, `Cache-Control: no-store` (revokes all sessions for the user and clears cookie)
+
+---
+
+### Event Settings (`/api/v1/event`, `/api/v1/admin/event`)
+
+All responses include `Cache-Control: no-store`.
+
+#### `GET /api/v1/event`
+
+- **Access**: Public
+- **Response (`200 OK`)**: `EventSettingsDto` (omits internal `createdBy`/`updatedBy` UUIDs; computes `serverNow`, `phase`, `submissionsOpen`, and `showcaseOpen` server-side), or `404 NOT_FOUND` if event settings have not been configured yet.
+
+  ```json
+  {
+    "name": "Defy '27",
+    "timezone": "Asia/Kolkata",
+    "rulesVersion": "1.0",
+    "rulesMarkdown": "",
+    "startAt": "2026-12-27T10:00:00+00:00",
+    "endAt": "2026-12-28T10:00:00+00:00",
+    "showcaseReleaseAt": "2026-12-28T12:00:00+00:00",
+    "minTeamSize": 4,
+    "maxTeamSize": 6,
+    "serverNow": "2026-12-26T18:00:00+00:00",
+    "phase": "UPCOMING",
+    "submissionsOpen": false,
+    "showcaseOpen": false,
+    "updatedAt": "2026-12-26T18:00:00+00:00"
+  }
+  ```
+
+#### `PATCH /api/v1/admin/event`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: Partial update (empty `{}` returns `422`). On initial creation, `startAt`, `endAt`, and `showcaseReleaseAt` are **mandatory**; optional fields default to `name = "Defy '27"`, `timezone = "Asia/Kolkata"`, `rulesVersion = "1.0"`, `rulesMarkdown = ""`, `minTeamSize = 4`, `maxTeamSize = 6`.
+- **Invariants**: `startAt < endAt`, `showcaseReleaseAt >= endAt`, `1 <= minTeamSize <= maxTeamSize <= 20`.
+- **Response**: `200 OK` `AdminEventSettingsDto` (flattens `EventSettingsDto` plus `createdAt`, `createdBy`, `updatedBy`), `400`, `401`, `403`, or `422`.
 
 ---
 

@@ -153,3 +153,14 @@ Adds standard audit columns (`created_at`, `created_by`, `updated_at`, `updated_
   - `id` (`uuid` PK), `name` (`text`, 1..=120 trimmed, unique `lower(trim(name))`), `logo_url` (`text NULL`), `description` (`text NULL`, <= 2000), `website_url` (`text NULL`), `created_at`, `created_by` (NOT NULL FK -> `users(id)`), `updated_at`, `updated_by` (nullable FK -> `users(id)`).
 - **New table `audit_logs`** (append-only):
   - `id` (`bigint GENERATED ALWAYS AS IDENTITY` PK), `actor_id` (`uuid NULL` FK -> `users(id)`), `action`, `target_type`, `target_id` (`uuid NULL`), `reason` (`text NULL`), `metadata` (`jsonb DEFAULT '{}'`), `created_at`.
+
+---
+
+## Migration 3: `m20261226_000003_event_settings_constraints`
+
+Tightens constraints on the singleton `event_settings` table.
+
+- **Backfill & `NOT NULL`**: Sets `showcase_release_at = end_at` where `NULL`, then sets `showcase_release_at NOT NULL`.
+- **Chronological check**: `chk_event_settings_showcase_after_end` (`showcase_release_at >= end_at`).
+- **Team-size defaults & cap**: `min_team_size DEFAULT 4`, `max_team_size DEFAULT 6`, `chk_event_settings_max_team_size_cap` (`max_team_size <= 20`).
+- **String length checks**: `name` (`1..=120` trimmed), `timezone` (`1..=64` trimmed), `rules_version` (`1..=40` trimmed), `rules_markdown` (`<= 50000`).
