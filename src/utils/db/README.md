@@ -4,8 +4,10 @@ Database connection helpers using SeaORM (`sea-orm` with `sqlx-postgres`).
 
 ## Files
 
-- [`mod.rs`](./mod.rs) — Lean module entry re-exporting `connect::connect_db`.
+- [`mod.rs`](./mod.rs) — Lean module entry re-exporting `connect_db`, `escape_like_pattern`, and `is_unique_violation`.
 - [`connect.rs`](./connect.rs) — Defines `connect_db`.
+- [`escape_like.rs`](./escape_like.rs) — Escapes `\`, `%`, and `_` for safe PostgreSQL `ILIKE ... ESCAPE '\'` queries.
+- [`is_unique_violation.rs`](./is_unique_violation.rs) — Detects PostgreSQL `SQLSTATE 23505` unique-constraint errors.
 
 ## `connect_db`
 

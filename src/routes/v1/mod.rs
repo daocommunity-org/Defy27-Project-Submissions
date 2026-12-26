@@ -1,5 +1,6 @@
 //! API v1 route aggregation.
 
+pub mod admin;
 pub mod auth;
 pub mod health;
 pub mod root;
@@ -14,4 +15,5 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .merge(root::router())
         .merge(health::router())
         .nest("/auth", auth::router(state))
+        .nest("/admin", admin::router(state))
 }

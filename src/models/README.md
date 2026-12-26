@@ -6,9 +6,11 @@ SeaORM entity models for `project_submission`.
 
 - [`mod.rs`](./mod.rs) — Exports all entity modules.
 - [`enums.rs`](./enums.rs) — `PlatformRole` (`PARTICIPANT`, `SPONSOR`, `OC`, `ADMIN`) mapped to PostgreSQL `platform_role`.
-- [`users.rs`](./users.rs) — `users` table entity.
+- [`users.rs`](./users.rs) — `users` table entity (with `created_at`, `created_by`, `updated_at`, `updated_by`).
 - [`identities.rs`](./identities.rs) — `identities` table entity (composite PK `(issuer, subject)`).
-- [`admin_login_allowlist.rs`](./admin_login_allowlist.rs) — `admin_login_allowlist` singleton table entity.
-- [`allowlist.rs`](./allowlist.rs) — `allowlist` table entity (`PARTICIPANT`, `SPONSOR`, `OC`).
+- [`admin_login_allowlist.rs`](./admin_login_allowlist.rs) — `admin_login_allowlist` singleton table entity (with audit columns).
+- [`allowlist.rs`](./allowlist.rs) — `allowlist` table entity (`PARTICIPANT`, `SPONSOR`, `OC`, optional `sponsor_id` required iff `SPONSOR`, and audit columns).
+- [`sponsors.rs`](./sponsors.rs) — `sponsors` simplified organization entity (`name`, optional `logo_url`/`description`/`website_url`, and audit columns).
+- [`audit_logs.rs`](./audit_logs.rs) — `audit_logs` append-only administrative/security audit trail entity.
 - [`oauth_login_attempts.rs`](./oauth_login_attempts.rs) — `oauth_login_attempts` table entity.
 - [`sessions.rs`](./sessions.rs) — `sessions` table entity.

@@ -16,6 +16,7 @@ pub async fn me_handler(auth: AuthContext) -> impl IntoResponse {
     let body = MeResponse {
         user: UserDto::from(&auth.user),
         role: auth.role,
+        sponsor_id: auth.sponsor_id,
     };
 
     (StatusCode::OK, headers, Json(body))

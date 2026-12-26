@@ -15,7 +15,9 @@ pub struct Model {
     pub linkedin_url: Option<String>,
     pub disabled_at: Option<DateTimeWithTimeZone>,
     pub created_at: DateTimeWithTimeZone,
+    pub created_by: Option<Uuid>,
     pub updated_at: DateTimeWithTimeZone,
+    pub updated_by: Option<Uuid>,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -26,6 +26,7 @@
   - Default `APP_ENV=production`: return generic, non-leaky messages (no SQL, parse internals, stack traces, or exact auth/CSRF failure hints). `APP_ENV=development` substitutes clear diagnostic messages via `format_error_response` middleware.
   - Use `ValidatedJson<T>` (`src/middleware/validate.rs`) on write endpoints (`400 BAD_REQUEST` on parse/unknown fields, `422 VALIDATION_FAILED` with recursive `fields[]`).
 - **Minimal entrypoint**: Keep `src/main.rs` minimal (`Config::from_env()`, `connect_db`, `Migrator::up`, `AppState`, `create_router`, `TcpListener`, `axum::serve`).
+- **Standard audit columns on all domain tables**: Every mutable table MUST include `created_at` (`timestamptz NOT NULL DEFAULT now()`), `created_by` (`uuid REFERENCES users(id)`, nullable only for system/CLI/self-OAuth rows), `updated_at` (`timestamptz NOT NULL DEFAULT now()`), and `updated_by` (`uuid NULL REFERENCES users(id)`), updating `updated_at` and `updated_by` on every modification. (Append-only/ephemeral tables like `audit_logs`, `sessions`, and `oauth_login_attempts` keep their lifecycle timestamps and actor/user IDs.)
 
 ### 3. Threat-Model & Harden (Security First)
 - Security is the primary concern on every change.
@@ -69,10 +70,21 @@
 | `GET` | `/health` and `/api/v1/health` | `health_handler` | `200 OK` (`{"status":"ok","database":"connected"}`) or `503` |
 | `GET` | `/api/v1/auth/google/start` | `google_start_handler` | `302 Found` to Google OIDC + `oauth_bind` cookie (or `503`) |
 | `GET` | `/api/v1/auth/google/callback` | `google_callback_handler` | `303 See Other` to `<FRONTEND_ORIGIN>/<role>` + session cookie (or `/login?error=ACCESS_DENIED\|LOGIN_FAILED`) |
-| `GET` | `/api/v1/auth/me` | `me_handler` | `200 OK` `MeResponse` (`user`, `role`) (or `401`) |
+| `GET` | `/api/v1/auth/me` | `me_handler` | `200 OK` `MeResponse` (`user`, `role`, optional `sponsorId`) (or `401`) |
 | `GET` | `/api/v1/auth/csrf` | `csrf_handler` | `200 OK` `CsrfResponse` (`csrfToken`) (or `401`) |
 | `POST` | `/api/v1/auth/logout` | `logout_handler` | `204 No Content`, `Cache-Control: no-store` (`require_csrf_middleware`; revokes current session, clears cookie) |
 | `POST` | `/api/v1/auth/logout-all` | `logout_all_handler` | `204 No Content`, `Cache-Control: no-store` (`require_csrf_middleware`; revokes all user sessions, clears cookie) |
+| `GET` | `/api/v1/admin/sponsors` | `list_sponsors_handler` | `200 OK` paginated `ListSponsorsResponse` (`OC` / `ADMIN`, `Cache-Control: no-store`) |
+| `GET` | `/api/v1/admin/sponsors/{sponsor_id}` | `get_sponsor_handler` | `200 OK` `SponsorDto` or `404` (`OC` / `ADMIN`, `Cache-Control: no-store`) |
+| `POST` | `/api/v1/admin/sponsors` | `create_sponsor_handler` | `201 Created` `SponsorDto` (root `ADMIN` only + CSRF + audit log) |
+| `PATCH` | `/api/v1/admin/sponsors/{sponsor_id}` | `update_sponsor_handler` | `200 OK` `SponsorDto` (root `ADMIN` only + CSRF + audit log) |
+| `GET` | `/api/v1/admin/access` | `list_access_handler` | `200 OK` role-scoped `ListAccessResponse` (`OC` / `ADMIN`; `OC` cannot see/filter `OC`) |
+| `POST` | `/api/v1/admin/access` | `create_access_handler` | `201 Created` `AccessEntryDto` (`OC`: `PARTICIPANT`/`SPONSOR`; `ADMIN`: also `OC`; `SPONSOR` requires existing `sponsorId`) |
+| `POST` | `/api/v1/admin/access/import` | `import_access_handler` | `200 OK` `ImportAccessResponse` (`OC` / `ADMIN`; bulk `PARTICIPANT`, 1..=1000, `dryRun` supported) |
+| `PATCH` | `/api/v1/admin/access/{access_id}/email` | `update_access_email_handler` | `200 OK` `AccessEntryDto` (unbound active entries only, `OC` / `ADMIN` + CSRF) |
+| `PATCH` | `/api/v1/admin/access/{access_id}` | `update_access_role_handler` | `200 OK` `AccessEntryDto` (root `ADMIN` only + CSRF; revokes active sessions) |
+| `POST` | `/api/v1/admin/access/{access_id}/revoke` | `revoke_access_handler` | `200 OK` `AccessEntryDto` (`OC` / `ADMIN` + CSRF; revokes active sessions) |
+| `POST` | `/api/v1/admin/access/{access_id}/restore` | `restore_access_handler` | `200 OK` `AccessEntryDto` (`OC` / `ADMIN` + CSRF; old sessions stay dead) |
 
 ---
 

@@ -16,7 +16,7 @@ routes -> handlers -> services -> repositories -> models
 | [`src/dto/`](./src/dto/README.md) | Versioned request and response DTOs |
 | [`src/errors/`](./src/errors/README.md) | Centralized `AppError`, `AppResult<T>`, `FieldError`, and uniform JSON error envelope |
 | [`src/handlers/`](./src/handlers/README.md) | Thin versioned Axum HTTP handlers |
-| [`src/middleware/`](./src/middleware/README.md) | `AuthContext` session extractor, CSRF/Origin verification, and `ValidatedJson<T>` |
+| [`src/middleware/`](./src/middleware/README.md) | `AuthContext`, reusable RBAC guards/extractors, CSRF/Origin checks, `ValidatedJson`/`Query`/`Path` |
 | [`src/migrations/`](./src/migrations/README.md) | SeaORM SQL migrations run automatically on startup |
 | [`src/models/`](./src/models/README.md) | SeaORM entity models and PostgreSQL enum mappings |
 | [`src/repositories/`](./src/repositories/README.md) | Database queries and mutations (generic over `ConnectionTrait`) |
@@ -65,10 +65,16 @@ Platform design specifications live in [`spec/README.md`](./spec/README.md).
    cargo run
    ```
 
-3. Seed your Google email into the singleton admin allowlist before testing OAuth login:
+3. Seed the singleton root `ADMIN` allowlist offline before testing OAuth login:
 
-   ```sql
-   INSERT INTO admin_login_allowlist (email) VALUES ('your-email@gmail.com');
+   ```bash
+   cargo run --bin bootstrap_admin -- --email your-email@gmail.com
+   ```
+
+   To rotate the root admin offline (revokes all active admin sessions and writes an `audit_logs` entry):
+
+   ```bash
+   cargo run --bin bootstrap_admin -- --email new-admin@gmail.com --rotate --reason "Handover"
    ```
 
 4. Open `http://localhost:3000/api/v1/auth/google/start` in a browser to complete sign-in, then inspect `http://localhost:3000/api/v1/auth/me`.
@@ -81,10 +87,21 @@ Platform design specifications live in [`spec/README.md`](./spec/README.md).
 | `GET` | `/health` and `/api/v1/health` | `health_handler` | `200 OK` (`{"status":"ok","database":"connected"}`) or `503` |
 | `GET` | `/api/v1/auth/google/start` | `google_start_handler` | `302 Found` to Google OIDC + `oauth_bind` cookie |
 | `GET` | `/api/v1/auth/google/callback` | `google_callback_handler` | `303 See Other` to `<FRONTEND_ORIGIN>/<role>` + session cookie |
-| `GET` | `/api/v1/auth/me` | `me_handler` | `200 OK` JSON (`user`, `role`) |
+| `GET` | `/api/v1/auth/me` | `me_handler` | `200 OK` JSON (`user`, `role`, optional `sponsorId`) |
 | `GET` | `/api/v1/auth/csrf` | `csrf_handler` | `200 OK` JSON (`csrfToken`) |
 | `POST` | `/api/v1/auth/logout` | `logout_handler` | `204 No Content` (revokes current session) |
 | `POST` | `/api/v1/auth/logout-all` | `logout_all_handler` | `204 No Content` (revokes all user sessions) |
+| `GET` | `/api/v1/admin/sponsors` | `list_sponsors_handler` | `200 OK` paginated sponsor orgs (`OC`/`ADMIN`) |
+| `GET` | `/api/v1/admin/sponsors/{sponsor_id}` | `get_sponsor_handler` | `200 OK` sponsor org or `404` (`OC`/`ADMIN`) |
+| `POST` | `/api/v1/admin/sponsors` | `create_sponsor_handler` | `201 Created` sponsor org (root `ADMIN` only + CSRF) |
+| `PATCH` | `/api/v1/admin/sponsors/{sponsor_id}` | `update_sponsor_handler` | `200 OK` sponsor org (root `ADMIN` only + CSRF) |
+| `GET` | `/api/v1/admin/access` | `list_access_handler` | `200 OK` role-scoped allowlist (`OC`/`ADMIN`) |
+| `POST` | `/api/v1/admin/access` | `create_access_handler` | `201 Created` allowlist entry (`OC`/`ADMIN` + CSRF) |
+| `POST` | `/api/v1/admin/access/import` | `import_access_handler` | `200 OK` bulk `PARTICIPANT` import (`OC`/`ADMIN` + CSRF) |
+| `PATCH` | `/api/v1/admin/access/{access_id}/email` | `update_access_email_handler` | `200 OK` unbound email edit (`OC`/`ADMIN` + CSRF) |
+| `PATCH` | `/api/v1/admin/access/{access_id}` | `update_access_role_handler` | `200 OK` role change (root `ADMIN` only + CSRF, revokes sessions) |
+| `POST` | `/api/v1/admin/access/{access_id}/revoke` | `revoke_access_handler` | `200 OK` soft-revoke (`OC`/`ADMIN` + CSRF, revokes sessions) |
+| `POST` | `/api/v1/admin/access/{access_id}/restore` | `restore_access_handler` | `200 OK` restore (`OC`/`ADMIN` + CSRF, old sessions stay dead) |
 
 ## Verification
 
