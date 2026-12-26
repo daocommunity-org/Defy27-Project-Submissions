@@ -9,6 +9,10 @@ use crate::repositories::event as event_repo;
 
 /// Fails closed with `403 FORBIDDEN` unless `event_settings` exists and
 /// `start_at <= now < end_at`.
+///
+/// Uses a non-locking read; future mutating team/submission transactions that
+/// require strict serialization against concurrent deadline shortening should
+/// fetch the row via `find_event_settings_for_update`.
 pub async fn assert_event_window_open<C: ConnectionTrait>(
     db: &C,
     now: DateTime<FixedOffset>,

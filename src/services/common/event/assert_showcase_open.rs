@@ -9,6 +9,9 @@ use crate::repositories::event as event_repo;
 
 /// Fails closed with `403 FORBIDDEN` unless `event_settings` exists and
 /// `now >= showcase_release_at`.
+///
+/// Uses a non-locking read; mutating endpoints requiring strict serialization
+/// against concurrent release-time edits should lock the row first.
 pub async fn assert_showcase_open<C: ConnectionTrait>(
     db: &C,
     now: DateTime<FixedOffset>,

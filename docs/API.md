@@ -86,7 +86,8 @@ Requests exceeding the limit via `Content-Length` are rejected upfront with `413
 | :--- | :--- | :--- | :--- |
 | Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All routes |
 | Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
-| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/admin/event`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
+| Event settings | `MAX_EVENT_BODY_BYTES` | `256 KiB` | `PATCH /api/v1/admin/event` (headroom for up to `50,000` multi-byte UTF-8 / escaped Markdown chars) |
+| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
 | Body-less `POST` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all` |
 
 ### Per-Field Validation Caps
@@ -103,7 +104,7 @@ Requests exceeding the limit via `Content-Length` are rejected upfront with `413
 | `emails` | `POST /api/v1/admin/access/import` | `1..=1000` items; each invalid if `> 254` chars or malformed (echoed output truncated to `254` chars) |
 | `reason` | `PATCH .../email`, `PATCH .../{access_id}`, `POST .../revoke`, `POST .../restore` | `1..=500` chars (trimmed non-empty) |
 | `code` / `state` | `GET /api/v1/auth/google/callback` | `1..=2048` bytes (`code`), `1..=512` bytes (`state`) |
-| `name` / `timezone` / `rulesVersion` / `rulesMarkdown` | `PATCH /api/v1/admin/event` | `name`: `1..=120`, `timezone`: `1..=64`, `rulesVersion`: `1..=40` (trimmed non-empty), `rulesMarkdown`: `<= 50000` chars |
+| `name` / `timezone` / `rulesVersion` / `rulesMarkdown` | `PATCH /api/v1/admin/event` | `name`: `1..=120`, `timezone`: `1..=64`, `rulesVersion`: `1..=40` (trimmed non-empty), `rulesMarkdown`: `<= 50000` chars; all reject NUL bytes (`\0`) |
 | `minTeamSize` / `maxTeamSize` | `PATCH /api/v1/admin/event` | `1..=20`, `minTeamSize <= maxTeamSize` (defaults: `min=4`, `max=6`) |
 | `startAt` / `endAt` / `showcaseReleaseAt` | `PATCH /api/v1/admin/event` | All 3 required on initial creation; `startAt < endAt <= showcaseReleaseAt` |
 
@@ -205,7 +206,7 @@ All responses include `Cache-Control: no-store`.
 
 #### `PATCH /api/v1/admin/event`
 
-- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Access**: Root `ADMIN` only + CSRF (`256 KiB` body limit)
 - **Body**: Partial update (empty `{}` returns `422`). On initial creation, `startAt`, `endAt`, and `showcaseReleaseAt` are **mandatory**; optional fields default to `name = "Defy '27"`, `timezone = "Asia/Kolkata"`, `rulesVersion = "1.0"`, `rulesMarkdown = ""`, `minTeamSize = 4`, `maxTeamSize = 6`.
 - **Invariants**: `startAt < endAt`, `showcaseReleaseAt >= endAt`, `1 <= minTeamSize <= maxTeamSize <= 20`.
 - **Response**: `200 OK` `AdminEventSettingsDto` (flattens `EventSettingsDto` plus `createdAt`, `createdBy`, `updatedBy`), `400`, `401`, `403`, or `422`.
@@ -229,7 +230,7 @@ All responses include `Cache-Control: no-store`.
 
 #### `POST /api/v1/admin/sponsors`
 
-- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Access**: Root `ADMIN` only + CSRF (`256 KiB` body limit)
 - **Body**:
 
   ```json
@@ -246,7 +247,7 @@ All responses include `Cache-Control: no-store`.
 
 #### `PATCH /api/v1/admin/sponsors/{sponsor_id}`
 
-- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Access**: Root `ADMIN` only + CSRF (`256 KiB` body limit)
 - **Body**: Any subset of `name`, `logoUrl`, `description`, `websiteUrl` (explicit `null` clears optional fields; empty object returns `422`).
 - **Response**: `200 OK` `SponsorDto`, `404`, `409` (duplicate name), or `422`
 
@@ -286,7 +287,7 @@ All responses include `Cache-Control: no-store`.
 
 #### `PATCH /api/v1/admin/access/{access_id}`
 
-- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Access**: Root `ADMIN` only + CSRF (`256 KiB` body limit)
 - **Body**: `{ "role": "SPONSOR", "sponsorId": "<uuid>", "reason": "Moved to sponsor" }`
 - **Behavior**: Updates role/sponsor linkage and **immediately revokes** all active sessions for that entry.
 - **Response**: `200 OK` `AccessEntryDto`

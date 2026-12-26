@@ -250,8 +250,19 @@ async fn event_settings_lifecycle_invariants_and_guards() {
     let invalid_updates = vec![
         json!({}),
         json!({ "name": "   " }),
+        json!({ "timezone": "\t\n" }),
+        json!({ "rulesVersion": " \r\n " }),
+        json!({ "name": "Defy\u{0000}27" }),
+        json!({ "rulesMarkdown": "ok\u{0000}bad" }),
+        json!({ "rulesMarkdown": "x".repeat(50_001) }),
         json!({ "startAt": end_future, "endAt": start_future }),
         json!({ "startAt": start_future, "endAt": start_future }),
+        // Mixed timezone offsets representing the exact same instant (endAt == startAt):
+        json!({
+            "startAt": "2027-01-10T10:00:00+00:00",
+            "endAt": "2027-01-10T15:30:00+05:30",
+            "showcaseReleaseAt": "2027-01-10T16:00:00+05:30"
+        }),
         json!({ "showcaseReleaseAt": end_future - Duration::seconds(1) }),
         json!({ "minTeamSize": 0 }),
         json!({ "maxTeamSize": 21 }),
@@ -313,8 +324,11 @@ async fn event_settings_lifecycle_invariants_and_guards() {
         .filter(audit_logs::Column::Action.eq("EVENT_SETTINGS_UPDATED"))
         .one(&db)
         .await
-        .unwrap();
-    assert!(updated_audit.is_some());
+        .unwrap()
+        .expect("expected EVENT_SETTINGS_UPDATED audit log");
+    let changed = updated_audit.metadata["changedFields"].as_array().unwrap();
+    assert!(changed.iter().any(|v| v == "name"));
+    assert!(changed.iter().any(|v| v == "rulesMarkdown"));
 
     // Public GET reflects ACTIVE phase.
     let (status, _, body) = common::send(prod_app.clone(), get_event_req()).await;
@@ -340,6 +354,31 @@ async fn event_settings_lifecycle_invariants_and_guards() {
         Err(AppError::Forbidden(_))
     ));
     assert!(assert_showcase_open(&db, later_showcase).await.is_ok());
+
+    // Exact allowed boundaries (min=1, max=20, showcaseReleaseAt == endAt) and
+    // multi-byte UTF-8 rulesMarkdown > 64 KiB (25,000 Devanagari chars ~75 KiB) succeed.
+    let utf8_rules = "अ".repeat(25_000);
+    assert!(utf8_rules.len() > 64 * 1024);
+    let (status, _, body) = common::send(
+        prod_app.clone(),
+        patch_event_req(
+            &admin_fx.session_token,
+            &admin_fx.csrf_token,
+            json!({
+                "minTeamSize": 1,
+                "maxTeamSize": 20,
+                "endAt": active_end,
+                "showcaseReleaseAt": active_end,
+                "rulesMarkdown": utf8_rules
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let boundary = common::parse_json(&body);
+    assert_eq!(boundary["minTeamSize"], 1);
+    assert_eq!(boundary["maxTeamSize"], 20);
+    assert_eq!(boundary["showcaseReleaseAt"], boundary["endAt"]);
 
     // Ended phase with showcase open reflects ENDED + submissionsOpen=false + showcaseOpen=true.
     let (status, _, body) = common::send(
@@ -444,8 +483,8 @@ async fn event_settings_admin_endpoint_enforces_rbac_csrf_unknown_fields_and_bod
         assert_eq!(common::parse_json(&body)["error"]["code"], "BAD_REQUEST");
     }
 
-    // Oversized body (64 KiB + 1) via Content-Length and chunked/streaming -> 413.
-    let big = vec![b'a'; 64 * 1024 + 1];
+    // Oversized body (256 KiB + 1) via Content-Length and chunked/streaming -> 413.
+    let big = vec![b'a'; 256 * 1024 + 1];
     let cl_req = Request::builder()
         .method("PATCH")
         .uri("/api/v1/admin/event")

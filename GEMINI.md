@@ -29,7 +29,7 @@
 - **Standard audit columns on all domain tables**: Every mutable table MUST include `created_at` (`timestamptz NOT NULL DEFAULT now()`), `created_by` (`uuid REFERENCES users(id)`, nullable only for system/CLI/self-OAuth rows), `updated_at` (`timestamptz NOT NULL DEFAULT now()`), and `updated_by` (`uuid NULL REFERENCES users(id)`), updating `updated_at` and `updated_by` on every modification. (Append-only/ephemeral tables like `audit_logs`, `sessions`, and `oauth_login_attempts` keep their lifecycle timestamps and actor/user IDs.)
 - **Pagination & input limits on all endpoints**:
   - Every collection/list endpoint MUST be paginated (`page >= 1` default `1`, `1 <= limit <= 100` default `25`, `PaginationDto`, `validate_pagination` checking `i64`-safe SQL `OFFSET`, and `q` capped at `<= 200` chars).
-  - Every write route MUST attach a tight `RequestBodyLimitLayer` from `src/middleware/http/body_limits.rs` (`64 KiB` standard JSON writes, `512 KiB` bulk imports, `4 KiB` body-less `POST` actions, `1 MiB` global ceiling).
+  - Every write route MUST attach a tight `RequestBodyLimitLayer` from `src/middleware/http/body_limits.rs` (`64 KiB` standard JSON writes, `256 KiB` rich Markdown JSON, `512 KiB` bulk imports, `4 KiB` body-less `POST` actions, `1 MiB` global ceiling).
   - Every request/query DTO MUST derive `validator::Validate` with explicit max-length caps on all string and array fields (e.g. emails `<= 254`, URLs `<= 2048`, reasons `<= 500`, names `<= 120`, descriptions `<= 2000`, bulk batches `<= 1000`). See [`docs/API.md`](./docs/API.md).
 
 ### Canonical Directory & Versioning Layout
