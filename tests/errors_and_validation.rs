@@ -358,3 +358,35 @@ async fn validated_json_400_redacts_serde_details_in_production() {
             .contains("unknown field")
     );
 }
+
+#[tokio::test]
+async fn validated_json_collects_nested_list_validation_errors() {
+    #[derive(Debug, Deserialize, Validate)]
+    #[serde(rename_all = "camelCase", deny_unknown_fields)]
+    struct ListPayload {
+        #[validate(nested)]
+        items: Vec<NestedLinks>,
+    }
+
+    async fn echo_list(ValidatedJson(_): ValidatedJson<ListPayload>) -> impl IntoResponse {
+        StatusCode::OK
+    }
+
+    let app = Router::new().route("/list", post(echo_list));
+    let req = Request::builder()
+        .method("POST")
+        .uri("/list")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(
+            r#"{"items":[{"website":"https://example.com"},{"website":"not-a-url"}]}"#,
+        ))
+        .unwrap();
+
+    let (status, _, body) = common::send(app, req).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let json = common::parse_json(&body);
+    let fields = json["error"]["fields"].as_array().unwrap();
+    assert_eq!(fields.len(), 1);
+    assert_eq!(fields[0]["path"], "items[1].website");
+    assert_eq!(fields[0]["code"], "url");
+}
