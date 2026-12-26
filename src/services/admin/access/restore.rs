@@ -37,6 +37,13 @@ pub async fn restore_access(
 
     let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
+    auth_repo::lock_admin_allowlist_boundary(&txn, false).await?;
+
+    // Fast non-locking role check prevents OC-vs-OC FOR UPDATE deadlocks.
+    let preview = auth_repo::find_allowlist_by_id(&txn, access_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("allowlist entry not found".to_string()))?;
+    RolePolicy::ensure_can_manage_target(auth.role, preview.role)?;
 
     let live_role =
         reverify_actor_role(&txn, auth, &[PlatformRole::Admin, PlatformRole::Oc]).await?;

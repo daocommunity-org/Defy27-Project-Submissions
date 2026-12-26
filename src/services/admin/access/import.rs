@@ -40,6 +40,7 @@ pub async fn import_access(
 
     let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
+    auth_repo::lock_admin_allowlist_boundary(&txn, false).await?;
 
     reverify_actor_role(&txn, auth, &[PlatformRole::Admin, PlatformRole::Oc]).await?;
 
@@ -96,8 +97,10 @@ pub async fn import_access(
         }
 
         if !req.dry_run {
+            // Use a SAVEPOINT so a racing unique violation (23505) never aborts the outer txn.
+            let sp = txn.begin().await?;
             let insert_res = auth_repo::insert_allowlist(
-                &txn,
+                &sp,
                 allowlist::ActiveModel {
                     id: Set(Uuid::new_v4()),
                     email: Set(email.clone()),
@@ -115,6 +118,7 @@ pub async fn import_access(
 
             match insert_res {
                 Ok(_) => {
+                    sp.commit().await?;
                     counts.created += 1;
                     results.push(ImportRowResult {
                         email,
@@ -122,13 +126,28 @@ pub async fn import_access(
                     });
                 }
                 Err(err) if is_unique_violation(&err) => {
-                    counts.already_active += 1;
-                    results.push(ImportRowResult {
-                        email,
-                        outcome: ImportOutcome::AlreadyActive,
-                    });
+                    sp.rollback().await?;
+                    let outcome = match auth_repo::find_any_allowlist_by_email(&txn, &email).await?
+                    {
+                        Some(existing) if existing.revoked_at.is_some() => {
+                            counts.revoked_exists += 1;
+                            ImportOutcome::RevokedExists
+                        }
+                        Some(existing) if existing.role == PlatformRole::Participant => {
+                            counts.already_active += 1;
+                            ImportOutcome::AlreadyActive
+                        }
+                        _ => {
+                            counts.role_conflict += 1;
+                            ImportOutcome::RoleConflict
+                        }
+                    };
+                    results.push(ImportRowResult { email, outcome });
                 }
-                Err(err) => return Err(AppError::Database(err)),
+                Err(err) => {
+                    let _ = sp.rollback().await;
+                    return Err(AppError::Database(err));
+                }
             }
         } else {
             counts.created += 1;

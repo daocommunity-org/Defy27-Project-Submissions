@@ -31,6 +31,7 @@ pub async fn create_access(
     let email = req.email.trim().to_lowercase();
     let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
+    auth_repo::lock_admin_allowlist_boundary(&txn, false).await?;
 
     let live_role =
         reverify_actor_role(&txn, auth, &[PlatformRole::Admin, PlatformRole::Oc]).await?;

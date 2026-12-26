@@ -288,12 +288,13 @@ async fn bootstrap_admin_handles_create_idempotency_conflict_and_audited_rotatio
     );
 
     // --rotate with reason succeeds, resets user_id, revokes active admin sessions, and writes audit log.
+    let rotation_reason = format!("Annual admin handover {}", Uuid::new_v4());
     let rotated = bootstrap_admin(
         &db,
         BootstrapAdminOptions {
             email: new_email.clone(),
             rotate: true,
-            reason: Some("Annual admin handover".into()),
+            reason: Some(rotation_reason.clone()),
         },
     )
     .await
@@ -309,6 +310,23 @@ async fn bootstrap_admin_handles_create_idempotency_conflict_and_audited_rotatio
         }
         other => panic!("expected Rotated, got {other:?}"),
     }
+
+    // --rotate with the SAME email must also rotate (unbind user_id + write audit log).
+    let same_rotate_reason = format!("Force session reset {}", Uuid::new_v4());
+    let same_rotated = bootstrap_admin(
+        &db,
+        BootstrapAdminOptions {
+            email: new_email.clone(),
+            rotate: true,
+            reason: Some(same_rotate_reason.clone()),
+        },
+    )
+    .await
+    .unwrap();
+    assert!(matches!(
+        same_rotated,
+        BootstrapAdminOutcome::Rotated { .. }
+    ));
 
     let row = admin_login_allowlist::Entity::find_by_id(true)
         .one(&db)
@@ -326,10 +344,10 @@ async fn bootstrap_admin_handles_create_idempotency_conflict_and_audited_rotatio
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-    // Clean up ADMIN_ROTATED audit log written with actor_id = None.
+    // Clean up scoped ADMIN_ROTATED audit logs written with actor_id = None.
     audit_logs::Entity::delete_many()
         .filter(audit_logs::Column::Action.eq("ADMIN_ROTATED"))
-        .filter(audit_logs::Column::Reason.eq("Annual admin handover"))
+        .filter(audit_logs::Column::Reason.is_in([rotation_reason, same_rotate_reason]))
         .exec(&db)
         .await
         .unwrap();
@@ -498,6 +516,72 @@ async fn sponsors_api_enforces_admin_writes_oc_reads_and_edge_cases() {
     assert!(updated["logoUrl"].is_null());
     assert_eq!(updated["description"], "Updated desc");
     assert_eq!(updated["updatedBy"], admin_fx.user.id.to_string());
+
+    // Empty PATCH fails validation (422).
+    let (status, _, _) = common::send(
+        app.clone(),
+        json_req(
+            "PATCH",
+            &format!("/api/v1/admin/sponsors/{sid}"),
+            &admin_fx.session_token,
+            &admin_fx.csrf_token,
+            json!({}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Non-ASCII case-only self-rename must succeed (not false 409).
+    let cafe_name = format!("café {}", Uuid::new_v4());
+    let (status, _, body) = common::send(
+        app.clone(),
+        json_req(
+            "POST",
+            "/api/v1/admin/sponsors",
+            &admin_fx.session_token,
+            &admin_fx.csrf_token,
+            json!({ "name": &cafe_name }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let cafe_id = Uuid::parse_str(common::parse_json(&body)["id"].as_str().unwrap()).unwrap();
+    created_sponsor_ids.push(cafe_id);
+
+    let (status, _, body) = common::send(
+        app.clone(),
+        json_req(
+            "PATCH",
+            &format!("/api/v1/admin/sponsors/{cafe_id}"),
+            &admin_fx.session_token,
+            &admin_fx.csrf_token,
+            json!({ "name": cafe_name.to_uppercase() }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(common::parse_json(&body)["name"], cafe_name.to_uppercase());
+
+    // Missing CSRF header on admin write is rejected with 403 CSRF_INVALID.
+    let (status, _, body) = common::send(
+        app.clone(),
+        req_with_cookie("POST", "/api/v1/admin/sponsors", &admin_fx.session_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(common::parse_json(&body)["error"]["code"], "CSRF_INVALID");
+
+    // Huge page offset returns 422 VALIDATION_FAILED instead of overflowing to 500.
+    let (status, _, _) = common::send(
+        app.clone(),
+        req_with_cookie(
+            "GET",
+            &format!("/api/v1/admin/sponsors?page={}&limit=25", u64::MAX),
+            &oc_fx.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 
     // Invalid UUID path returns fail-closed JSON 400 envelope (no Axum plain-text leak).
     let (status, _, body) = common::send(
@@ -879,6 +963,38 @@ async fn access_api_enforces_hierarchy_sponsor_rules_revocation_and_import() {
         .unwrap()
         .unwrap();
     created_access_ids.push(imported_row.id);
+
+    // Bulk import empty batch is rejected (422).
+    let (status, _, _) = common::send(
+        prod_app.clone(),
+        json_req(
+            "POST",
+            "/api/v1/admin/access/import",
+            &oc_fx.session_token,
+            &oc_fx.csrf_token,
+            json!({ "dryRun": true, "emails": [] }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Live import classifies alreadyActive cleanly.
+    let (status, _, body) = common::send(
+        prod_app.clone(),
+        json_req(
+            "POST",
+            "/api/v1/admin/access/import",
+            &oc_fx.session_token,
+            &oc_fx.csrf_token,
+            json!({
+                "dryRun": false,
+                "emails": [&fresh_email]
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(common::parse_json(&body)["counts"]["alreadyActive"], 1);
 
     // Revoking OC actor fails closed even with an unrevoked session cookie.
     let mut oc_entry: allowlist::ActiveModel = oc_fx.allowlist.clone().into();
