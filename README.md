@@ -19,11 +19,11 @@ routes -> handlers -> services -> repositories -> models
 | [`src/middleware/`](./src/middleware/README.md) | `http/`, `extractors/`, `auth/`, and `rbac/` middleware & extractors |
 | [`src/migrations/`](./src/migrations/README.md) | SeaORM SQL migrations run automatically on startup |
 | [`src/models/`](./src/models/README.md) | SeaORM entity models and PostgreSQL enum mappings |
-| [`src/repositories/`](./src/repositories/README.md) | Database queries and mutations (`audit/`, `auth/`, `sponsors/`) |
+| [`src/repositories/`](./src/repositories/README.md) | Database queries and mutations (`audit/`, `auth/`, `event/`, `sponsors/`) |
 | [`src/routes/`](./src/routes/README.md) | Versioned Axum router composition (`v1/`) |
 | [`src/services/`](./src/services/README.md) | Shared (`common/`) and versioned (`v1/`) business logic services |
-| [`src/state/`](./src/state/README.md) | Shared `AppState` (DB pool, `Config`, TTL-cached OIDC client) |
-| [`src/utils/`](./src/utils/README.md) | Shared `auth/`, `db/`, `serde/`, and `validation/` helpers |
+| [`src/state/`](./src/state/README.md) | Shared `AppState` (DB pool, `Config`, optional `StorageClient`, TTL-cached OIDC client) |
+| [`src/utils/`](./src/utils/README.md) | Shared `auth/`, `db/`, `serde/`, `storage/`, and `validation/` helpers |
 | [`tests/`](./tests/README.md) | Integration test suites (errors/validation, auth utils, repositories, HTTP routes) |
 
 Platform design specifications live in [`spec/README.md`](./spec/README.md).
@@ -43,6 +43,23 @@ The full implemented API reference (auth, pagination, body/field limits, endpoin
 | `FRONTEND_ORIGIN` | No | `http://localhost:5173` | Trusted frontend origin for redirects and CSRF `Origin` checks |
 | `OAUTH_PKCE_KEY` | When `COOKIE_SECURE=true` | dev fallback | Secret hashed (SHA-256) into an AES-256-GCM key for encrypting PKCE verifiers |
 | `COOKIE_SECURE` | No | `true` | Enables `Secure` and `__Host-` cookie prefixes (`false` for local HTTP) |
+| `S3_ENDPOINT` | For uploads | `""` | S3-compatible endpoint (MinIO locally, Cloudflare R2 in production) |
+| `S3_REGION` | No | `auto` | S3 signing region (`auto` for Cloudflare R2) |
+| `S3_BUCKET` | For uploads | `""` | Target bucket name for uploaded images and videos |
+| `S3_ACCESS_KEY_ID` | For uploads | `""` | S3/R2 access key ID |
+| `S3_SECRET_ACCESS_KEY` | For uploads | `""` | S3/R2 secret access key |
+| `S3_PUBLIC_BASE_URL` | No | `""` | Optional public CDN/custom-domain base URL |
+| `S3_FORCE_PATH_STYLE` | No | `false` | Forces path-style addressing (`true` for MinIO, `false` for R2) |
+
+Copy [`.env.example`](./.env.example) to `.env` for local defaults (Docker Compose Postgres + MinIO).
+
+### Local Docker Stack (Postgres + R2-Compatible MinIO)
+
+```bash
+docker compose up -d
+```
+
+Starts PostgreSQL (`127.0.0.1:5433`, compatible with **Neon Postgres** in production) and S3/R2-compatible object storage (`127.0.0.1:9000`, bucket `hackathon-media`, console at `http://127.0.0.1:9001`).
 
 ## Local Setup
 
@@ -93,6 +110,10 @@ The full implemented API reference (auth, pagination, body/field limits, endpoin
 | `GET` | `/api/v1/auth/csrf` | `csrf_handler` | `200 OK` JSON (`csrfToken`) |
 | `POST` | `/api/v1/auth/logout` | `logout_handler` | `204 No Content` (revokes current session) |
 | `POST` | `/api/v1/auth/logout-all` | `logout_all_handler` | `204 No Content` (revokes all user sessions) |
+| `GET` | `/api/v1/event` | `get_event_handler` | `200 OK` public event settings & phase state (`no-store`) or `404` |
+| `PATCH` | `/api/v1/admin/event` | `update_event_handler` | `200 OK` event settings (root `ADMIN` only + CSRF + `256 KiB` limit) |
+| `POST` | `/api/v1/media/images` | `upload_image_handler` | `201 Created` uploaded PNG/JPEG/WebP metadata (auth + CSRF, max `5 MiB`) |
+| `POST` | `/api/v1/media/videos` | `upload_video_handler` | `201 Created` uploaded MP4/WebM metadata (auth + CSRF, max `50 MiB`) |
 | `GET` | `/api/v1/admin/sponsors` | `list_sponsors_handler` | `200 OK` paginated sponsor orgs (`OC`/`ADMIN`) |
 | `GET` | `/api/v1/admin/sponsors/{sponsor_id}` | `get_sponsor_handler` | `200 OK` sponsor org or `404` (`OC`/`ADMIN`) |
 | `POST` | `/api/v1/admin/sponsors` | `create_sponsor_handler` | `201 Created` sponsor org (root `ADMIN` only + CSRF) |

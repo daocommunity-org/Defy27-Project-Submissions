@@ -84,7 +84,9 @@ Requests exceeding the limit via `Content-Length` are rejected upfront with `413
 
 | Tier | Constant | Limit | Routes |
 | :--- | :--- | :--- | :--- |
-| Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All routes |
+| Video uploads | `MAX_VIDEO_UPLOAD_BODY_BYTES` | `52 MiB` | `POST /api/v1/media/videos` (wraps `50 MiB` decoded file cap) |
+| Image uploads | `MAX_IMAGE_UPLOAD_BODY_BYTES` | `6 MiB` | `POST /api/v1/media/images` (wraps `5 MiB` decoded file cap) |
+| Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All standard (non-media) routes |
 | Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
 | Event settings | `MAX_EVENT_BODY_BYTES` | `256 KiB` | `PATCH /api/v1/admin/event` (headroom for up to `50,000` multi-byte UTF-8 / escaped Markdown chars) |
 | Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
@@ -107,6 +109,8 @@ Requests exceeding the limit via `Content-Length` are rejected upfront with `413
 | `name` / `timezone` / `rulesVersion` / `rulesMarkdown` | `PATCH /api/v1/admin/event` | `name`: `1..=120`, `timezone`: `1..=64`, `rulesVersion`: `1..=40` (trimmed non-empty), `rulesMarkdown`: `<= 50000` chars; all reject NUL bytes (`\0`) |
 | `minTeamSize` / `maxTeamSize` | `PATCH /api/v1/admin/event` | `1..=20`, `minTeamSize <= maxTeamSize` (defaults: `min=4`, `max=6`) |
 | `startAt` / `endAt` / `showcaseReleaseAt` | `PATCH /api/v1/admin/event` | All 3 required on initial creation; `startAt < endAt <= showcaseReleaseAt` |
+| `file` (image) | `POST /api/v1/media/images` | Multipart single field `"file"`, `<= 5 MiB`, verified PNG/JPEG/WebP magic bytes (rejects SVG/HTML/GIF/executables) |
+| `file` (video) | `POST /api/v1/media/videos` | Multipart single field `"file"`, `<= 50 MiB`, verified MP4 (`ftyp` brand allowlist)/WebM magic bytes |
 
 ---
 
@@ -210,6 +214,24 @@ All responses include `Cache-Control: no-store`.
 - **Body**: Partial update (empty `{}` returns `422`). On initial creation, `startAt`, `endAt`, and `showcaseReleaseAt` are **mandatory**; optional fields default to `name = "Defy '27"`, `timezone = "Asia/Kolkata"`, `rulesVersion = "1.0"`, `rulesMarkdown = ""`, `minTeamSize = 4`, `maxTeamSize = 6`.
 - **Invariants**: `startAt < endAt`, `showcaseReleaseAt >= endAt`, `1 <= minTeamSize <= maxTeamSize <= 20`.
 - **Response**: `200 OK` `AdminEventSettingsDto` (flattens `EventSettingsDto` plus `createdAt`, `createdBy`, `updatedBy`), `400`, `401`, `403`, or `422`.
+
+---
+
+### Media Uploads (`/api/v1/media`)
+
+Backend-proxied uploads backed by S3-compatible object storage (MinIO locally, Cloudflare R2 in production). Files are strictly verified by **magic bytes** — client `Content-Type` headers and filenames are ignored, and keys are server-generated UUIDs (`images/<user_id>/<uuid>.<ext>` or `videos/<user_id>/<uuid>.<ext>`). All responses include `Cache-Control: no-store`.
+
+#### `POST /api/v1/media/images`
+
+- **Access**: Authenticated (any role) + CSRF (`6 MiB` multipart ceiling, `5 MiB` file cap)
+- **Content-Type**: `multipart/form-data` with a single `"file"` field (PNG, JPEG, or WebP)
+- **Response (`201 Created`)**: `{ "key": "images/<user>/<uuid>.png", "url": "https://...", "contentType": "image/png", "sizeBytes": 12345, "kind": "IMAGE" }` (or `400`, `401`, `403`, `413`, `422`, `503` if storage is unconfigured)
+
+#### `POST /api/v1/media/videos`
+
+- **Access**: Authenticated (any role) + CSRF (`52 MiB` multipart ceiling, `50 MiB` file cap)
+- **Content-Type**: `multipart/form-data` with a single `"file"` field (MP4 or WebM)
+- **Response (`201 Created`)**: `{ "key": "videos/<user>/<uuid>.mp4", "url": "https://...", "contentType": "video/mp4", "sizeBytes": 987654, "kind": "VIDEO" }` (or `400`, `401`, `403`, `413`, `422`, `503` if storage is unconfigured)
 
 ---
 

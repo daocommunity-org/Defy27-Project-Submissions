@@ -22,6 +22,13 @@ Typed application configuration loaded from environment variables (and `.env` lo
 | `frontend_origin` | `FRONTEND_ORIGIN` | `String` | `"http://localhost:5173"` | Trusted `http://`/`https://` frontend origin for redirects, CORS, & CSRF checks |
 | `oauth_pkce_key` | `OAUTH_PKCE_KEY` | `String` | dev fallback | Secret hashed (SHA-256) into an AES-256-GCM key for PKCE verifiers (redacted in `Debug`) |
 | `cookie_secure` | `COOKIE_SECURE` | `bool` | `true` | Sets `Secure` + `__Host-` cookie prefix in production; set `false` for local HTTP |
+| `s3_endpoint` | `S3_ENDPOINT` | `String` | `""` | S3-compatible endpoint URL (MinIO locally, Cloudflare R2 in production) |
+| `s3_region` | `S3_REGION` | `String` | `"auto"` | S3 signing region (`auto` for Cloudflare R2) |
+| `s3_bucket` | `S3_BUCKET` | `String` | `""` | Bucket name for uploaded images and videos |
+| `s3_access_key_id` | `S3_ACCESS_KEY_ID` | `String` | `""` | S3/R2 access key ID |
+| `s3_secret_access_key` | `S3_SECRET_ACCESS_KEY` | `String` | `""` | S3/R2 secret access key (redacted in `Debug`) |
+| `s3_public_base_url` | `S3_PUBLIC_BASE_URL` | `String` | `""` | Optional public CDN/custom-domain base URL for uploaded media |
+| `s3_force_path_style` | `S3_FORCE_PATH_STYLE` | `bool` | `false` | Forces path-style addressing (`true` for MinIO, `false` for R2) |
 
 ## `Config::from_env()`
 

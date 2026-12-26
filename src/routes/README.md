@@ -7,13 +7,13 @@ Top-level HTTP routing layer for the `project_submission` crate. Composes all ve
 ```text
 src/main.rs
   └─ project_submission::routes::create_router(state)   [src/routes/mod.rs]
-       ├─ .merge(v1::root::router())                    -> GET /
-       ├─ .merge(v1::health::router())                  -> GET /health
-       ├─ .nest("/api/v1", v1::router(&state))          [src/routes/v1/mod.rs]
-       │    ├─ .merge(root::router())                   -> GET /api/v1
-       │    ├─ .merge(health::router())                 -> GET /api/v1/health
-       │    └─ .nest("/auth", auth::router(&state))     -> /api/v1/auth/*
-       └─ apply_http_layers(router, state)              [src/middleware/http/apply_layers.rs]
+       ├─ standard (1 MiB RequestBodyLimitLayer)
+       │    ├─ .merge(v1::root::router())               -> GET /
+       │    ├─ .merge(v1::health::router())             -> GET /health
+       │    └─ .nest("/api/v1", v1::router(&state))     -> /api/v1/* (auth, event, admin)
+       ├─ media (6 MiB / 52 MiB multipart limits)
+       │    └─ .nest("/api/v1/media", v1::media::router(&state)) -> /api/v1/media/{images,videos}
+       └─ apply_http_layers_with_body_limit(..., 52 MiB) [src/middleware/http/apply_layers.rs]
 ```
 
 ## Module Entry (`src/routes/mod.rs`)

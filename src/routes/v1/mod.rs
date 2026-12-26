@@ -4,13 +4,17 @@ pub mod admin;
 pub mod auth;
 pub mod event;
 pub mod health;
+pub mod media;
 pub mod root;
 
 use axum::Router;
 
 use crate::state::AppState;
 
-/// Aggregates all v1 routes into a single router.
+/// Aggregates all standard v1 routes (capped at the `1 MiB` global body limit).
+///
+/// Media upload routes ([`media::router`]) are mounted separately in
+/// `crate::routes::create_router` so they receive dedicated `6 MiB` / `52 MiB` limits.
 pub fn router(state: &AppState) -> Router<AppState> {
     Router::new()
         .merge(root::router())

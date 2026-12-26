@@ -1,6 +1,12 @@
 //! Named HTTP request body size limits enforced via `tower_http::limit::RequestBodyLimitLayer`.
 
-/// Global ceiling for any HTTP request body (`1 MiB`).
+/// Maximum request body size for multipart video uploads (`52 MiB`, wrapping `50 MiB` file cap).
+pub const MAX_VIDEO_UPLOAD_BODY_BYTES: usize = 52 * 1024 * 1024;
+
+/// Maximum request body size for multipart image uploads (`6 MiB`, wrapping `5 MiB` file cap).
+pub const MAX_IMAGE_UPLOAD_BODY_BYTES: usize = 6 * 1024 * 1024;
+
+/// Global ceiling for standard HTTP request bodies (`1 MiB`).
 pub const MAX_GLOBAL_BODY_BYTES: usize = 1024 * 1024;
 
 /// Maximum request body size for bulk import endpoints (`512 KiB`).

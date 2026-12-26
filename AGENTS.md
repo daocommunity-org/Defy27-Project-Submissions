@@ -125,6 +125,8 @@ src/
 | `POST` | `/api/v1/auth/logout-all` | `logout_all_handler` | `204 No Content`, `Cache-Control: no-store` (`require_csrf_middleware`; revokes all user sessions, clears cookie) |
 | `GET` | `/api/v1/event` | `get_event_handler` | `200 OK` `EventSettingsDto` (`Cache-Control: no-store`, public; omits actor UUIDs) or `404` |
 | `PATCH` | `/api/v1/admin/event` | `update_event_handler` | `200 OK` `AdminEventSettingsDto` (root `ADMIN` only + CSRF + audit log; `min=4`/`max=6` defaults, mandatory `showcaseReleaseAt >= endAt`) |
+| `POST` | `/api/v1/media/images` | `upload_image_handler` | `201 Created` `MediaUploadResponse` (auth + CSRF; magic-byte PNG/JPEG/WebP, max `5 MiB`, R2/S3) |
+| `POST` | `/api/v1/media/videos` | `upload_video_handler` | `201 Created` `MediaUploadResponse` (auth + CSRF; magic-byte MP4/WebM, max `50 MiB`, R2/S3) |
 | `GET` | `/api/v1/admin/sponsors` | `list_sponsors_handler` | `200 OK` paginated `ListSponsorsResponse` (`OC` / `ADMIN`, `Cache-Control: no-store`) |
 | `GET` | `/api/v1/admin/sponsors/{sponsor_id}` | `get_sponsor_handler` | `200 OK` `SponsorDto` or `404` (`OC` / `ADMIN`, `Cache-Control: no-store`) |
 | `POST` | `/api/v1/admin/sponsors` | `create_sponsor_handler` | `201 Created` `SponsorDto` (root `ADMIN` only + CSRF + audit log) |
