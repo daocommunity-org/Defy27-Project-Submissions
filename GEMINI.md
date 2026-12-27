@@ -140,6 +140,14 @@ src/
 | `DELETE` | `/api/v1/teams/{team_id}` | `disband_team_handler` | `204 No Content` (leader + CSRF + event window; cascades memberships) |
 | `GET` | `/api/v1/admin/teams` | `list_admin_teams_handler` | `200 OK` paginated `ListAdminTeamsResponse` (`OC` / `ADMIN`; full team details + join codes + members) |
 | `GET` | `/api/v1/admin/teams/{team_id}` | `get_admin_team_handler` | `200 OK` `AdminTeamDto` (`OC` / `ADMIN`) or `404` |
+| `GET` | `/api/v1/tracks` | `list_tracks_handler` | `200 OK` paginated `ListTracksResponse` (public, `Cache-Control: no-store`) |
+| `GET` | `/api/v1/tracks/{track_id}` | `get_track_handler` | `200 OK` `TrackDto` (public, `Cache-Control: no-store`) or `404` |
+| `POST` | `/api/v1/admin/tracks` | `create_track_handler` | `201 Created` `TrackDto` (root `ADMIN` only + CSRF + audit log) |
+| `PATCH` | `/api/v1/admin/tracks/{track_id}` | `update_track_handler` | `200 OK` `TrackDto` (root `ADMIN` only + CSRF + `FOR UPDATE` + audit log) |
+| `DELETE` | `/api/v1/admin/tracks/{track_id}` | `delete_track_handler` | `204 No Content` (root `ADMIN` only + CSRF; cascades prizes + audit log) |
+| `POST` | `/api/v1/admin/tracks/{track_id}/prizes` | `create_track_prize_handler` | `201 Created` `TrackPrizeDto` (root `ADMIN` only + CSRF + audit log) |
+| `PATCH` | `/api/v1/admin/tracks/{track_id}/prizes/{prize_id}` | `update_track_prize_handler` | `200 OK` `TrackPrizeDto` (root `ADMIN` only + CSRF + audit log) |
+| `DELETE` | `/api/v1/admin/tracks/{track_id}/prizes/{prize_id}` | `delete_track_prize_handler` | `204 No Content` (root `ADMIN` only + CSRF + audit log) |
 | `GET` | `/api/v1/admin/sponsors` | `list_sponsors_handler` | `200 OK` paginated `ListSponsorsResponse` (`OC` / `ADMIN`, `Cache-Control: no-store`) |
 | `GET` | `/api/v1/admin/sponsors/{sponsor_id}` | `get_sponsor_handler` | `200 OK` `SponsorDto` or `404` (`OC` / `ADMIN`, `Cache-Control: no-store`) |
 | `POST` | `/api/v1/admin/sponsors` | `create_sponsor_handler` | `201 Created` `SponsorDto` (root `ADMIN` only + CSRF + audit log) |

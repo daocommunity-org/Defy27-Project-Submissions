@@ -11,4 +11,6 @@ pub mod sessions;
 pub mod sponsors;
 pub mod team_members;
 pub mod teams;
+pub mod track_prizes;
+pub mod tracks;
 pub mod users;

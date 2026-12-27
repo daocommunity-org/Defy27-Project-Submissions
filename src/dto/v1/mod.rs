@@ -6,4 +6,5 @@ pub mod common;
 pub mod event;
 pub mod media;
 pub mod teams;
+pub mod tracks;
 pub mod users;

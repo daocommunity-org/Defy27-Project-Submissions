@@ -173,3 +173,12 @@ Creates `teams` and `team_members` with standard audit columns.
 
 - **`teams`**: `id` (`uuid` PK), `name` (`1..=80` trimmed, unique `lower(trim(name))`), `join_code` (`8..=32`, unique), `leader_id` (FK -> `users(id)`), `created_at`, `created_by`, `updated_at`, `updated_by`.
 - **`team_members`**: composite PK `(team_id, user_id)` with `ON DELETE CASCADE` on `team_id`, global `UNIQUE (user_id)` enforcing 1 team per participant, `joined_at`, `created_at`, `created_by`, `updated_at`, `updated_by`.
+
+---
+
+## Migration 5: `m20261228_000005_create_tracks_and_prizes`
+
+Creates `track_kind` enum (`MAIN`, `SPONSOR`), `tracks`, and `track_prizes` with standard audit columns.
+
+- **`tracks`**: `id` (`uuid` PK), `name` (`1..=120` trimmed, unique `lower(trim(name))`), `kind` (`track_kind`), `sponsor_id` (nullable FK -> `sponsors(id)`), `description` (`<= 2000`), `display_order` (`0..=10000`), `chk_tracks_kind_sponsor` (`MAIN` -> `sponsor_id IS NULL`, `SPONSOR` -> `sponsor_id IS NOT NULL`), and audit columns.
+- **`track_prizes`**: `id` (`uuid` PK), `track_id` (FK -> `tracks(id) ON DELETE CASCADE`), `prize_name` (`1..=120` trimmed, unique per track `lower(trim(prize_name))`), `prize` (`1..=200` trimmed reward string such as `"$5,000"` or `"$2,000 Cloud Credits"`), `description` (`<= 1000`), `display_order` (`0..=10000`), and audit columns.

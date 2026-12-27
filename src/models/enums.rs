@@ -24,3 +24,17 @@ pub enum PlatformRole {
     #[serde(rename = "ADMIN")]
     Admin,
 }
+
+/// Hackathon track category (`track_kind` in PostgreSQL).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "track_kind")]
+pub enum TrackKind {
+    /// Main hackathon track (`sponsor_id` must be `NULL`).
+    #[sea_orm(string_value = "MAIN")]
+    #[serde(rename = "MAIN")]
+    Main,
+    /// Sponsor-backed track (`sponsor_id` must reference `sponsors.id`).
+    #[sea_orm(string_value = "SPONSOR")]
+    #[serde(rename = "SPONSOR")]
+    Sponsor,
+}

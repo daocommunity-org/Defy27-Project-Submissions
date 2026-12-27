@@ -7,6 +7,7 @@ pub mod health;
 pub mod media;
 pub mod root;
 pub mod teams;
+pub mod tracks;
 pub mod users;
 
 use axum::Router;
@@ -24,6 +25,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .nest("/auth", auth::router(state))
         .nest("/event", event::router())
         .nest("/teams", teams::router(state))
+        .nest("/tracks", tracks::router())
         .nest("/users", users::router(state))
         .nest("/admin", admin::router(state))
 }

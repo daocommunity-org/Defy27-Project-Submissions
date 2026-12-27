@@ -126,6 +126,14 @@ Starts PostgreSQL (`127.0.0.1:5433`, compatible with **Neon Postgres** in produc
 | `DELETE` | `/api/v1/teams/{team_id}` | `disband_team_handler` | `204 No Content` disband team (leader + CSRF) |
 | `GET` | `/api/v1/admin/teams` | `list_admin_teams_handler` | `200 OK` paginated full teams, join codes & members (`OC`/`ADMIN`) |
 | `GET` | `/api/v1/admin/teams/{team_id}` | `get_admin_team_handler` | `200 OK` single full team (`OC`/`ADMIN`) or `404` |
+| `GET` | `/api/v1/tracks` | `list_tracks_handler` | `200 OK` paginated public tracks & prizes (`MAIN`/`SPONSOR`) |
+| `GET` | `/api/v1/tracks/{track_id}` | `get_track_handler` | `200 OK` single track with nested prizes or `404` |
+| `POST` | `/api/v1/admin/tracks` | `create_track_handler` | `201 Created` track (root `ADMIN` only + CSRF) |
+| `PATCH` | `/api/v1/admin/tracks/{track_id}` | `update_track_handler` | `200 OK` updated track (root `ADMIN` only + CSRF) |
+| `DELETE` | `/api/v1/admin/tracks/{track_id}` | `delete_track_handler` | `204 No Content` deletes track & cascades prizes (root `ADMIN` only + CSRF) |
+| `POST` | `/api/v1/admin/tracks/{track_id}/prizes` | `create_track_prize_handler` | `201 Created` track prize (root `ADMIN` only + CSRF) |
+| `PATCH` | `/api/v1/admin/tracks/{track_id}/prizes/{prize_id}` | `update_track_prize_handler` | `200 OK` updated track prize (root `ADMIN` only + CSRF) |
+| `DELETE` | `/api/v1/admin/tracks/{track_id}/prizes/{prize_id}` | `delete_track_prize_handler` | `204 No Content` deletes track prize (root `ADMIN` only + CSRF) |
 | `GET` | `/api/v1/admin/sponsors` | `list_sponsors_handler` | `200 OK` paginated sponsor orgs (`OC`/`ADMIN`) |
 | `GET` | `/api/v1/admin/sponsors/{sponsor_id}` | `get_sponsor_handler` | `200 OK` sponsor org or `404` (`OC`/`ADMIN`) |
 | `POST` | `/api/v1/admin/sponsors` | `create_sponsor_handler` | `201 Created` sponsor org (root `ADMIN` only + CSRF) |

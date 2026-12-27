@@ -6,6 +6,7 @@ mod m20261213_000001_create_auth_tables;
 mod m20261226_000002_rbac_audit_sponsors;
 mod m20261226_000003_event_settings_constraints;
 mod m20261228_000004_create_teams_tables;
+mod m20261228_000005_create_tracks_and_prizes;
 
 /// Registers and executes all database migrations in order.
 pub struct Migrator;
@@ -18,6 +19,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261226_000002_rbac_audit_sponsors::Migration),
             Box::new(m20261226_000003_event_settings_constraints::Migration),
             Box::new(m20261228_000004_create_teams_tables::Migration),
+            Box::new(m20261228_000005_create_tracks_and_prizes::Migration),
         ]
     }
 }
