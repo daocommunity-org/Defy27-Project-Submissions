@@ -7,7 +7,7 @@ use axum::http::{Request, StatusCode, header};
 use chrono::{Duration, Utc};
 use project_submission::config::AppEnv;
 use project_submission::models::enums::PlatformRole;
-use project_submission::models::{audit_logs, event_settings, team_members, teams};
+use project_submission::models::{allowlist, audit_logs, event_settings, team_members, teams};
 use project_submission::routes::create_router;
 use project_submission::state::AppState;
 use sea_orm::{
@@ -861,4 +861,524 @@ async fn teams_full_lifecycle_window_guards_and_admin_visibility() {
     oc_fx.cleanup(&db).await;
     event_guard.restore(&db).await;
     admin_fx.cleanup(&db).await;
+}
+
+#[tokio::test]
+async fn teams_concurrent_join_respects_max_team_size() {
+    let (db, config) = common::setup_test_db().await;
+    let event_guard = EventWindowGuard::set_window(&db, &config.database_url, -1, 24, 1, 2).await;
+
+    let leader = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let j1 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let j2 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let j3 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let j4 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+
+    let app = create_router(AppState::new(
+        db.clone(),
+        common::test_config_with_env(AppEnv::Production),
+    ));
+
+    let team_name = format!("CapRace {}", &Uuid::new_v4().to_string()[..8]);
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/teams",
+            &leader.session_token,
+            &leader.csrf_token,
+            json!({ "name": team_name }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let created = common::parse_json(&body);
+    let team_id = Uuid::parse_str(created["id"].as_str().unwrap()).unwrap();
+    let join_code = created["joinCode"].as_str().unwrap().to_string();
+
+    // 1/2 slots filled; fire 4 concurrent joins against the real DB row lock.
+    let (r1, r2, r3, r4) = tokio::join!(
+        common::send(
+            app.clone(),
+            authed_json(
+                "POST",
+                "/api/v1/teams/join",
+                &j1.session_token,
+                &j1.csrf_token,
+                json!({ "joinCode": join_code }),
+            ),
+        ),
+        common::send(
+            app.clone(),
+            authed_json(
+                "POST",
+                "/api/v1/teams/join",
+                &j2.session_token,
+                &j2.csrf_token,
+                json!({ "joinCode": join_code }),
+            ),
+        ),
+        common::send(
+            app.clone(),
+            authed_json(
+                "POST",
+                "/api/v1/teams/join",
+                &j3.session_token,
+                &j3.csrf_token,
+                json!({ "joinCode": join_code }),
+            ),
+        ),
+        common::send(
+            app.clone(),
+            authed_json(
+                "POST",
+                "/api/v1/teams/join",
+                &j4.session_token,
+                &j4.csrf_token,
+                json!({ "joinCode": join_code }),
+            ),
+        ),
+    );
+
+    let outcomes = [(&j1, r1.0), (&j2, r2.0), (&j3, r3.0), (&j4, r4.0)];
+    let ok_count = outcomes
+        .iter()
+        .filter(|(_, s)| *s == StatusCode::OK)
+        .count();
+    let conflict_count = outcomes
+        .iter()
+        .filter(|(_, s)| *s == StatusCode::CONFLICT)
+        .count();
+    assert_eq!(ok_count, 1, "expected exactly 1 join to succeed");
+    assert_eq!(conflict_count, 3, "expected exactly 3 joins to conflict");
+
+    let members = team_members::Entity::find()
+        .filter(team_members::Column::TeamId.eq(team_id))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(members.len(), 2);
+
+    for (user_fx, status) in outcomes {
+        if status == StatusCode::CONFLICT {
+            let orphan = team_members::Entity::find()
+                .filter(team_members::Column::UserId.eq(user_fx.user.id))
+                .one(&db)
+                .await
+                .unwrap();
+            assert!(
+                orphan.is_none(),
+                "rejected joiner must have no team_members row"
+            );
+        }
+    }
+
+    cleanup_team_ids(&db, &[team_id]).await;
+    j4.cleanup(&db).await;
+    j3.cleanup(&db).await;
+    j2.cleanup(&db).await;
+    j1.cleanup(&db).await;
+    leader.cleanup(&db).await;
+    event_guard.restore(&db).await;
+}
+
+#[tokio::test]
+async fn teams_concurrent_create_same_name_and_same_user() {
+    let (db, config) = common::setup_test_db().await;
+    let event_guard = EventWindowGuard::set_window(&db, &config.database_url, -1, 24, 1, 4).await;
+
+    let p1 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let p2 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let p3 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+
+    let app = create_router(AppState::new(
+        db.clone(),
+        common::test_config_with_env(AppEnv::Production),
+    ));
+    let mut created_team_ids = Vec::new();
+
+    // 1. Same-name race (mixed case + surrounding whitespace).
+    let suffix = &Uuid::new_v4().to_string()[..8];
+    let name_a = format!("RaceName-{suffix}");
+    let name_b = format!("  racename-{suffix}  ");
+    let (r1, r2) = tokio::join!(
+        common::send(
+            app.clone(),
+            authed_json(
+                "POST",
+                "/api/v1/teams",
+                &p1.session_token,
+                &p1.csrf_token,
+                json!({ "name": name_a }),
+            ),
+        ),
+        common::send(
+            app.clone(),
+            authed_json(
+                "POST",
+                "/api/v1/teams",
+                &p2.session_token,
+                &p2.csrf_token,
+                json!({ "name": name_b }),
+            ),
+        ),
+    );
+    let statuses = [r1.0, r2.0];
+    assert_eq!(
+        statuses
+            .iter()
+            .filter(|s| **s == StatusCode::CREATED)
+            .count(),
+        1
+    );
+    assert_eq!(
+        statuses
+            .iter()
+            .filter(|s| **s == StatusCode::CONFLICT)
+            .count(),
+        1
+    );
+    for (status, _, body) in [r1, r2] {
+        if status == StatusCode::CREATED {
+            let id = Uuid::parse_str(common::parse_json(&body)["id"].as_str().unwrap()).unwrap();
+            created_team_ids.push(id);
+            let rows = teams::Entity::find()
+                .filter(teams::Column::Id.eq(id))
+                .all(&db)
+                .await
+                .unwrap();
+            assert_eq!(rows.len(), 1);
+        }
+    }
+
+    // 2. Same-user double-create race with distinct names; rejected attempt must roll back.
+    let double_a = format!("DoubleA-{suffix}");
+    let double_b = format!("DoubleB-{suffix}");
+    let (d1, d2) = tokio::join!(
+        common::send(
+            app.clone(),
+            authed_json(
+                "POST",
+                "/api/v1/teams",
+                &p3.session_token,
+                &p3.csrf_token,
+                json!({ "name": double_a }),
+            ),
+        ),
+        common::send(
+            app.clone(),
+            authed_json(
+                "POST",
+                "/api/v1/teams",
+                &p3.session_token,
+                &p3.csrf_token,
+                json!({ "name": double_b }),
+            ),
+        ),
+    );
+    let double_statuses = [d1.0, d2.0];
+    assert_eq!(
+        double_statuses
+            .iter()
+            .filter(|s| **s == StatusCode::CREATED)
+            .count(),
+        1
+    );
+    assert_eq!(
+        double_statuses
+            .iter()
+            .filter(|s| **s == StatusCode::CONFLICT)
+            .count(),
+        1
+    );
+    for (status, rejected_name, body) in [(d1.0, &double_a, d1.2), (d2.0, &double_b, d2.2)] {
+        if status == StatusCode::CREATED {
+            let id = Uuid::parse_str(common::parse_json(&body)["id"].as_str().unwrap()).unwrap();
+            created_team_ids.push(id);
+        } else {
+            let orphan = teams::Entity::find()
+                .filter(teams::Column::Name.eq(rejected_name))
+                .one(&db)
+                .await
+                .unwrap();
+            assert!(
+                orphan.is_none(),
+                "rolled-back team creation must leave no orphaned row for {rejected_name}"
+            );
+        }
+    }
+
+    // Safety sweep by leader_id before deleting users.
+    let remaining: Vec<Uuid> = teams::Entity::find()
+        .filter(teams::Column::LeaderId.is_in([p1.user.id, p2.user.id, p3.user.id]))
+        .all(&db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| t.id)
+        .collect();
+    for id in remaining {
+        if !created_team_ids.contains(&id) {
+            created_team_ids.push(id);
+        }
+    }
+
+    cleanup_team_ids(&db, &created_team_ids).await;
+    p3.cleanup(&db).await;
+    p2.cleanup(&db).await;
+    p1.cleanup(&db).await;
+    event_guard.restore(&db).await;
+}
+
+#[tokio::test]
+async fn teams_concurrent_rename_conflict_and_leave_vs_disband() {
+    let (db, config) = common::setup_test_db().await;
+    let event_guard = EventWindowGuard::set_window(&db, &config.database_url, -1, 24, 1, 4).await;
+
+    let leader1 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let leader2 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let member1 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+
+    let app = create_router(AppState::new(
+        db.clone(),
+        common::test_config_with_env(AppEnv::Production),
+    ));
+
+    let suffix = &Uuid::new_v4().to_string()[..8];
+    let (status, _, body1) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/teams",
+            &leader1.session_token,
+            &leader1.csrf_token,
+            json!({ "name": format!("RenameOne-{suffix}") }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let team1 = common::parse_json(&body1);
+    let team1_id = Uuid::parse_str(team1["id"].as_str().unwrap()).unwrap();
+    let team1_code = team1["joinCode"].as_str().unwrap().to_string();
+
+    let (status, _, body2) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/teams",
+            &leader2.session_token,
+            &leader2.csrf_token,
+            json!({ "name": format!("RenameTwo-{suffix}") }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let team2_id = Uuid::parse_str(common::parse_json(&body2)["id"].as_str().unwrap()).unwrap();
+
+    // 1. Concurrent rename conflict to the same case-insensitive name.
+    let target_a = format!("SharedTarget-{suffix}");
+    let target_b = format!("sharedtarget-{suffix}");
+    let (u1, u2) = tokio::join!(
+        common::send(
+            app.clone(),
+            authed_json(
+                "PATCH",
+                &format!("/api/v1/teams/{team1_id}"),
+                &leader1.session_token,
+                &leader1.csrf_token,
+                json!({ "name": target_a }),
+            ),
+        ),
+        common::send(
+            app.clone(),
+            authed_json(
+                "PATCH",
+                &format!("/api/v1/teams/{team2_id}"),
+                &leader2.session_token,
+                &leader2.csrf_token,
+                json!({ "name": target_b }),
+            ),
+        ),
+    );
+    let rename_statuses = [u1.0, u2.0];
+    assert_eq!(
+        rename_statuses
+            .iter()
+            .filter(|s| **s == StatusCode::OK)
+            .count(),
+        1
+    );
+    assert_eq!(
+        rename_statuses
+            .iter()
+            .filter(|s| **s == StatusCode::CONFLICT)
+            .count(),
+        1
+    );
+
+    // 2. Concurrent member leave vs leader disband on team 1.
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/teams/join",
+            &member1.session_token,
+            &member1.csrf_token,
+            json!({ "joinCode": team1_code }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (leave_res, disband_res) = tokio::join!(
+        common::send(
+            app.clone(),
+            authed_empty(
+                "POST",
+                "/api/v1/teams/leave",
+                &member1.session_token,
+                &member1.csrf_token,
+            ),
+        ),
+        common::send(
+            app.clone(),
+            authed_empty(
+                "DELETE",
+                &format!("/api/v1/teams/{team1_id}"),
+                &leader1.session_token,
+                &leader1.csrf_token,
+            ),
+        ),
+    );
+    assert_eq!(disband_res.0, StatusCode::NO_CONTENT);
+    assert!(
+        matches!(leave_res.0, StatusCode::NO_CONTENT | StatusCode::NOT_FOUND),
+        "unexpected concurrent leave status: {}",
+        leave_res.0
+    );
+
+    assert!(
+        teams::Entity::find_by_id(team1_id)
+            .one(&db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        team_members::Entity::find()
+            .filter(team_members::Column::TeamId.eq(team1_id))
+            .all(&db)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    cleanup_team_ids(&db, &[team1_id, team2_id]).await;
+    member1.cleanup(&db).await;
+    leader2.cleanup(&db).await;
+    leader1.cleanup(&db).await;
+    event_guard.restore(&db).await;
+}
+
+#[tokio::test]
+async fn teams_revoked_actor_and_production_error_redaction() {
+    let (db, config) = common::setup_test_db().await;
+    let event_guard = EventWindowGuard::set_window(&db, &config.database_url, -1, 24, 1, 4).await;
+
+    let revoked_fx = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let active_fx = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+
+    let prod_app = create_router(AppState::new(
+        db.clone(),
+        common::test_config_with_env(AppEnv::Production),
+    ));
+    let dev_app = create_router(AppState::new(
+        db.clone(),
+        common::test_config_with_env(AppEnv::Development),
+    ));
+
+    // 1. Revoking allowlist row mid-session fails closed even with a live session & CSRF token.
+    let mut entry: allowlist::ActiveModel = revoked_fx.allowlist.clone().into();
+    entry.revoked_at = Set(Some(Utc::now().fixed_offset()));
+    allowlist::Entity::update(entry).exec(&db).await.unwrap();
+
+    let (status, _, _) = common::send(
+        prod_app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/teams",
+            &revoked_fx.session_token,
+            &revoked_fx.csrf_token,
+            json!({ "name": format!("Revoked {}", &Uuid::new_v4().to_string()[..8]) }),
+        ),
+    )
+    .await;
+    assert!(
+        matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN),
+        "expected revoked actor to fail closed, got {status}"
+    );
+    assert!(
+        teams::Entity::find()
+            .filter(teams::Column::LeaderId.eq(revoked_fx.user.id))
+            .one(&db)
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // 2. Production vs Development unknown-field error redaction.
+    let bad_payload = json!({ "name": "Ok", "extra": 1 });
+    let (prod_status, _, prod_body) = common::send(
+        prod_app,
+        authed_json(
+            "POST",
+            "/api/v1/teams",
+            &active_fx.session_token,
+            &active_fx.csrf_token,
+            bad_payload.clone(),
+        ),
+    )
+    .await;
+    let (dev_status, _, dev_body) = common::send(
+        dev_app,
+        authed_json(
+            "POST",
+            "/api/v1/teams",
+            &active_fx.session_token,
+            &active_fx.csrf_token,
+            bad_payload,
+        ),
+    )
+    .await;
+    assert_eq!(prod_status, StatusCode::BAD_REQUEST);
+    assert_eq!(dev_status, StatusCode::BAD_REQUEST);
+
+    let prod_json = common::parse_json(&prod_body);
+    let dev_json = common::parse_json(&dev_body);
+    assert_eq!(prod_json["error"]["code"], "BAD_REQUEST");
+    assert_eq!(dev_json["error"]["code"], "BAD_REQUEST");
+
+    let prod_msg = prod_json["error"]["message"].as_str().unwrap();
+    let dev_msg = dev_json["error"]["message"].as_str().unwrap();
+    assert!(
+        !prod_msg.contains("extra") && !prod_msg.contains("unknown field"),
+        "production error leaked parser detail: {prod_msg}"
+    );
+    assert!(
+        dev_msg.contains("extra") || dev_msg.contains("unknown field"),
+        "development error should include diagnostic detail: {dev_msg}"
+    );
+
+    let created_ids: Vec<Uuid> = teams::Entity::find()
+        .filter(teams::Column::LeaderId.is_in([revoked_fx.user.id, active_fx.user.id]))
+        .all(&db)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| t.id)
+        .collect();
+    cleanup_team_ids(&db, &created_ids).await;
+    active_fx.cleanup(&db).await;
+    revoked_fx.cleanup(&db).await;
+    event_guard.restore(&db).await;
 }
