@@ -3,3 +3,4 @@
 pub mod access;
 pub mod event;
 pub mod sponsors;
+pub mod teams;

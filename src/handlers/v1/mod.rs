@@ -6,3 +6,4 @@ pub mod event;
 pub mod health;
 pub mod media;
 pub mod root;
+pub mod teams;

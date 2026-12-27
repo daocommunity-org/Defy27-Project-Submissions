@@ -8,3 +8,4 @@ Database access layer encapsulating SeaORM queries and mutations.
 - [`audit/`](./audit/README.md) — Append-only `audit_logs` repository.
 - [`event/`](./event/README.md) — Singleton `event_settings` repository and advisory lock.
 - [`sponsors/`](./sponsors/README.md) — Simplified sponsor organizations (`sponsors`) repository.
+- [`teams/`](./teams/README.md) — `teams` and `team_members` repository (incl. zero-N+1 batch member loading and OC/Admin search).
