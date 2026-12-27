@@ -176,6 +176,9 @@ async fn users_profile_all_roles_get_me_patch_me_and_public_view() {
             .unwrap();
         assert_eq!(audits.len(), 1);
         assert_eq!(audits[0].actor_id, Some(user_id));
+        assert_eq!(audits[0].target_type, "users");
+        let changed = audits[0].metadata["changedFields"].as_array().unwrap();
+        assert_eq!(changed.len(), 4);
 
         // 3. Public GET /api/v1/users/{user_id} exposes role/sponsor/links without email.
         let (status, headers, body) =
@@ -203,6 +206,10 @@ async fn users_profile_all_roles_get_me_patch_me_and_public_view() {
         assert!(public.get("updatedBy").is_none());
         if expect_sponsor {
             assert_eq!(public["sponsor"]["id"], sponsor_id.to_string());
+            assert!(public["sponsor"].get("createdAt").is_none());
+            assert!(public["sponsor"].get("createdBy").is_none());
+            assert!(public["sponsor"].get("updatedAt").is_none());
+            assert!(public["sponsor"].get("updatedBy").is_none());
         } else {
             assert!(public.get("sponsor").is_none());
         }
@@ -330,7 +337,7 @@ async fn users_profile_security_validation_revocation_and_redaction() {
     let (status, _, _) = common::send(prod_app.clone(), unauth_patch).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
 
-    // 2. Missing CSRF header -> 403.
+    // 2. Missing CSRF header, wrong CSRF token, and bad Origin -> 403.
     let no_csrf = Request::builder()
         .method("PATCH")
         .uri("/api/v1/users/me")
@@ -345,6 +352,33 @@ async fn users_profile_security_validation_revocation_and_redaction() {
     let (status, _, _) = common::send(prod_app.clone(), no_csrf).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
+    let (status, _, _) = common::send(
+        prod_app.clone(),
+        authed_patch(
+            "/api/v1/users/me",
+            &active_fx.session_token,
+            "wrong-csrf-token",
+            json!({ "displayName": "BadCsrf" }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let bad_origin = Request::builder()
+        .method("PATCH")
+        .uri("/api/v1/users/me")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(
+            header::COOKIE,
+            format!("hackathon_session={}", active_fx.session_token),
+        )
+        .header("origin", "https://evil.example.com")
+        .header("x-csrf-token", &active_fx.csrf_token)
+        .body(Body::from(r#"{"displayName":"BadOrigin"}"#))
+        .unwrap();
+    let (status, _, _) = common::send(prod_app.clone(), bad_origin).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
     // 3. Invalid payloads -> 422.
     for payload in [
         json!({}),
@@ -355,6 +389,8 @@ async fn users_profile_security_validation_revocation_and_redaction() {
         json!({ "githubUrl": "ftp://example.com/u" }),
         json!({ "linkedinUrl": format!("https://example.com/{}", "a".repeat(2048)) }),
         json!({ "githubUrl": "https://user:pass@example.com/u" }),
+        json!({ "avatarUrl": "https://example.com/\0" }),
+        json!({ "githubUrl": "https://example.com/a b" }),
     ] {
         let (status, _, _) = common::send(
             prod_app.clone(),
@@ -496,6 +532,17 @@ async fn users_profile_security_validation_revocation_and_redaction() {
     let (status, _, _) = common::send(
         prod_app.clone(),
         authed_get("/api/v1/users/me", &disabled_fx.session_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let (status, _, _) = common::send(
+        prod_app.clone(),
+        authed_patch(
+            "/api/v1/users/me",
+            &disabled_fx.session_token,
+            &disabled_fx.csrf_token,
+            json!({ "displayName": "Disabled" }),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);

@@ -14,33 +14,13 @@ use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
 use crate::services::v1::users::resolve_sponsor_summary;
 use crate::state::AppState;
-use crate::utils::validation::{normalize_optional_http_url, validate_trimmed_required};
-
-fn parse_optional_url(
-    raw: Option<Option<String>>,
-    field: &str,
-    fields: &mut Vec<FieldError>,
-) -> Option<Option<String>> {
-    match raw {
-        None => None,
-        Some(None) => Some(None),
-        Some(Some(val)) => match normalize_optional_http_url(Some(val), field) {
-            Ok(normalized) => Some(normalized),
-            Err(AppError::ValidationFailed {
-                fields: err_fields, ..
-            }) => {
-                fields.extend(err_fields);
-                None
-            }
-            Err(_) => None,
-        },
-    }
-}
+use crate::utils::validation::{validate_nullable_http_url, validate_trimmed_required};
 
 /// Partially updates the authenticated user's profile (`ADMIN`, `OC`, `SPONSOR`, or `PARTICIPANT`).
 ///
 /// Serializes concurrent updates with `FOR UPDATE` row locking on `users`, re-verifies live role
-/// inside the transaction, updates `updated_at`/`updated_by`, and records `USER_PROFILE_UPDATED`.
+/// and live sponsor org inside the transaction, updates `updated_at`/`updated_by`, and records
+/// `USER_PROFILE_UPDATED`.
 pub async fn update_my_profile(
     state: &AppState,
     auth: &AuthContext,
@@ -64,9 +44,10 @@ pub async fn update_my_profile(
     let mut fields = Vec::new();
     let next_display_name =
         validate_trimmed_required(req.display_name, "displayName", 100, &mut fields);
-    let next_avatar_url = parse_optional_url(req.avatar_url, "avatarUrl", &mut fields);
-    let next_github_url = parse_optional_url(req.github_url, "githubUrl", &mut fields);
-    let next_linkedin_url = parse_optional_url(req.linkedin_url, "linkedinUrl", &mut fields);
+    let next_avatar_url = validate_nullable_http_url(req.avatar_url, "avatarUrl", &mut fields)?;
+    let next_github_url = validate_nullable_http_url(req.github_url, "githubUrl", &mut fields)?;
+    let next_linkedin_url =
+        validate_nullable_http_url(req.linkedin_url, "linkedinUrl", &mut fields)?;
 
     if !fields.is_empty() {
         return Err(AppError::ValidationFailed {
@@ -117,8 +98,6 @@ pub async fn update_my_profile(
     active.updated_at = Set(now);
     active.updated_by = Set(Some(auth.user.id));
 
-    let updated = auth_repo::update_user(&txn, active).await?;
-
     let live_sponsor_id = if live_role == PlatformRole::Sponsor {
         let allowlist_id = auth.session.allowlist_id.ok_or(AppError::Unauthenticated)?;
         let entry = auth_repo::find_allowlist_by_id(&txn, allowlist_id)
@@ -133,6 +112,8 @@ pub async fn update_my_profile(
     if live_role == PlatformRole::Sponsor && sponsor.is_none() {
         return Err(AppError::Unauthenticated);
     }
+
+    let updated = auth_repo::update_user(&txn, active).await?;
 
     record_audit(
         &txn,
