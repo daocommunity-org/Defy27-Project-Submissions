@@ -9,4 +9,5 @@ Request and response structs for API `v1`.
 - [`event/`](./event/README.md) — Public event DTOs (`EventPhase`, `EventSettingsDto`).
 - [`media/`](./media/README.md) — Media upload DTOs (`MediaUploadResponse`).
 - [`teams/`](./teams/README.md) — Participant team DTOs (`TeamMemberDto`, `TeamDetailDto`, `CreateTeamRequest`, `JoinTeamRequest`, `UpdateTeamRequest`).
+- [`users/`](./users/README.md) — User profile DTOs (`SponsorSummaryDto`, `MyProfileDto`, `PublicProfileDto`, `UpdateMyProfileRequest`).
 - [`admin/`](./admin/README.md) — Admin DTOs (`sponsors/`, `access/`, `event/`, `teams/`).
