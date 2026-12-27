@@ -2,7 +2,8 @@
 
 | File | Function | Purpose |
 | :--- | :--- | :--- |
-| [`build_detail.rs`](./build_detail.rs) | `build_team_detail`, `map_team_members` | Sorts members leader-first and builds `TeamDetailDto` |
+| [`build_detail.rs`](./build_detail.rs) | `build_team_detail` | Builds `TeamDetailDto` (`joinCode` leader-only) |
+| [`map_members.rs`](./map_members.rs) | `map_team_members` | Sorts members leader-first, then `joined_at ASC` |
 | [`create.rs`](./create.rs) | `create_team` | Creates team inside event window with savepoint join-code retry and `TEAM_CREATED` audit |
 | [`get_me.rs`](./get_me.rs) | `get_my_team` | Fetches caller's team (available after `end_at`; `joinCode` leader-only) |
 | [`join.rs`](./join.rs) | `join_team` | Joins via join code under `FOR UPDATE` locking enforcing `max_team_size` |

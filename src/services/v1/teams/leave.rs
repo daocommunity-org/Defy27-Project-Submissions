@@ -20,9 +20,9 @@ use crate::state::AppState;
 /// - Leader with other members: fails with `409 CONFLICT` (must transfer leadership first).
 /// - Solo leader: disbands the team and records `TEAM_DISBANDED`.
 pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
+    let now = Utc::now().fixed_offset();
     assert_event_window_open(&txn, now).await?;
 
     let membership = teams_repo::find_member_by_user_id(&txn, auth.user.id)
@@ -31,7 +31,7 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
 
     let team = teams_repo::find_team_by_id_for_update(&txn, membership.team_id)
         .await?
-        .ok_or_else(|| AppError::NotFound("team not found".to_string()))?;
+        .ok_or_else(|| AppError::NotFound("you are not a member of any team".to_string()))?;
 
     let count = teams_repo::count_team_members(&txn, team.id).await?;
     if team.leader_id == auth.user.id {
@@ -53,7 +53,12 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
         )
         .await?;
     } else {
-        teams_repo::delete_team_member(&txn, team.id, auth.user.id).await?;
+        let deleted = teams_repo::delete_team_member(&txn, team.id, auth.user.id).await?;
+        if deleted == 0 {
+            return Err(AppError::NotFound(
+                "you are not a member of any team".to_string(),
+            ));
+        }
         let mut active: teams::ActiveModel = team.clone().into();
         active.updated_at = Set(now);
         active.updated_by = Set(Some(auth.user.id));

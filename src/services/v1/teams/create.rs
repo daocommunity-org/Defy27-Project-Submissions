@@ -41,9 +41,9 @@ pub async fn create_team(
         }
     };
 
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
+    let now = Utc::now().fixed_offset();
     let settings = assert_event_window_open(&txn, now).await?;
 
     if teams_repo::find_member_by_user_id(&txn, auth.user.id)
