@@ -89,7 +89,7 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 | Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All standard (non-media) routes |
 | Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
 | Event settings | `MAX_EVENT_BODY_BYTES` | `256 KiB` | `PATCH /api/v1/admin/event` (headroom for up to `50,000` multi-byte UTF-8 / escaped Markdown chars) |
-| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
+| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/users/me`, `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
 | Body-less `POST`/`DELETE` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `POST /api/v1/teams/leave`, `DELETE /api/v1/teams/{team_id}`, `DELETE /api/v1/teams/{team_id}/members/{user_id}` |
 
 ### Per-Field Validation Caps
@@ -114,6 +114,8 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 | `name` (team) | `POST /api/v1/teams`, `PATCH /api/v1/teams/{team_id}` | `1..=80` chars (trimmed non-empty, case-insensitive unique, no `\0`) |
 | `joinCode` | `POST /api/v1/teams/join` | `1..=32` chars (trimmed, uppercased, no `\0`) |
 | `minMembers` / `maxMembers` | `GET /api/v1/admin/teams` | `1..=20`, `minMembers <= maxMembers` |
+| `displayName` | `PATCH /api/v1/users/me` | `1..=100` chars (trimmed non-empty, no `\0`) |
+| `avatarUrl` / `githubUrl` / `linkedinUrl` | `PATCH /api/v1/users/me` | Optional `http://`/`https://`, max `2048` bytes, no credentials/whitespace/control chars (`null` or blank clears) |
 
 ---
 
@@ -180,6 +182,32 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 
 - **Access**: Authenticated + CSRF (`4 KiB` body limit)
 - **Response**: `204 No Content`, `Cache-Control: no-store` (revokes all sessions for the user and clears cookie)
+
+---
+
+### User Profiles (`/api/v1/users`)
+
+All responses include `Cache-Control: no-store`.
+
+#### `GET /api/v1/users/me`
+
+- **Access**: Authenticated (`PARTICIPANT`, `SPONSOR`, `OC`, `ADMIN`)
+- **Response (`200 OK`)**: `MyProfileDto` — includes private `email`, `displayName`, `avatarUrl`, `githubUrl`, `linkedinUrl`, `role`, `createdAt`, `updatedAt`, and full `sponsor` organization summary (`id`, `name`, `logoUrl`, `description`, `websiteUrl`) when `role == "SPONSOR"` (omitted for other roles). Fails closed with `401` if a sponsor user's organization is missing.
+
+#### `PATCH /api/v1/users/me`
+
+- **Access**: Authenticated (`PARTICIPANT`, `SPONSOR`, `OC`, `ADMIN`) + CSRF (`64 KiB` body limit)
+- **Body**: Partial update (`deny_unknown_fields`; empty `{}` returns `422`):
+  - `displayName`: optional `1..=100` trimmed non-empty string (no `\0`)
+  - `avatarUrl` / `githubUrl` / `linkedinUrl`: optional nullable `http://`/`https://` URLs (`null` or blank clears; omitted leaves unchanged)
+- **Behavior**: Locks the `users` row `FOR UPDATE`, re-verifies live role (and live sponsor org for `SPONSOR`) inside the DB transaction, updates `updatedAt`/`updatedBy`, and records `USER_PROFILE_UPDATED` in `audit_logs`.
+- **Response**: `200 OK` `MyProfileDto`, `400`, `401`, `403`, `413`, or `422`.
+
+#### `GET /api/v1/users/{user_id}`
+
+- **Access**: Public (no authentication required)
+- **Response (`200 OK`)**: `PublicProfileDto` (`id`, `displayName`, `avatarUrl`, `githubUrl`, `linkedinUrl`, `role`, and `sponsor` summary when `role == "SPONSOR"`). Omits private `email`, `disabledAt`, and actor UUIDs.
+- **Errors**: `400 BAD_REQUEST` for invalid UUID; `404 NOT_FOUND` if the user is missing, disabled, revoked, in a dual-role-corrupt state, or a `SPONSOR` whose organization is missing.
 
 ---
 

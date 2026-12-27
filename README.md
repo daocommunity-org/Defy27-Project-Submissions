@@ -110,6 +110,9 @@ Starts PostgreSQL (`127.0.0.1:5433`, compatible with **Neon Postgres** in produc
 | `GET` | `/api/v1/auth/csrf` | `csrf_handler` | `200 OK` JSON (`csrfToken`) |
 | `POST` | `/api/v1/auth/logout` | `logout_handler` | `204 No Content` (revokes current session) |
 | `POST` | `/api/v1/auth/logout-all` | `logout_all_handler` | `204 No Content` (revokes all user sessions) |
+| `GET` | `/api/v1/users/me` | `get_my_profile_handler` | `200 OK` own profile, `role`, and `sponsor` org when `SPONSOR` (`no-store`) |
+| `PATCH` | `/api/v1/users/me` | `update_my_profile_handler` | `200 OK` updated profile (all roles + CSRF + `64 KiB` limit + audit log) |
+| `GET` | `/api/v1/users/{user_id}` | `get_public_profile_handler` | `200 OK` public profile (`role`, optional `sponsor`; omits `email`) or `404` |
 | `GET` | `/api/v1/event` | `get_event_handler` | `200 OK` public event settings & phase state (`no-store`) or `404` |
 | `PATCH` | `/api/v1/admin/event` | `update_event_handler` | `200 OK` event settings (root `ADMIN` only + CSRF + `256 KiB` limit) |
 | `POST` | `/api/v1/media/images` | `upload_image_handler` | `201 Created` uploaded PNG/JPEG/WebP metadata (auth + CSRF, max `5 MiB`) |

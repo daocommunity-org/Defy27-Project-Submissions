@@ -124,6 +124,9 @@ src/
 | `GET` | `/api/v1/auth/csrf` | `csrf_handler` | `200 OK` `CsrfResponse` (`csrfToken`) (or `401`) |
 | `POST` | `/api/v1/auth/logout` | `logout_handler` | `204 No Content`, `Cache-Control: no-store` (`require_csrf_middleware`; revokes current session, clears cookie) |
 | `POST` | `/api/v1/auth/logout-all` | `logout_all_handler` | `204 No Content`, `Cache-Control: no-store` (`require_csrf_middleware`; revokes all user sessions, clears cookie) |
+| `GET` | `/api/v1/users/me` | `get_my_profile_handler` | `200 OK` `MyProfileDto` (all roles, `Cache-Control: no-store`; `sponsor` org when `SPONSOR`) or `401` |
+| `PATCH` | `/api/v1/users/me` | `update_my_profile_handler` | `200 OK` `MyProfileDto` (all roles + CSRF + `FOR UPDATE` + audit log) |
+| `GET` | `/api/v1/users/{user_id}` | `get_public_profile_handler` | `200 OK` `PublicProfileDto` (public, `Cache-Control: no-store`; omits `email`) or `404` |
 | `GET` | `/api/v1/event` | `get_event_handler` | `200 OK` `EventSettingsDto` (`Cache-Control: no-store`, public; omits actor UUIDs) or `404` |
 | `PATCH` | `/api/v1/admin/event` | `update_event_handler` | `200 OK` `AdminEventSettingsDto` (root `ADMIN` only + CSRF + audit log; `min=4`/`max=6` defaults, mandatory `showcaseReleaseAt >= endAt`) |
 | `POST` | `/api/v1/media/images` | `upload_image_handler` | `201 Created` `MediaUploadResponse` (auth + CSRF; magic-byte PNG/JPEG/WebP, max `5 MiB`, R2/S3) |

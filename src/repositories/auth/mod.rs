@@ -20,4 +20,6 @@ pub use sessions::{
     find_active_session_by_hash, insert_session, revoke_all_admin_sessions,
     revoke_all_user_sessions, revoke_session, revoke_sessions_by_allowlist_id, update_session_csrf,
 };
-pub use users::{find_user_by_email, find_user_by_id, insert_user, update_user};
+pub use users::{
+    find_user_by_email, find_user_by_id, find_user_by_id_for_update, insert_user, update_user,
+};
