@@ -16,9 +16,9 @@ use crate::state::AppState;
 
 /// Disbands `team_id` and removes all memberships while the event window is open.
 pub async fn disband_team(state: &AppState, auth: &AuthContext, team_id: Uuid) -> AppResult<()> {
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
+    let now = Utc::now().fixed_offset();
     assert_event_window_open(&txn, now).await?;
 
     let team = teams_repo::find_team_by_id_for_update(&txn, team_id)

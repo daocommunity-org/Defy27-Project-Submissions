@@ -50,9 +50,9 @@ pub async fn update_team(
         });
     }
 
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
+    let now = Utc::now().fixed_offset();
     let settings = assert_event_window_open(&txn, now).await?;
 
     let existing = teams_repo::find_team_by_id_for_update(&txn, team_id)

@@ -25,6 +25,17 @@ pub async fn list_admin_teams(
 ) -> AppResult<ListAdminTeamsResponse> {
     validate_pagination(query.page, query.limit)?;
 
+    if query.q.as_deref().is_some_and(|q| q.contains('\0')) {
+        return Err(AppError::ValidationFailed {
+            message: "Invalid search query".to_string(),
+            fields: vec![FieldError {
+                path: "q".to_string(),
+                code: "invalid_char".to_string(),
+                message: "Must not contain NUL bytes".to_string(),
+            }],
+        });
+    }
+
     if let (Some(min_m), Some(max_m)) = (query.min_members, query.max_members)
         && min_m > max_m
     {

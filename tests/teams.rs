@@ -391,10 +391,12 @@ async fn teams_full_lifecycle_window_guards_and_admin_visibility() {
         assert_eq!(status, StatusCode::FORBIDDEN);
     }
 
-    // Admin query validation errors -> 422.
+    // Admin query validation errors -> 422 (incl. NUL byte & offset overflow).
     for query in [
         "limit=101",
         "minMembers=5&maxMembers=3",
+        "q=%00",
+        &format!("page={}", u64::MAX),
         &format!("q={}", "x".repeat(201)),
     ] {
         let (status, _, _) = common::send(
@@ -407,6 +409,18 @@ async fn teams_full_lifecycle_window_guards_and_admin_visibility() {
         .await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "query={query}");
     }
+
+    // LIKE wildcard escaping: '%' must NOT match unrelated teams.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_get("/api/v1/admin/teams?q=%25", &oc_fx.session_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        common::parse_json(&body)["items"].as_array().unwrap().len(),
+        0
+    );
 
     // 4. Leader rotates joinCode & renames -> old code returns 404, new code works.
     let renamed = format!("Beta {}", &Uuid::new_v4().to_string()[..8]);
@@ -493,7 +507,34 @@ async fn teams_full_lifecycle_window_guards_and_admin_visibility() {
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
 
-    // Transfer leadership to member P3 -> 200; P1 loses joinCode and can now /leave.
+    // Empty PATCH and self leadership transfer are rejected (422 / 409).
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_json(
+            "PATCH",
+            &format!("/api/v1/teams/{team_id}"),
+            &p1.session_token,
+            &p1.csrf_token,
+            json!({}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_json(
+            "PATCH",
+            &format!("/api/v1/teams/{team_id}"),
+            &p1.session_token,
+            &p1.csrf_token,
+            json!({ "leaderId": p1.user.id }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    // Combined leadership transfer + joinCode rotation -> outgoing leader does NOT see the new joinCode.
     let (status, _, body) = common::send(
         app.clone(),
         authed_json(
@@ -501,7 +542,7 @@ async fn teams_full_lifecycle_window_guards_and_admin_visibility() {
             &format!("/api/v1/teams/{team_id}"),
             &p1.session_token,
             &p1.csrf_token,
-            json!({ "leaderId": p3.user.id }),
+            json!({ "leaderId": p3.user.id, "rotateJoinCode": true }),
         ),
     )
     .await;
@@ -509,6 +550,15 @@ async fn teams_full_lifecycle_window_guards_and_admin_visibility() {
     let transferred = common::parse_json(&body);
     assert_eq!(transferred["leaderId"], p3.user.id.to_string());
     assert!(transferred.get("joinCode").is_none());
+
+    // Confirm P3 (new leader) sees a freshly rotated joinCode != code2.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_get("/api/v1/teams/me", &p3.session_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_ne!(common::parse_json(&body)["joinCode"], code2);
 
     let (status, _, _) = common::send(
         app.clone(),
@@ -582,6 +632,62 @@ async fn teams_full_lifecycle_window_guards_and_admin_visibility() {
         ),
     )
     .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_empty(
+            "DELETE",
+            &format!("/api/v1/teams/{team2_id}/members/{}", p4.user.id),
+            &p1.session_token,
+            &p1.csrf_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // Cross-team kick of non-member -> 404.
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_empty(
+            "DELETE",
+            &format!("/api/v1/teams/{team2_id}/members/{}", p1.user.id),
+            &p4.session_token,
+            &p4.csrf_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Unauthenticated (401) and missing CSRF (403).
+    let req = Request::builder()
+        .method("GET")
+        .uri("/api/v1/teams/me")
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, _) = common::send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let req = Request::builder()
+        .method("GET")
+        .uri("/api/v1/admin/teams")
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, _) = common::send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/teams")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(
+            header::COOKIE,
+            format!("hackathon_session={}", p1.session_token),
+        )
+        .header("origin", "http://localhost:5173")
+        .body(Body::from(r#"{"name":"No CSRF"}"#))
+        .unwrap();
+    let (status, _, _) = common::send(app.clone(), req).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     // Self-kick -> 422.
@@ -684,6 +790,38 @@ async fn teams_full_lifecycle_window_guards_and_admin_visibility() {
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+
+    for req in [
+        authed_json(
+            "POST",
+            "/api/v1/teams/join",
+            &p1.session_token,
+            &p1.csrf_token,
+            json!({ "joinCode": "AAAAAAAA" }),
+        ),
+        authed_empty(
+            "POST",
+            "/api/v1/teams/leave",
+            &p4.session_token,
+            &p4.csrf_token,
+        ),
+        authed_json(
+            "PATCH",
+            &format!("/api/v1/teams/{team2_id}"),
+            &p4.session_token,
+            &p4.csrf_token,
+            json!({ "name": "Too Late Patch" }),
+        ),
+        authed_empty(
+            "DELETE",
+            &format!("/api/v1/teams/{team2_id}/members/{}", p1.user.id),
+            &p4.session_token,
+            &p4.csrf_token,
+        ),
+    ] {
+        let (status, _, _) = common::send(app.clone(), req).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
 
     let (status, _, _) = common::send(
         app.clone(),

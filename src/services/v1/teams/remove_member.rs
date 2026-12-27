@@ -22,20 +22,9 @@ pub async fn remove_team_member(
     team_id: Uuid,
     target_user_id: Uuid,
 ) -> AppResult<()> {
-    if target_user_id == auth.user.id {
-        return Err(AppError::ValidationFailed {
-            message: "Cannot remove yourself via member removal".to_string(),
-            fields: vec![FieldError {
-                path: "userId".to_string(),
-                code: "cannot_remove_self".to_string(),
-                message: "Use POST /api/v1/teams/leave to leave the team".to_string(),
-            }],
-        });
-    }
-
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
+    let now = Utc::now().fixed_offset();
     assert_event_window_open(&txn, now).await?;
 
     let team = teams_repo::find_team_by_id_for_update(&txn, team_id)
@@ -46,6 +35,17 @@ pub async fn remove_team_member(
         return Err(AppError::Forbidden(
             "only the team leader can remove members".to_string(),
         ));
+    }
+
+    if target_user_id == auth.user.id {
+        return Err(AppError::ValidationFailed {
+            message: "Cannot remove yourself via member removal".to_string(),
+            fields: vec![FieldError {
+                path: "userId".to_string(),
+                code: "cannot_remove_self".to_string(),
+                message: "Use POST /api/v1/teams/leave to leave the team".to_string(),
+            }],
+        });
     }
 
     let deleted = teams_repo::delete_team_member(&txn, team.id, target_user_id).await?;
