@@ -7,4 +7,5 @@ pub mod health;
 pub mod media;
 pub mod root;
 pub mod teams;
+pub mod tracks;
 pub mod users;

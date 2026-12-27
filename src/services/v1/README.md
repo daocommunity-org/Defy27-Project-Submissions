@@ -8,5 +8,6 @@ Versioned business logic mirroring `routes/v1/`, `handlers/v1/`, and `dto/v1/`.
 - [`event/`](./event/README.md) — Public event settings read service.
 - [`media/`](./media/README.md) — Magic-byte-validated R2/S3 image and video upload service.
 - [`teams/`](./teams/README.md) — Participant team CRUD, join-code rotation, and leadership transfer services.
+- [`tracks/`](./tracks/README.md) — Public paginated track listing and single-track lookup services.
 - [`users/`](./users/README.md) — Profile reads, self-update (`FOR UPDATE` + audit log), and public-safe lookup services.
-- [`admin/`](./admin/README.md) — Simplified sponsor organizations, allowlist management, event settings, and full team visibility.
+- [`admin/`](./admin/README.md) — Simplified sponsor organizations, allowlist management, event settings, full team visibility, and track/prize management.

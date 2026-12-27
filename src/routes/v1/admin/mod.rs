@@ -4,6 +4,7 @@ pub mod access;
 pub mod event;
 pub mod sponsors;
 pub mod teams;
+pub mod tracks;
 
 use axum::Router;
 use axum::http::HeaderValue;
@@ -19,6 +20,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .nest("/access", access::router(state))
         .nest("/event", event::router(state))
         .nest("/teams", teams::router(state))
+        .nest("/tracks", tracks::router(state))
         .layer(SetResponseHeaderLayer::if_not_present(
             CACHE_CONTROL,
             HeaderValue::from_static("no-store"),

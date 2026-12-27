@@ -89,8 +89,8 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 | Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All standard (non-media) routes |
 | Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
 | Event settings | `MAX_EVENT_BODY_BYTES` | `256 KiB` | `PATCH /api/v1/admin/event` (headroom for up to `50,000` multi-byte UTF-8 / escaped Markdown chars) |
-| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/users/me`, `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
-| Body-less `POST`/`DELETE` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `POST /api/v1/teams/leave`, `DELETE /api/v1/teams/{team_id}`, `DELETE /api/v1/teams/{team_id}/members/{user_id}` |
+| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/users/me`, `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/admin/tracks`, `PATCH /api/v1/admin/tracks/{track_id}`, `POST /api/v1/admin/tracks/{track_id}/prizes`, `PATCH /api/v1/admin/tracks/{track_id}/prizes/{prize_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
+| Body-less `POST`/`DELETE` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `POST /api/v1/teams/leave`, `DELETE /api/v1/teams/{team_id}`, `DELETE /api/v1/teams/{team_id}/members/{user_id}`, `DELETE /api/v1/admin/tracks/{track_id}`, `DELETE /api/v1/admin/tracks/{track_id}/prizes/{prize_id}` |
 
 ### Per-Field Validation Caps
 
@@ -116,6 +116,11 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 | `minMembers` / `maxMembers` | `GET /api/v1/admin/teams` | `1..=20`, `minMembers <= maxMembers` |
 | `displayName` | `PATCH /api/v1/users/me` | `1..=100` chars (trimmed non-empty, no `\0`) |
 | `avatarUrl` / `githubUrl` / `linkedinUrl` | `PATCH /api/v1/users/me` | Optional `http://`/`https://`, max `2048` bytes, no credentials/whitespace/control chars (`null` or blank clears) |
+| `name` (track) | `POST`/`PATCH /api/v1/admin/tracks` | `1..=120` chars (trimmed non-empty, case-insensitive unique, no `\0`) |
+| `kind` / `sponsorId` | `POST`/`PATCH /api/v1/admin/tracks` | `MAIN` => `sponsorId` omitted/`null`; `SPONSOR` => existing `sponsorId` required (`422`/`404`) |
+| `prizeName` / `prize` | `POST`/`PATCH /api/v1/admin/tracks/{track_id}/prizes*` | `prizeName`: `1..=120` (unique per track), `prize`: `1..=200` reward string (trimmed, no `\0`) |
+| `description` (track / prize) | `POST`/`PATCH /api/v1/admin/tracks*` | Optional, max `2000` chars (track) / `1000` chars (prize), no `\0` (`null`/blank clears on `PATCH`) |
+| `displayOrder` | `POST`/`PATCH /api/v1/admin/tracks*` | `0..=10000` (default `0`, ascending sort) |
 
 ---
 
@@ -416,6 +421,58 @@ All responses include `Cache-Control: no-store`.
 - **Body**: `{ "reason": "Re-admitted" }`
 - **Behavior**: Clears `revokedAt` (previously revoked sessions remain permanently invalid).
 - **Response**: `200 OK` `AccessEntryDto`
+
+---
+
+### Tracks & Prizes (`/api/v1/tracks`, `/api/v1/admin/tracks`)
+
+All responses include `Cache-Control: no-store`. Tracks support `MAIN` and `SPONSOR` categories; nested prizes carry `prizeName` and a free-form string `prize` (e.g. `"$5,000"`, `"$2,000 Cloud Credits"`) usable as winner tags on future project submissions.
+
+#### `GET /api/v1/tracks`
+
+- **Access**: Public
+- **Query Params**: `page` (`>= 1`), `limit` (`1..=100`), `kind` (`MAIN` | `SPONSOR`), `sponsorId` (UUID), `q` (`<= 200` chars, no `\0`; matches track name/description, sponsor name, or prize name/reward)
+- **Response (`200 OK`)**: Paginated `ListTracksResponse` ordered by `(displayOrder, createdAt, id)` with embedded `sponsor` summary (for `SPONSOR` tracks) and ordered `prizes[]`.
+
+#### `GET /api/v1/tracks/{track_id}`
+
+- **Access**: Public
+- **Response**: `200 OK` `TrackDto` or `404`.
+
+#### `POST /api/v1/admin/tracks`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: `{ "name": "Best on Cloud", "kind": "SPONSOR", "sponsorId": "<uuid>", "description": "...", "displayOrder": 1 }`
+- **Response**: `201 Created` `TrackDto`, `400`, `401`, `403`, `404` (missing sponsor), `409` (duplicate name), or `422`.
+
+#### `PATCH /api/v1/admin/tracks/{track_id}`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: Partial update (empty `{}` returns `422`); enforces effective `(kind, sponsorId)` invariant (`MAIN` <=> `sponsorId == null`).
+- **Response**: `200 OK` `TrackDto`, `400`, `401`, `403`, `404`, `409`, or `422`.
+
+#### `DELETE /api/v1/admin/tracks/{track_id}`
+
+- **Access**: Root `ADMIN` only + CSRF (`4 KiB` body limit)
+- **Behavior**: Deletes track (cascading `track_prizes`) and logs `TRACK_DELETED` with `deletedPrizeCount`.
+- **Response**: `204 No Content` or `404`.
+
+#### `POST /api/v1/admin/tracks/{track_id}/prizes`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: `{ "prizeName": "1st Place", "prize": "$5,000 + Trophy", "description": "...", "displayOrder": 1 }`
+- **Response**: `201 Created` `TrackPrizeDto`, `404` (track not found), `409` (duplicate `prizeName` in track), or `422`.
+
+#### `PATCH /api/v1/admin/tracks/{track_id}/prizes/{prize_id}`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: Partial update scoped to `(track_id, prize_id)` (empty `{}` returns `422`).
+- **Response**: `200 OK` `TrackPrizeDto`, `404` (missing or wrong track), `409`, or `422`.
+
+#### `DELETE /api/v1/admin/tracks/{track_id}/prizes/{prize_id}`
+
+- **Access**: Root `ADMIN` only + CSRF (`4 KiB` body limit)
+- **Response**: `204 No Content` or `404` (missing or wrong track).
 
 ---
 

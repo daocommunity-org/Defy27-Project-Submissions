@@ -15,6 +15,7 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
   - `auth::router(state)` (nested at `/auth` — see [`auth/README.md`](./auth/README.md))
   - `event::router()` (nested at `/event` — see [`event/README.md`](./event/README.md))
   - `teams::router(state)` (nested at `/teams` — see [`teams/README.md`](./teams/README.md))
+  - `tracks::router()` (nested at `/tracks` — see [`tracks/README.md`](./tracks/README.md))
   - `users::router(state)` (nested at `/users` — see [`users/README.md`](./users/README.md))
   - `admin::router(state)` (nested at `/admin` — see [`admin/README.md`](./admin/README.md))
 - **Mounted separately by**: `src/routes/mod.rs` — `v1::media::router(&state)` at `/api/v1/media` (dedicated `6 MiB`/`52 MiB` limits — see [`media/README.md`](./media/README.md)).
