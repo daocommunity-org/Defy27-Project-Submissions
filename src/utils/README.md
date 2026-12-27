@@ -8,4 +8,5 @@ Shared version-agnostic utilities across the entire crate.
 - [`db/`](./db/README.md) — PostgreSQL / SeaORM connection pool, `ILIKE` escaper, and unique-violation detection.
 - [`serde/`](./serde/README.md) — Reusable Serde deserialization helpers (`deserialize_nullable_option`).
 - [`storage/`](./storage/README.md) — S3/R2-compatible object storage client and strict magic-byte media validation.
+- [`teams/`](./teams/README.md) — Cryptographically random team join-code generator.
 - [`validation/`](./validation/README.md) — Reusable URL, pagination, and role/sponsor validators.

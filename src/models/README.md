@@ -12,6 +12,8 @@ SeaORM entity models for `project_submission`.
 - [`admin_login_allowlist.rs`](./admin_login_allowlist.rs) — `admin_login_allowlist` singleton table entity (with audit columns).
 - [`allowlist.rs`](./allowlist.rs) — `allowlist` table entity (`PARTICIPANT`, `SPONSOR`, `OC`, optional `sponsor_id` required iff `SPONSOR`, and audit columns).
 - [`sponsors.rs`](./sponsors.rs) — `sponsors` simplified organization entity (`name`, optional `logo_url`/`description`/`website_url`, and audit columns).
+- [`teams.rs`](./teams.rs) — `teams` table entity (`name`, `join_code`, `leader_id`, and audit columns).
+- [`team_members.rs`](./team_members.rs) — `team_members` composite-PK entity (`team_id`, globally unique `user_id`, `joined_at`, and audit columns).
 - [`audit_logs.rs`](./audit_logs.rs) — `audit_logs` append-only administrative/security audit trail entity.
 - [`oauth_login_attempts.rs`](./oauth_login_attempts.rs) — `oauth_login_attempts` table entity.
 - [`sessions.rs`](./sessions.rs) — `sessions` table entity.

@@ -164,3 +164,12 @@ Tightens constraints on the singleton `event_settings` table.
 - **Chronological check**: `chk_event_settings_showcase_after_end` (`showcase_release_at >= end_at`). Legacy rows violating the new checks intentionally fail migration loudly.
 - **Team-size defaults & cap**: `min_team_size DEFAULT 4`, `max_team_size DEFAULT 6`, `chk_event_settings_max_team_size_cap` (`max_team_size <= 20`).
 - **String length checks**: `name` (`1..=120` trimmed), `timezone` (`1..=64` trimmed), `rules_version` (`1..=40` trimmed), `rules_markdown` (`<= 50000`).
+
+---
+
+## Migration 4: `m20261228_000004_create_teams_tables`
+
+Creates `teams` and `team_members` with standard audit columns.
+
+- **`teams`**: `id` (`uuid` PK), `name` (`1..=80` trimmed, unique `lower(trim(name))`), `join_code` (`8..=32`, unique), `leader_id` (FK -> `users(id)`), `created_at`, `created_by`, `updated_at`, `updated_by`.
+- **`team_members`**: composite PK `(team_id, user_id)` with `ON DELETE CASCADE` on `team_id`, global `UNIQUE (user_id)` enforcing 1 team per participant, `joined_at`, `created_at`, `created_by`, `updated_at`, `updated_by`.

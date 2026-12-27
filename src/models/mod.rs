@@ -9,4 +9,6 @@ pub mod identities;
 pub mod oauth_login_attempts;
 pub mod sessions;
 pub mod sponsors;
+pub mod team_members;
+pub mod teams;
 pub mod users;

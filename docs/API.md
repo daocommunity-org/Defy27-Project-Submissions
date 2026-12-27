@@ -89,8 +89,8 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 | Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All standard (non-media) routes |
 | Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
 | Event settings | `MAX_EVENT_BODY_BYTES` | `256 KiB` | `PATCH /api/v1/admin/event` (headroom for up to `50,000` multi-byte UTF-8 / escaped Markdown chars) |
-| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
-| Body-less `POST` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all` |
+| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
+| Body-less `POST`/`DELETE` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `POST /api/v1/teams/leave`, `DELETE /api/v1/teams/{team_id}`, `DELETE /api/v1/teams/{team_id}/members/{user_id}` |
 
 ### Per-Field Validation Caps
 
@@ -111,6 +111,9 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 | `startAt` / `endAt` / `showcaseReleaseAt` | `PATCH /api/v1/admin/event` | All 3 required on initial creation; `startAt < endAt <= showcaseReleaseAt` |
 | `file` (image) | `POST /api/v1/media/images` | Multipart single field `"file"`, `<= 5 MiB`, verified PNG/JPEG/WebP magic bytes (rejects SVG/HTML/GIF/executables) |
 | `file` (video) | `POST /api/v1/media/videos` | Multipart single field `"file"`, `<= 50 MiB`, verified MP4 (`ftyp` brand allowlist)/WebM magic bytes |
+| `name` (team) | `POST /api/v1/teams`, `PATCH /api/v1/teams/{team_id}` | `1..=80` chars (trimmed non-empty, case-insensitive unique, no `\0`) |
+| `joinCode` | `POST /api/v1/teams/join` | `1..=32` chars (trimmed, uppercased, no `\0`) |
+| `minMembers` / `maxMembers` | `GET /api/v1/admin/teams` | `1..=20`, `minMembers <= maxMembers` |
 
 ---
 
@@ -232,6 +235,64 @@ Backend-proxied uploads backed by S3-compatible object storage (MinIO locally, C
 - **Access**: Authenticated (any role) + CSRF (`52 MiB` multipart ceiling, `50 MiB` file cap)
 - **Content-Type**: `multipart/form-data` with a single `"file"` field (MP4 or WebM)
 - **Response (`201 Created`)**: `{ "key": "videos/<user>/<uuid>.mp4", "url": "https://...", "contentType": "video/mp4", "sizeBytes": 987654, "kind": "VIDEO" }` (or `400`, `401`, `403`, `413`, `422`, `503` if storage is unconfigured)
+
+---
+
+### Teams & Membership (`/api/v1/teams`, `/api/v1/admin/teams`)
+
+All responses include `Cache-Control: no-store`. All participant write endpoints enforce `assert_event_window_open` (`startAt <= now < endAt`); reads (`GET /api/v1/teams/me`, `GET /api/v1/admin/teams*`) remain available after `endAt`.
+
+#### `POST /api/v1/teams`
+
+- **Access**: `PARTICIPANT` + CSRF (`64 KiB` body limit)
+- **Body**: `{ "name": "Quantum Builders" }` (`1..=80` chars, case-insensitive unique)
+- **Response (`201 Created`)**: `TeamDetailDto` (includes `joinCode` for the creator/leader, `memberCount`, `minTeamSize`, `maxTeamSize`, `meetsMinSize`, `members[]`), or `403`, `409`, `422`.
+
+#### `GET /api/v1/teams/me`
+
+- **Access**: `PARTICIPANT`
+- **Response (`200 OK`)**: `TeamDetailDto` (`joinCode` is included **only** when the caller is the team leader), or `404` if not in a team.
+
+#### `POST /api/v1/teams/join`
+
+- **Access**: `PARTICIPANT` + CSRF (`64 KiB` body limit)
+- **Body**: `{ "joinCode": "ABCD2345EF" }` (case-insensitive)
+- **Response (`200 OK`)**: `TeamDetailDto` (`joinCode` omitted for non-leader), or `403`, `404` (invalid code), `409` (already in a team or team is full).
+
+#### `POST /api/v1/teams/leave`
+
+- **Access**: `PARTICIPANT` + CSRF (`4 KiB` body limit)
+- **Behavior**: Non-leader leaves immediately. Solo leader disbands the team. Leader with remaining members gets `409` (must transfer leadership first).
+- **Response**: `204 No Content`.
+
+#### `PATCH /api/v1/teams/{team_id}`
+
+- **Access**: `PARTICIPANT` (team leader only) + CSRF (`64 KiB` body limit)
+- **Body**: Any non-empty subset of `{ "name": "...", "rotateJoinCode": true, "leaderId": "<uuid>" }`
+- **Response (`200 OK`)**: `TeamDetailDto` (`joinCode` omitted if caller transferred leadership away).
+
+#### `DELETE /api/v1/teams/{team_id}/members/{user_id}`
+
+- **Access**: `PARTICIPANT` (team leader only) + CSRF (`4 KiB` body limit)
+- **Behavior**: Removes another member from the team (`422` if targeting self).
+- **Response**: `204 No Content`.
+
+#### `DELETE /api/v1/teams/{team_id}`
+
+- **Access**: `PARTICIPANT` (team leader only) + CSRF (`4 KiB` body limit)
+- **Behavior**: Disbands the team and cascades all memberships.
+- **Response**: `204 No Content`.
+
+#### `GET /api/v1/admin/teams`
+
+- **Access**: `OC`, root `ADMIN`
+- **Query Params**: `q` (`<= 200`, matches team name, join code, or any member email/display name), `minMembers` (`1..=20`), `maxMembers` (`1..=20`), `validSize` (`true|false`), `page` (default `1`), `limit` (`1..=100`, default `25`)
+- **Response (`200 OK`)**: `{ "items": [AdminTeamDto], "pagination": PaginationDto }` (includes `joinCode`, all `members[]`, `memberCount`, `meetsMinSize`, `createdBy`, `updatedBy`).
+
+#### `GET /api/v1/admin/teams/{team_id}`
+
+- **Access**: `OC`, root `ADMIN`
+- **Response (`200 OK`)**: `AdminTeamDto`, or `404`.
 
 ---
 

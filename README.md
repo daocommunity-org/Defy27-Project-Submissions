@@ -114,6 +114,15 @@ Starts PostgreSQL (`127.0.0.1:5433`, compatible with **Neon Postgres** in produc
 | `PATCH` | `/api/v1/admin/event` | `update_event_handler` | `200 OK` event settings (root `ADMIN` only + CSRF + `256 KiB` limit) |
 | `POST` | `/api/v1/media/images` | `upload_image_handler` | `201 Created` uploaded PNG/JPEG/WebP metadata (auth + CSRF, max `5 MiB`) |
 | `POST` | `/api/v1/media/videos` | `upload_video_handler` | `201 Created` uploaded MP4/WebM metadata (auth + CSRF, max `50 MiB`) |
+| `POST` | `/api/v1/teams` | `create_team_handler` | `201 Created` team + join code (`PARTICIPANT` + CSRF + event window) |
+| `GET` | `/api/v1/teams/me` | `get_my_team_handler` | `200 OK` caller's team (`joinCode` leader-only) or `404` |
+| `POST` | `/api/v1/teams/join` | `join_team_handler` | `200 OK` joined team (`PARTICIPANT` + CSRF + event window) |
+| `POST` | `/api/v1/teams/leave` | `leave_team_handler` | `204 No Content` (disbands if solo leader) |
+| `PATCH` | `/api/v1/teams/{team_id}` | `update_team_handler` | `200 OK` rename / rotate code / transfer leadership (leader + CSRF) |
+| `DELETE` | `/api/v1/teams/{team_id}/members/{user_id}` | `remove_team_member_handler` | `204 No Content` remove member (leader + CSRF) |
+| `DELETE` | `/api/v1/teams/{team_id}` | `disband_team_handler` | `204 No Content` disband team (leader + CSRF) |
+| `GET` | `/api/v1/admin/teams` | `list_admin_teams_handler` | `200 OK` paginated full teams, join codes & members (`OC`/`ADMIN`) |
+| `GET` | `/api/v1/admin/teams/{team_id}` | `get_admin_team_handler` | `200 OK` single full team (`OC`/`ADMIN`) or `404` |
 | `GET` | `/api/v1/admin/sponsors` | `list_sponsors_handler` | `200 OK` paginated sponsor orgs (`OC`/`ADMIN`) |
 | `GET` | `/api/v1/admin/sponsors/{sponsor_id}` | `get_sponsor_handler` | `200 OK` sponsor org or `404` (`OC`/`ADMIN`) |
 | `POST` | `/api/v1/admin/sponsors` | `create_sponsor_handler` | `201 Created` sponsor org (root `ADMIN` only + CSRF) |

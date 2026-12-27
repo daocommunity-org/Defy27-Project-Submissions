@@ -4,3 +4,4 @@ pub mod admin;
 pub mod auth;
 pub mod event;
 pub mod media;
+pub mod teams;

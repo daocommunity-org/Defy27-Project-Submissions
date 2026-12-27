@@ -127,6 +127,15 @@ src/
 | `PATCH` | `/api/v1/admin/event` | `update_event_handler` | `200 OK` `AdminEventSettingsDto` (root `ADMIN` only + CSRF + audit log; `min=4`/`max=6` defaults, mandatory `showcaseReleaseAt >= endAt`) |
 | `POST` | `/api/v1/media/images` | `upload_image_handler` | `201 Created` `MediaUploadResponse` (auth + CSRF; magic-byte PNG/JPEG/WebP, max `5 MiB`, R2/S3) |
 | `POST` | `/api/v1/media/videos` | `upload_video_handler` | `201 Created` `MediaUploadResponse` (auth + CSRF; magic-byte MP4/WebM, max `50 MiB`, R2/S3) |
+| `POST` | `/api/v1/teams` | `create_team_handler` | `201 Created` `TeamDetailDto` (`PARTICIPANT` + CSRF + event window; leader sees `joinCode`) |
+| `GET` | `/api/v1/teams/me` | `get_my_team_handler` | `200 OK` `TeamDetailDto` (`PARTICIPANT`; `joinCode` leader-only; works after `endAt`) or `404` |
+| `POST` | `/api/v1/teams/join` | `join_team_handler` | `200 OK` `TeamDetailDto` (`PARTICIPANT` + CSRF + event window; `FOR UPDATE` size cap) |
+| `POST` | `/api/v1/teams/leave` | `leave_team_handler` | `204 No Content` (`PARTICIPANT` + CSRF + event window; disbands if solo leader) |
+| `PATCH` | `/api/v1/teams/{team_id}` | `update_team_handler` | `200 OK` `TeamDetailDto` (leader + CSRF + event window; rename / rotate code / transfer leadership) |
+| `DELETE` | `/api/v1/teams/{team_id}/members/{user_id}` | `remove_team_member_handler` | `204 No Content` (leader + CSRF + event window; removes member) |
+| `DELETE` | `/api/v1/teams/{team_id}` | `disband_team_handler` | `204 No Content` (leader + CSRF + event window; cascades memberships) |
+| `GET` | `/api/v1/admin/teams` | `list_admin_teams_handler` | `200 OK` paginated `ListAdminTeamsResponse` (`OC` / `ADMIN`; full team details + join codes + members) |
+| `GET` | `/api/v1/admin/teams/{team_id}` | `get_admin_team_handler` | `200 OK` `AdminTeamDto` (`OC` / `ADMIN`) or `404` |
 | `GET` | `/api/v1/admin/sponsors` | `list_sponsors_handler` | `200 OK` paginated `ListSponsorsResponse` (`OC` / `ADMIN`, `Cache-Control: no-store`) |
 | `GET` | `/api/v1/admin/sponsors/{sponsor_id}` | `get_sponsor_handler` | `200 OK` `SponsorDto` or `404` (`OC` / `ADMIN`, `Cache-Control: no-store`) |
 | `POST` | `/api/v1/admin/sponsors` | `create_sponsor_handler` | `201 Created` `SponsorDto` (root `ADMIN` only + CSRF + audit log) |
