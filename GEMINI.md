@@ -21,6 +21,7 @@
 - **One item / one function per file** (even 10 lines) inside `<module>/mod.rs` folders.
   - Keep `mod.rs` lean: **only** `pub mod` and `pub use` re-exports — zero logic, structs, enums, or DB queries (except router composition `router(...)` in `routes/**/mod.rs`).
 - **Thin handlers**: Extract HTTP inputs (`State`, `AuthContext`, `ValidatedJson<T>`, `ValidatedQuery<T>`, `ValidatedPath<T>`, `CookieJar`), call `services::v1::*`, return `AppResult<impl IntoResponse>`. Enforce cross-cutting auth/RBAC/CSRF/error rules in Tower/Axum middleware.
+- **Standard production best practices by default**: Apply solid, standard production practices across every endpoint even when not explicitly asked (no unnecessary over-engineering, never skip fundamentals): atomic DB transactions with proper row locking (`FOR UPDATE` / savepoints / unique-constraint conflict mapping to `409 CONFLICT`), strict input normalization and validation (trimming, NUL-byte rejection, length/range caps, `#[serde(deny_unknown_fields)]`), consistent camelCase DTOs and `ErrorEnvelope` responses, accurate HTTP status codes (`201`, `200`, `204`, `400`, `401`, `403`, `404`, `409`, `413`, `422`), `Cache-Control: no-store` on authenticated/dynamic routes, and audit logging on state mutations.
 - **Environment-aware error handling (fail-closed) & validation**:
   - Use `AppResult<T>` / `AppError` (`src/errors/`) emitting shared `ErrorEnvelope`/`ErrorBody`: `{"error":{"code":"...","message":"...","fields":[...],"requestId":"..."}}`.
   - Default `APP_ENV=production`: return generic, non-leaky messages (no SQL, parse internals, stack traces, or exact auth/CSRF failure hints). `APP_ENV=development` substitutes clear diagnostic messages via `format_error_response` middleware.
@@ -92,7 +93,7 @@ src/
 - Keep tests cleanly organized under `tests/`:
   - Shared helpers: `tests/common/` (lean `mod.rs` + `config.rs`, `db.rs`, `http.rs`, `fixtures.rs`)
   - Focused suites: `errors_and_validation.rs`, `auth_utils.rs`, `auth_repositories.rs`, `api_routes.rs`, `security_adversarial.rs`
-- Always write dedicated adversarial security/abuse tests alongside happy-path tests (including production vs development error redaction and middleware headers/limits/CORS).
+- **Broad, realistic scenario coverage**: Test every feature thoroughly across happy paths, real PostgreSQL transaction behavior, **concurrency & race-condition conflicts** (parallel `tokio::join!` tasks against real DB rows proving `FOR UPDATE` locks and unique constraints prevent over-capacity joins, duplicate creates/renames, or lost updates), RBAC/IDOR/CSRF/session-revocation abuse, boundary & malformed-input validation, event-window/state-transition edge cases, and `APP_ENV=production` vs `APP_ENV=development` error redaction (plus middleware headers/limits/CORS).
 - **Strict DB isolation**: Rolled-back SeaORM transactions for repository tests; UUID-scoped fixtures with reverse-FK `cleanup` for HTTP tests.
 - **Test Integrity Rule**: Never weaken assertions or bend production code just to satisfy a failing test. Fix production code only when logic is genuinely buggy; fix a test only when its expectation or setup is logically wrong.
 
