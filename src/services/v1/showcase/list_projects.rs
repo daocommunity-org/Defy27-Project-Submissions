@@ -35,7 +35,8 @@ pub async fn list_showcase_projects(
     let filter = ProjectListFilter {
         status: Some(ProjectStatus::Submitted),
         main_track_id: query.main_track_id,
-        sponsor_track_id: query.sponsor_track_id,
+        sponsor_track_id: None,
+        awarded_track_id: query.sponsor_track_id,
         applied_to_sponsor_id: None,
         chain: query.chain,
         has_awards: if query.winners_only == Some(true) {

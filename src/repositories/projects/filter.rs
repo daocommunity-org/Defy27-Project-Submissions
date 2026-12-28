@@ -13,6 +13,8 @@ pub struct ProjectListFilter {
     pub main_track_id: Option<Uuid>,
     /// Optional `SPONSOR` track UUID filter (matches `project_sponsor_applications.track_id`).
     pub sponsor_track_id: Option<Uuid>,
+    /// Optional awarded-track UUID filter (matches `project_awards -> track_prizes.track_id`, safe for public showcase).
+    pub awarded_track_id: Option<Uuid>,
     /// Optional filter matching whether the project applied to any track owned by `(sponsor_id, applied)`.
     pub applied_to_sponsor_id: Option<(Uuid, bool)>,
     /// Optional case-insensitive blockchain name filter.

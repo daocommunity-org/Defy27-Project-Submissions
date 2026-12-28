@@ -549,7 +549,7 @@ All responses include `Cache-Control: no-store`.
 
 - **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
 - **Body**: `{ "prizeId": "<uuid>" }`
-- **Behavior**: Locks project and prize `FOR UPDATE`, requires `SUBMITTED` status (`409` otherwise), prevents duplicate `(projectId, prizeId)` (`409`), logs `PROJECT_AWARD_ASSIGNED`.
+- **Behavior**: Locks project and prize `FOR UPDATE`, requires `SUBMITTED` status (`409` otherwise), prevents duplicate `(projectId, prizeId)` (`409`), logs `PROJECT_AWARD_ASSIGNED`. Root `ADMIN` may assign any existing prize to a `SUBMITTED` project (including discretionary/special awards).
 - **Response**: `201 Created` `ProjectAwardDto`, `403`, `404`, or `409`.
 
 #### `DELETE /api/v1/admin/projects/{project_id}/awards/{prize_id}`
@@ -561,7 +561,7 @@ All responses include `Cache-Control: no-store`.
 
 - **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
 - **Body**: `{ "reason": "Plagiarism" }` (`1..=500` chars, trimmed, no `\0`)
-- **Behavior**: Marks `DISQUALIFIED` (hides from sponsor portal & showcase) and logs `PROJECT_DISQUALIFIED`.
+- **Behavior**: Marks `DISQUALIFIED` (hides from sponsor portal & showcase) and logs `PROJECT_DISQUALIFIED`. Existing `project_awards` rows are preserved during disqualification/appeal review so reinstatement restores them cleanly (and `hasAwards=true` still reflects them in admin views).
 - **Response**: `200 OK` `AdminProjectDetailDto`, `404`, `409` (already disqualified), or `422`.
 
 #### `POST /api/v1/admin/projects/{project_id}/reinstate`
@@ -580,7 +580,7 @@ All responses include `Cache-Control: no-store`. Gated by `assert_showcase_open`
 #### `GET /api/v1/showcase/projects`
 
 - **Access**: Public (after `showcaseReleaseAt`)
-- **Query Params**: `page`, `limit`, `mainTrackId`, `sponsorTrackId`, `chain` (`<= 60`), `winnersOnly` (`true|false`), `q` (`<= 200`)
+- **Query Params**: `page`, `limit`, `mainTrackId`, `sponsorTrackId` (matches projects **awarded a prize** in that sponsor track — never leaks non-winning private applications), `chain` (`<= 60`), `winnersOnly` (`true|false`), `q` (`<= 200`)
 - **Response**: `200 OK` paginated `ListShowcaseProjectsResponse` (`SUBMITTED` projects only, with winner prize badges).
 
 #### `GET /api/v1/showcase/projects/{slug}`

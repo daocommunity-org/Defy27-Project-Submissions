@@ -15,6 +15,8 @@ Route definitions for API version `v1`. Each resource/endpoint has its own file 
   - `auth::router(state)` (nested at `/auth` — see [`auth/README.md`](./auth/README.md))
   - `event::router()` (nested at `/event` — see [`event/README.md`](./event/README.md))
   - `projects::router(state)` (nested at `/projects` — see [`projects/README.md`](./projects/README.md))
+  - `showcase::router()` (nested at `/showcase` — see [`showcase/README.md`](./showcase/README.md))
+  - `sponsor::router(state)` (nested at `/sponsor` — see [`sponsor/README.md`](./sponsor/README.md))
   - `teams::router(state)` (nested at `/teams` — see [`teams/README.md`](./teams/README.md))
   - `tracks::router()` (nested at `/tracks` — see [`tracks/README.md`](./tracks/README.md))
   - `users::router(state)` (nested at `/users` — see [`users/README.md`](./users/README.md))

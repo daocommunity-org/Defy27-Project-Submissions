@@ -570,7 +570,62 @@ async fn admin_and_oc_projects_awards_disqualify_reinstate_and_concurrency() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(common::parse_json(&body)["status"], "DRAFT");
 
-    // 8. Production vs development error message redaction on 403/404.
+    // 8. Additional RBAC/filter checks: OC cannot DELETE award or reinstate; hasAwards=false returns draft.
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_delete(
+            &format!(
+                "/api/v1/admin/projects/{}/awards/{}",
+                proj_sub.id, main_prize.id
+            ),
+            &oc.session_token,
+            &oc.csrf_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            &format!("/api/v1/admin/projects/{}/reinstate", proj_sub.id),
+            &oc.session_token,
+            &oc.csrf_token,
+            json!({ "reason": "Unauthorized" }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_get(
+            &format!("/api/v1/admin/projects?q={tag}&hasAwards=false"),
+            &oc.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let no_awards = common::parse_json(&body);
+    assert_eq!(no_awards["items"].as_array().unwrap().len(), 1);
+    assert_eq!(no_awards["items"][0]["id"], proj_draft.id.to_string());
+
+    // Verify memberCount & sponsorApplicationCount computed cleanly via GROUP BY.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_get(
+            &format!("/api/v1/admin/projects?q={tag}&status=SUBMITTED"),
+            &oc.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let sub_list = common::parse_json(&body);
+    assert_eq!(sub_list["items"][0]["memberCount"], 1);
+    assert_eq!(sub_list["items"][0]["sponsorApplicationCount"], 1);
+
+    // 9. Production vs development error message redaction on 404.
     let prod_app = create_router(AppState::new(
         db.clone(),
         common::test_config_with_env(AppEnv::Production),

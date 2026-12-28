@@ -14,6 +14,7 @@ One-function-per-file SeaORM queries and mutations for `projects`, `project_spon
 | [`insert_project.rs`](./insert_project.rs) | `insert_project` | Inserts a new project draft. |
 | [`update_project.rs`](./update_project.rs) | `update_project` | Updates an existing project row. |
 | [`list_sponsor_apps.rs`](./list_sponsor_apps.rs) | `list_project_sponsor_applications` | Lists sponsor track applications ordered by `(created_at, id)`. |
+| [`count_sponsor_apps_by_project_ids.rs`](./count_sponsor_apps_by_project_ids.rs) | `count_sponsor_apps_by_project_ids` | Batch counts sponsor track applications with SQL `GROUP BY`. |
 | [`list_sponsor_apps_by_project_ids.rs`](./list_sponsor_apps_by_project_ids.rs) | `list_sponsor_apps_by_project_ids` | Batch loads sponsor apps with optional SQL-level `sponsor_id` scoping. |
 | [`delete_sponsor_app.rs`](./delete_sponsor_app.rs) | `delete_project_sponsor_application_by_id` | Removes a single sponsor track application row by ID. |
 | [`delete_sponsor_apps.rs`](./delete_sponsor_apps.rs) | `delete_project_sponsor_applications` | Clears all sponsor track applications for a project. |

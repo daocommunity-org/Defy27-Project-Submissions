@@ -19,13 +19,15 @@ use crate::state::AppState;
 use crate::utils::db::is_unique_violation;
 
 /// Atomically awards `req.prize_id` to `project_id` (root `ADMIN` only) and records `PROJECT_AWARD_ASSIGNED`.
+///
+/// Lock serialization relies on `reverify_actor_role` locking the singleton `admin_login_allowlist` row.
+/// If multiple concurrent admins are ever introduced, revisit lock ordering against `tracks`/`track_prizes`.
 pub async fn assign_project_award(
     state: &AppState,
     auth: &AuthContext,
     project_id: Uuid,
     req: AwardProjectRequest,
 ) -> AppResult<ProjectAwardDto> {
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
 
     reverify_actor_role(&txn, auth, &[PlatformRole::Admin]).await?;
@@ -43,6 +45,8 @@ pub async fn assign_project_award(
     let prize = tracks_repo::find_prize_by_id_for_update(&txn, req.prize_id)
         .await?
         .ok_or_else(|| AppError::NotFound("prize not found".to_string()))?;
+
+    let now = Utc::now().fixed_offset();
 
     let track = tracks_repo::find_track_by_id(&txn, prize.track_id)
         .await?

@@ -18,7 +18,9 @@ fn default_limit() -> u64 {
 pub struct ListShowcaseProjectsQuery {
     /// Optional `MAIN` track UUID filter.
     pub main_track_id: Option<Uuid>,
-    /// Optional `SPONSOR` track UUID filter.
+    /// Optional `SPONSOR` track UUID filter matching projects **awarded a prize** in that track.
+    ///
+    /// Never reveals non-winning private sponsor applications.
     pub sponsor_track_id: Option<Uuid>,
     /// Optional case-insensitive blockchain name filter (`<= 60` chars).
     #[validate(length(max = 60, message = "Must be at most 60 characters"))]

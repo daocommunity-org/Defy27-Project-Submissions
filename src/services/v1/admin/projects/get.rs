@@ -1,5 +1,6 @@
 //! Administrative/OC single project detail service (`GET /api/v1/admin/projects/{project_id}`).
 
+use sea_orm::ConnectionTrait;
 use uuid::Uuid;
 
 use crate::dto::v1::admin::projects::AdminProjectDetailDto;
@@ -21,26 +22,31 @@ pub async fn get_admin_project(
     state: &AppState,
     project_id: Uuid,
 ) -> AppResult<AdminProjectDetailDto> {
-    let project = projects_repo::find_project_by_id(&state.db, project_id)
+    get_admin_project_with_conn(&state.db, project_id).await
+}
+
+/// Fetches full unrestricted project details using an existing connection or transaction.
+pub async fn get_admin_project_with_conn<C: ConnectionTrait>(
+    db: &C,
+    project_id: Uuid,
+) -> AppResult<AdminProjectDetailDto> {
+    let project = projects_repo::find_project_by_id(db, project_id)
         .await?
         .ok_or_else(|| AppError::NotFound("project not found".to_string()))?;
 
-    let team = teams_repo::find_team_by_id(&state.db, project.team_id)
+    let team = teams_repo::find_team_by_id(db, project.team_id)
         .await?
         .ok_or_else(|| AppError::NotFound("team not found".to_string()))?;
-    let member_pairs = teams_repo::list_team_members_with_users(&state.db, &[team.id]).await?;
+    let member_pairs = teams_repo::list_team_members_with_users(db, &[team.id]).await?;
     let members = map_team_members(team.leader_id, member_pairs);
 
     let main_track = if let Some(tid) = project.main_track_id {
-        load_track_summaries_by_ids(&state.db, &[tid])
-            .await?
-            .remove(&tid)
+        load_track_summaries_by_ids(db, &[tid]).await?.remove(&tid)
     } else {
         None
     };
 
-    let raw_apps =
-        projects_repo::list_sponsor_apps_by_project_ids(&state.db, &[project.id], None).await?;
+    let raw_apps = projects_repo::list_sponsor_apps_by_project_ids(db, &[project.id], None).await?;
     let missing_fields: Vec<String> = collect_submission_readiness_errors(&project, &raw_apps)
         .into_iter()
         .map(|e| e.path)
@@ -50,13 +56,12 @@ pub async fn get_admin_project(
         missing_fields,
     };
 
-    let sponsor_applications =
-        load_enriched_sponsor_apps_by_project_ids(&state.db, &[project.id], None)
-            .await?
-            .remove(&project.id)
-            .unwrap_or_default();
+    let sponsor_applications = load_enriched_sponsor_apps_by_project_ids(db, &[project.id], None)
+        .await?
+        .remove(&project.id)
+        .unwrap_or_default();
 
-    let awards = load_awards_by_project_ids(&state.db, &[project.id])
+    let awards = load_awards_by_project_ids(db, &[project.id])
         .await?
         .remove(&project.id)
         .unwrap_or_default();

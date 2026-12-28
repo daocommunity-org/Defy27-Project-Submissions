@@ -14,10 +14,14 @@ use crate::models::projects;
 use crate::repositories::projects as projects_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
-use crate::services::v1::admin::projects::get_admin_project;
+use crate::services::v1::admin::projects::get_admin_project_with_conn;
 use crate::state::AppState;
 
 /// Transitions a project to `DISQUALIFIED` (hiding it from sponsor portal and showcase).
+///
+/// Existing `project_awards` rows are preserved during disqualification/appeal review so
+/// reinstatement restores them cleanly; lock serialization relies on `reverify_actor_role`
+/// locking the singleton `admin_login_allowlist` row.
 pub async fn disqualify_project(
     state: &AppState,
     auth: &AuthContext,
@@ -36,7 +40,6 @@ pub async fn disqualify_project(
         });
     }
 
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
 
     reverify_actor_role(&txn, auth, &[PlatformRole::Admin]).await?;
@@ -50,6 +53,8 @@ pub async fn disqualify_project(
             "project is already disqualified".to_string(),
         ));
     }
+
+    let now = Utc::now().fixed_offset();
 
     let previous_status = target.status;
 
@@ -75,6 +80,7 @@ pub async fn disqualify_project(
     )
     .await?;
 
+    let detail = get_admin_project_with_conn(&txn, project_id).await?;
     txn.commit().await?;
-    get_admin_project(state, project_id).await
+    Ok(detail)
 }

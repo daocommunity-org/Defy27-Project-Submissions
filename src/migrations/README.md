@@ -191,3 +191,11 @@ Creates `project_status` (`DRAFT`, `SUBMITTED`, `DISQUALIFIED`), `deployment_net
 
 - **`projects`**: `id` (`uuid` PK), `team_id` (`UNIQUE` FK -> `teams(id) ON DELETE CASCADE`), `slug` (unique `lower(slug)`), `status`, `revision` (optimistic concurrency lock), Steps 1–4 fields (`name`, `tagline`, `description`, `how_its_made`, `main_track_id`, URLs, `gallery_images` JSONB, `demo_video_url`, 6-bucket `tech_stack` JSONB, `chains` JSONB, `deployments` JSONB), lifecycle columns (`submitted_at`, `disqualified_at`, `disqualification_reason`), and audit columns.
 - **`project_sponsor_applications`**: `id` (`uuid` PK), `project_id` (FK -> `projects(id) ON DELETE CASCADE`), `track_id` (FK -> `tracks(id) ON DELETE CASCADE`), `UNIQUE (project_id, track_id)`, `integration_explanation`, `code_reference_urls` JSONB, `feedback_rating` (`1..=10`), `feedback_comment`, and audit columns.
+
+---
+
+## Migration 7: `m20261228_000007_create_project_awards`
+
+Creates the `project_awards` join table linking `SUBMITTED` projects to awarded `track_prizes` rows with standard audit columns.
+
+- **`project_awards`**: `id` (`uuid` PK), `project_id` (FK -> `projects(id) ON DELETE CASCADE`), `prize_id` (FK -> `track_prizes(id) ON DELETE CASCADE`), `UNIQUE (project_id, prize_id)`, indexes on `project_id` and `prize_id`, and audit columns (`created_at`, `created_by NOT NULL`, `updated_at`, `updated_by NULL`).

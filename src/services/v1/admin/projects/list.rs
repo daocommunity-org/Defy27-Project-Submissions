@@ -29,6 +29,7 @@ pub async fn list_admin_projects(
         status: query.status,
         main_track_id: query.main_track_id,
         sponsor_track_id: query.sponsor_track_id,
+        awarded_track_id: None,
         applied_to_sponsor_id: None,
         chain: query.chain,
         has_awards: query.has_awards,
@@ -45,18 +46,9 @@ pub async fn list_admin_projects(
     let teams = teams_repo::list_teams_by_ids(&state.db, &team_ids).await?;
     let team_names: HashMap<Uuid, String> = teams.into_iter().map(|t| (t.id, t.name)).collect();
 
-    let member_pairs = teams_repo::list_team_members_with_users(&state.db, &team_ids).await?;
-    let mut member_counts: HashMap<Uuid, u64> = HashMap::new();
-    for (m, _) in member_pairs {
-        *member_counts.entry(m.team_id).or_default() += 1;
-    }
-
-    let sponsor_apps =
-        projects_repo::list_sponsor_apps_by_project_ids(&state.db, &project_ids, None).await?;
-    let mut sponsor_app_counts: HashMap<Uuid, u64> = HashMap::new();
-    for app in sponsor_apps {
-        *sponsor_app_counts.entry(app.project_id).or_default() += 1;
-    }
+    let member_counts = teams_repo::count_members_by_team_ids(&state.db, &team_ids).await?;
+    let sponsor_app_counts =
+        projects_repo::count_sponsor_apps_by_project_ids(&state.db, &project_ids).await?;
 
     let track_map = load_track_summaries_by_ids(&state.db, &main_track_ids).await?;
     let mut awards_map = load_awards_by_project_ids(&state.db, &project_ids).await?;
