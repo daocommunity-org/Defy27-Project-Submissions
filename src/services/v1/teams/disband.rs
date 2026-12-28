@@ -7,7 +7,8 @@ use uuid::Uuid;
 
 use crate::errors::{AppError, AppResult};
 use crate::middleware::auth::AuthContext;
-use crate::models::enums::PlatformRole;
+use crate::models::enums::{PlatformRole, ProjectStatus};
+use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
@@ -28,6 +29,13 @@ pub async fn disband_team(state: &AppState, auth: &AuthContext, team_id: Uuid) -
     if team.leader_id != auth.user.id {
         return Err(AppError::Forbidden(
             "only the team leader can disband this team".to_string(),
+        ));
+    }
+
+    let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
+    if project.is_some_and(|p| p.status == ProjectStatus::Submitted) {
+        return Err(AppError::Conflict(
+            "cannot disband a team after its project has been submitted".to_string(),
         ));
     }
 

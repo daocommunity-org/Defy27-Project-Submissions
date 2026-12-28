@@ -7,6 +7,7 @@ use uuid::Uuid;
 use crate::errors::{AppError, AppResult};
 use crate::middleware::auth::AuthContext;
 use crate::models::enums::PlatformRole;
+use crate::repositories::projects as projects_repo;
 use crate::repositories::tracks as tracks_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
@@ -20,6 +21,12 @@ pub async fn delete_track(state: &AppState, auth: &AuthContext, track_id: Uuid) 
     let existing = tracks_repo::find_track_by_id_for_update(&txn, track_id)
         .await?
         .ok_or_else(|| AppError::NotFound("track not found".to_string()))?;
+
+    if projects_repo::has_submitted_project_referencing_track(&txn, existing.id).await? {
+        return Err(AppError::Conflict(
+            "cannot delete a track referenced by submitted projects".to_string(),
+        ));
+    }
 
     let prize_count = tracks_repo::count_prizes_by_track(&txn, existing.id).await?;
     tracks_repo::delete_track(&txn, existing.id).await?;

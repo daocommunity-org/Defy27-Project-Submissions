@@ -260,7 +260,7 @@ Backend-proxied uploads backed by S3-compatible object storage (MinIO locally, C
 #### `POST /api/v1/media/images`
 
 - **Access**: Authenticated (any role) + CSRF (`6 MiB` multipart ceiling, `5 MiB` file cap)
-- **Content-Type**: `multipart/form-data` with a single `"file"` field (PNG, JPEG, or WebP)
+- **Content-Type**: `multipart/form-data` with a single `"file"` field (PNG, JPEG, or WebP; WebP-only when `MEDIA_IMAGES_WEBP_ONLY=true`)
 - **Response (`201 Created`)**: `{ "key": "images/<user>/<uuid>.png", "url": "https://...", "contentType": "image/png", "sizeBytes": 12345, "kind": "IMAGE" }` (or `400`, `401`, `403`, `413`, `422`, `503` if storage is unconfigured)
 
 #### `POST /api/v1/media/videos`
@@ -295,7 +295,7 @@ All responses include `Cache-Control: no-store`. All participant write endpoints
 #### `POST /api/v1/teams/leave`
 
 - **Access**: `PARTICIPANT` + CSRF (`4 KiB` body limit)
-- **Behavior**: Non-leader leaves immediately. Solo leader disbands the team. Leader with remaining members gets `409` (must transfer leadership first).
+- **Behavior**: Non-leader leaves immediately unless the team has a `SUBMITTED` project and leaving would drop below `minTeamSize` (`409`). Solo leader disbands the team unless the team has a `SUBMITTED` project (`409`). Leader with remaining members gets `409` (must transfer leadership first).
 - **Response**: `204 No Content`.
 
 #### `PATCH /api/v1/teams/{team_id}`
@@ -307,13 +307,13 @@ All responses include `Cache-Control: no-store`. All participant write endpoints
 #### `DELETE /api/v1/teams/{team_id}/members/{user_id}`
 
 - **Access**: `PARTICIPANT` (team leader only) + CSRF (`4 KiB` body limit)
-- **Behavior**: Removes another member from the team (`422` if targeting self).
+- **Behavior**: Removes another member from the team (`422` if targeting self; `409` if the team has a `SUBMITTED` project and removing would drop below `minTeamSize`).
 - **Response**: `204 No Content`.
 
 #### `DELETE /api/v1/teams/{team_id}`
 
 - **Access**: `PARTICIPANT` (team leader only) + CSRF (`4 KiB` body limit)
-- **Behavior**: Disbands the team and cascades all memberships.
+- **Behavior**: Disbands the team and cascades all memberships (`409` if the team has a `SUBMITTED` project).
 - **Response**: `204 No Content`.
 
 #### `GET /api/v1/admin/teams`
@@ -448,13 +448,13 @@ All responses include `Cache-Control: no-store`. Tracks support `MAIN` and `SPON
 #### `PATCH /api/v1/admin/tracks/{track_id}`
 
 - **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
-- **Body**: Partial update (empty `{}` returns `422`); enforces effective `(kind, sponsorId)` invariant (`MAIN` <=> `sponsorId == null`).
+- **Body**: Partial update (empty `{}` returns `422`); enforces effective `(kind, sponsorId)` invariant (`MAIN` <=> `sponsorId == null`). Changing `kind` or `sponsorId` returns `409` if any `SUBMITTED` project references the track (non-destructive edits like `name`/`description`/`displayOrder` still succeed).
 - **Response**: `200 OK` `TrackDto`, `400`, `401`, `403`, `404`, `409`, or `422`.
 
 #### `DELETE /api/v1/admin/tracks/{track_id}`
 
 - **Access**: Root `ADMIN` only + CSRF (`4 KiB` body limit)
-- **Behavior**: Deletes track (cascading `track_prizes`) and logs `TRACK_DELETED` with `deletedPrizeCount`.
+- **Behavior**: Deletes track (cascading `track_prizes`) and logs `TRACK_DELETED` with `deletedPrizeCount`. Returns `409` if any `SUBMITTED` project references the track as `mainTrackId` or in `project_sponsor_applications`.
 - **Response**: `204 No Content` or `404`.
 
 #### `POST /api/v1/admin/tracks/{track_id}/prizes`

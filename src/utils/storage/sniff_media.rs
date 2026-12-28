@@ -57,6 +57,15 @@ pub fn sniff_and_validate_media(
     bytes: Vec<u8>,
     expected_kind: MediaKind,
 ) -> AppResult<ValidatedMedia> {
+    sniff_and_validate_media_with_options(bytes, expected_kind, false)
+}
+
+/// Validates media bytes with optional WebP-only enforcement for image uploads.
+pub fn sniff_and_validate_media_with_options(
+    bytes: Vec<u8>,
+    expected_kind: MediaKind,
+    webp_only_images: bool,
+) -> AppResult<ValidatedMedia> {
     if bytes.is_empty() {
         return Err(AppError::ValidationFailed {
             message: "Uploaded file is empty".to_string(),
@@ -76,7 +85,9 @@ pub fn sniff_and_validate_media(
     }
 
     let detected = match expected_kind {
-        MediaKind::Image => sniff_image(&bytes),
+        MediaKind::Image => {
+            sniff_image(&bytes).filter(|(mime, _)| !webp_only_images || *mime == "image/webp")
+        }
         MediaKind::Video => sniff_video(&bytes),
     };
 
@@ -85,9 +96,12 @@ pub fn sniff_and_validate_media(
         fields: vec![FieldError {
             path: "file".to_string(),
             code: "unsupported_media_type".to_string(),
-            message: match expected_kind {
-                MediaKind::Image => "Only valid PNG, JPEG, and WebP images are allowed".to_string(),
-                MediaKind::Video => "Only valid MP4 and WebM videos are allowed".to_string(),
+            message: match (expected_kind, webp_only_images) {
+                (MediaKind::Image, true) => "Only valid WebP images are allowed".to_string(),
+                (MediaKind::Image, false) => {
+                    "Only valid PNG, JPEG, and WebP images are allowed".to_string()
+                }
+                (MediaKind::Video, _) => "Only valid MP4 and WebM videos are allowed".to_string(),
             },
         }],
     })?;

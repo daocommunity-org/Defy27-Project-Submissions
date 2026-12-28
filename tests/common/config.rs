@@ -33,5 +33,6 @@ pub fn test_config_with_env(app_env: AppEnv) -> Config {
         s3_force_path_style: std::env::var("S3_FORCE_PATH_STYLE")
             .map(|v| v.eq_ignore_ascii_case("true") || v == "1")
             .unwrap_or(false),
+        media_images_webp_only: false,
     }
 }
