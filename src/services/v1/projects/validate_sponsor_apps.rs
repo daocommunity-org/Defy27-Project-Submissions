@@ -2,28 +2,13 @@
 
 use std::collections::HashSet;
 
-use uuid::Uuid;
-
 use crate::dto::v1::projects::SponsorApplicationInput;
 use crate::errors::FieldError;
+use crate::services::v1::projects::NormalizedSponsorApp;
 use crate::utils::validation::{validate_https_url, validate_optional_text};
 
 const MAX_SPONSOR_APPS: usize = 10;
 const MAX_CODE_REFS: usize = 5;
-
-/// Validated sponsor application ready to persist into `project_sponsor_applications`.
-pub struct NormalizedSponsorApp {
-    /// Target `SPONSOR` track UUID.
-    pub track_id: Uuid,
-    /// Optional trimmed explanation (`<= 5000` chars).
-    pub integration_explanation: Option<String>,
-    /// Validated deduplicated HTTPS code reference URLs (`0..=5`).
-    pub code_reference_urls: Vec<String>,
-    /// Optional rating (`1..=10`).
-    pub feedback_rating: Option<i16>,
-    /// Optional trimmed feedback comment (`<= 2000` chars).
-    pub feedback_comment: Option<String>,
-}
 
 /// Validates sponsor application inputs, checking uniqueness, lengths, URLs, and rating range.
 pub fn normalize_sponsor_applications(
