@@ -140,6 +140,7 @@ pub async fn update_my_project(
 
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
+    tracks_repo::lock_track_project_boundary(&txn, false).await?;
     let now = Utc::now().fixed_offset();
     assert_event_window_open(&txn, now).await?;
 

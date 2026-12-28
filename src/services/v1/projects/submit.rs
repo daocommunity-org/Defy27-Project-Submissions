@@ -29,6 +29,7 @@ pub async fn submit_my_project(
 ) -> AppResult<ProjectDetailDto> {
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
+    tracks_repo::lock_track_project_boundary(&txn, false).await?;
     let now = Utc::now().fixed_offset();
     let settings = assert_event_window_open(&txn, now).await?;
 

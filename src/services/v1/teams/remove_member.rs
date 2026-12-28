@@ -49,22 +49,33 @@ pub async fn remove_team_member(
         });
     }
 
-    let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
-    let count = teams_repo::count_team_members(&txn, team.id).await?;
-
-    let deleted = teams_repo::delete_team_member(&txn, team.id, target_user_id).await?;
-    if deleted == 0 {
+    let target_member = teams_repo::find_member_by_user_id(&txn, target_user_id).await?;
+    if !target_member.is_some_and(|m| m.team_id == team.id) {
         return Err(AppError::NotFound(
             "member not found in this team".to_string(),
         ));
     }
 
-    if project.is_some_and(|p| p.status == ProjectStatus::Submitted)
-        && count.saturating_sub(1) < u64::try_from(settings.min_team_size).unwrap_or(0)
+    let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
+    let count = teams_repo::count_team_members(&txn, team.id).await?;
+    let has_submitted_project = project.is_some_and(|p| {
+        p.status == ProjectStatus::Submitted
+            || (p.status == ProjectStatus::Disqualified && p.submitted_at.is_some())
+    });
+
+    if has_submitted_project
+        && count.saturating_sub(1) < u64::try_from(settings.min_team_size).unwrap_or(1)
     {
         return Err(AppError::Conflict(
             "cannot remove member: remaining members would fall below minTeamSize for a submitted project"
                 .to_string(),
+        ));
+    }
+
+    let deleted = teams_repo::delete_team_member(&txn, team.id, target_user_id).await?;
+    if deleted == 0 {
+        return Err(AppError::NotFound(
+            "member not found in this team".to_string(),
         ));
     }
 

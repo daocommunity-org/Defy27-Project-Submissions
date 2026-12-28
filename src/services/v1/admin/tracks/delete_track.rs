@@ -17,6 +17,7 @@ use crate::state::AppState;
 pub async fn delete_track(state: &AppState, auth: &AuthContext, track_id: Uuid) -> AppResult<()> {
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Admin]).await?;
+    tracks_repo::lock_track_project_boundary(&txn, true).await?;
 
     let existing = tracks_repo::find_track_by_id_for_update(&txn, track_id)
         .await?

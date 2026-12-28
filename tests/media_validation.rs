@@ -16,7 +16,7 @@ use project_submission::utils::storage::{
 // Minimal valid structural headers (PNG w/ IHDR, JPEG w/ marker, WebP w/ VP8 , MP4 w/ ftyp box, WebM w/ DocType).
 const VALID_PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01";
 const VALID_JPEG: &[u8] = b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01";
-const VALID_WEBP: &[u8] = b"RIFF\x24\x00\x00\x00WEBPVP8 ";
+const VALID_WEBP: &[u8] = b"RIFF\x12\x00\x00\x00WEBPVP8 \x06\x00\x00\x00\x00\x00\x00\x00\x00\x00";
 const VALID_MP4: &[u8] = b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2";
 const VALID_WEBM: &[u8] = b"\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\x82\x84webm";
 const FAKE_MATROSKA: &[u8] = b"\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\x82\x88matroska";
