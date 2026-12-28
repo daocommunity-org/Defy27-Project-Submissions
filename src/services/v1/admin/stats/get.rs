@@ -20,7 +20,8 @@ pub async fn get_admin_stats(
     state: &AppState,
     actor_role: PlatformRole,
 ) -> AppResult<AdminStatsResponse> {
-    let allowlist_rows = stats_repo::get_allowlist_role_counts(&state.db).await?;
+    let is_admin = actor_role == PlatformRole::Admin;
+    let allowlist_rows = stats_repo::get_allowlist_role_counts(&state.db, is_admin).await?;
 
     let mut participant = RoleAllowlistStatsDto::default();
     let mut sponsor = RoleAllowlistStatsDto::default();
@@ -40,7 +41,6 @@ pub async fn get_admin_stats(
         }
     }
 
-    let is_admin = actor_role == PlatformRole::Admin;
     let total_active = participant.active + sponsor.active + if is_admin { oc.active } else { 0 };
     let total_revoked =
         participant.revoked + sponsor.revoked + if is_admin { oc.revoked } else { 0 };

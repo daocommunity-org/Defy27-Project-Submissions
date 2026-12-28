@@ -14,7 +14,7 @@ pub struct ProjectStatsDto {
     pub submitted: u64,
     /// Number of `DISQUALIFIED` projects.
     pub disqualified: u64,
-    /// Total assigned winner awards (`project_awards`).
+    /// Total assigned winner awards (`project_awards`), including preserved awards on disqualified projects.
     pub total_awards: u64,
     /// Per-track breakdown of `SUBMITTED` projects.
     pub by_track: Vec<TrackProjectCountDto>,

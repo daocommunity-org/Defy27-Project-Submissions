@@ -9,7 +9,8 @@ pub mod users;
 pub use allowlist::{
     AllowlistFilter, bind_admin_user, bind_allowlist_user, find_active_admin_allowlist,
     find_active_admin_allowlist_unlocked, find_active_admin_by_user_id, find_active_allowlist,
-    find_active_allowlist_by_id, find_active_allowlist_by_user_id, find_admin_singleton_for_update,
+    find_active_allowlist_by_id, find_active_allowlist_by_user_id,
+    find_active_allowlist_by_user_id_for_update, find_admin_singleton_for_update,
     find_allowlist_by_id, find_allowlist_by_id_for_update, find_any_allowlist_by_email,
     insert_admin_allowlist, insert_allowlist, list_allowlist, lock_admin_allowlist_boundary,
     update_admin_allowlist, update_allowlist,

@@ -264,16 +264,32 @@ async fn sponsor_stats_and_all_csv_exports_neutralize_formulas_and_isolate_orgs(
             .and_then(|v| v.to_str().ok()),
         Some("no-store")
     );
+    assert_eq!(
+        headers
+            .get("x-export-truncated")
+            .and_then(|v| v.to_str().ok()),
+        Some("false")
+    );
     assert!(!body.contains("SECRET_SPONSOR_B"));
     assert!(!body.contains("DRAFT_IGNORED"));
     assert!(!body.contains(&p1.user.email));
-    // Formula neutralization checks.
+    // Formula neutralization & track-prefixed multi-track alignment checks.
     assert!(body.contains("'=SUM(1,1)-"));
     assert!(body.contains("'+CMD|"));
     assert!(body.contains("'@IMPORT-"));
-    assert!(body.contains("'=EVIL_A1"));
-    assert!(body.contains("'\t=TAB_A2"));
+    assert!(body.contains(&format!("{}: =EVIL_A1", track_a.name)));
+    assert!(body.contains(&format!("\"{}: \t=TAB_A2\"", track_a.name)));
     assert!(body.contains("\"Tag, \"\"quoted\"\"\""));
+
+    // Direct CSV sanitizer edge cases (pipe, LF, VT, FF, zero-width BOM, leading space, NUL).
+    use project_submission::utils::csv::sanitize_csv_cell;
+    assert_eq!(sanitize_csv_cell("|calc"), "'|calc");
+    assert_eq!(sanitize_csv_cell("-1+1"), "'-1+1");
+    assert_eq!(sanitize_csv_cell("\t=TAB"), "\"'\t=TAB\"");
+    assert_eq!(sanitize_csv_cell("\u{FEFF}=1+1"), "'\u{FEFF}=1+1");
+    assert_eq!(sanitize_csv_cell("  =1+1"), "'  =1+1");
+    assert_eq!(sanitize_csv_cell("\nhello"), "\"'\nhello\"");
+    assert_eq!(sanitize_csv_cell("ab\0cd"), "abcd");
 
     // 3. Admin/OC CSV exports (teams & projects).
     let (status, _, _) = common::send(

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use sea_orm::{AccessMode, IsolationLevel, TransactionTrait};
 use uuid::Uuid;
 
 use crate::dto::v1::admin::exports::ExportTeamsQuery;
@@ -17,9 +18,14 @@ const DEFAULT_MIN_TEAM_SIZE: i32 = 4;
 const DEFAULT_MAX_TEAM_SIZE: i32 = 6;
 const EXPORT_BATCH_SIZE: u64 = 500;
 const MAX_EXPORT_ROWS: u64 = 10_000;
+const MAX_EXPORT_BYTES: usize = 16 * 1024 * 1024;
 
-/// Exports matching teams (with members, emails, join codes, and size validity) as formula-safe CSV.
-pub async fn export_teams_csv(state: &AppState, query: ExportTeamsQuery) -> AppResult<String> {
+/// Exports matching teams (with members, emails, join codes, and size validity) as formula-safe CSV
+/// inside a read-only `REPEATABLE READ` snapshot. Returns `(csv_body, truncated)`.
+pub async fn export_teams_csv(
+    state: &AppState,
+    query: ExportTeamsQuery,
+) -> AppResult<(String, bool)> {
     if query.q.as_deref().is_some_and(|q| q.contains('\0')) {
         return Err(AppError::ValidationFailed {
             message: "Invalid search query".to_string(),
@@ -44,7 +50,15 @@ pub async fn export_teams_csv(state: &AppState, query: ExportTeamsQuery) -> AppR
         });
     }
 
-    let (event_min_size, event_max_size) = match event_repo::find_event_settings(&state.db).await? {
+    let txn = state
+        .db
+        .begin_with_config(
+            Some(IsolationLevel::RepeatableRead),
+            Some(AccessMode::ReadOnly),
+        )
+        .await?;
+
+    let (event_min_size, event_max_size) = match event_repo::find_event_settings(&txn).await? {
         Some(s) => (s.min_team_size, s.max_team_size),
         None => (DEFAULT_MIN_TEAM_SIZE, DEFAULT_MAX_TEAM_SIZE),
     };
@@ -73,9 +87,11 @@ pub async fn export_teams_csv(state: &AppState, query: ExportTeamsQuery) -> AppR
 
     let mut page = 1u64;
     let mut exported = 0u64;
+    let mut truncated = false;
 
     loop {
-        if exported >= MAX_EXPORT_ROWS {
+        if exported >= MAX_EXPORT_ROWS || csv.len() >= MAX_EXPORT_BYTES {
+            truncated = true;
             break;
         }
         let filter = AdminTeamFilter {
@@ -89,13 +105,13 @@ pub async fn export_teams_csv(state: &AppState, query: ExportTeamsQuery) -> AppR
             limit: EXPORT_BATCH_SIZE,
         };
 
-        let (team_rows, total) = teams_repo::list_admin_teams(&state.db, &filter).await?;
+        let (team_rows, total) = teams_repo::list_admin_teams(&txn, &filter).await?;
         if team_rows.is_empty() {
             break;
         }
 
         let team_ids: Vec<Uuid> = team_rows.iter().map(|t| t.id).collect();
-        let member_pairs = teams_repo::list_team_members_with_users(&state.db, &team_ids).await?;
+        let member_pairs = teams_repo::list_team_members_with_users(&txn, &team_ids).await?;
         let mut grouped: HashMap<Uuid, Vec<(team_members::Model, users::Model)>> =
             HashMap::with_capacity(team_rows.len());
         for (m, u) in member_pairs {
@@ -103,7 +119,8 @@ pub async fn export_teams_csv(state: &AppState, query: ExportTeamsQuery) -> AppR
         }
 
         for team in team_rows {
-            if exported >= MAX_EXPORT_ROWS {
+            if exported >= MAX_EXPORT_ROWS || csv.len() >= MAX_EXPORT_BYTES {
+                truncated = true;
                 break;
             }
             let pairs = grouped.remove(&team.id).unwrap_or_default();
@@ -153,11 +170,12 @@ pub async fn export_teams_csv(state: &AppState, query: ExportTeamsQuery) -> AppR
             exported += 1;
         }
 
-        if page.saturating_mul(EXPORT_BATCH_SIZE) >= total {
+        if truncated || page.saturating_mul(EXPORT_BATCH_SIZE) >= total {
             break;
         }
         page += 1;
     }
 
-    Ok(csv)
+    txn.commit().await?;
+    Ok((csv, truncated))
 }
