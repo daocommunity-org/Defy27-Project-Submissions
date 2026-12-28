@@ -51,6 +51,14 @@ pub async fn create_project(
         .await?
         .ok_or_else(|| AppError::Forbidden("join or create a team first".to_string()))?;
 
+    // Re-verify membership after acquiring the team lock to prevent TOCTOU leave/kick races.
+    let current_member = teams_repo::find_member_by_user_id(&txn, auth.user.id).await?;
+    if !current_member.is_some_and(|m| m.team_id == team.id) {
+        return Err(AppError::Forbidden(
+            "join or create a team first".to_string(),
+        ));
+    }
+
     if projects_repo::find_project_by_team_id(&txn, team.id)
         .await?
         .is_some()

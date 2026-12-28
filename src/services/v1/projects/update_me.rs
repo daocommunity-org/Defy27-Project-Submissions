@@ -1,5 +1,7 @@
 //! Multi-step partial project save with optimistic revision locking (`PATCH /api/v1/projects/me`).
 
+use std::collections::{HashMap, HashSet};
+
 use chrono::Utc;
 use sea_orm::{Set, TransactionTrait};
 use serde_json::json;
@@ -149,6 +151,14 @@ pub async fn update_my_project(
         .await?
         .ok_or_else(|| AppError::Forbidden("join or create a team first".to_string()))?;
 
+    // Re-verify membership after acquiring the team lock to prevent TOCTOU leave/kick races.
+    let current_member = teams_repo::find_member_by_user_id(&txn, auth.user.id).await?;
+    if !current_member.is_some_and(|m| m.team_id == team.id) {
+        return Err(AppError::Forbidden(
+            "join or create a team first".to_string(),
+        ));
+    }
+
     let existing = projects_repo::find_project_by_team_id_for_update(&txn, team.id)
         .await?
         .ok_or_else(|| AppError::NotFound("project not found".to_string()))?;
@@ -164,9 +174,27 @@ pub async fn update_my_project(
         ));
     }
 
+    // Lock all referenced tracks in sorted UUID order (`allowlist -> teams -> projects -> tracks`).
+    let mut track_ids_to_lock: Vec<Uuid> = Vec::new();
     if let Some(Some(tid)) = req.main_track_id {
-        let track = tracks_repo::find_track_by_id(&txn, tid)
-            .await?
+        track_ids_to_lock.push(tid);
+    }
+    if let Some(ref apps) = next_sponsor_apps {
+        track_ids_to_lock.extend(apps.iter().map(|a| a.track_id));
+    }
+    track_ids_to_lock.sort_unstable();
+    track_ids_to_lock.dedup();
+
+    let mut locked_tracks = HashMap::with_capacity(track_ids_to_lock.len());
+    for tid in track_ids_to_lock {
+        if let Some(track) = tracks_repo::find_track_by_id_for_update(&txn, tid).await? {
+            locked_tracks.insert(tid, track);
+        }
+    }
+
+    if let Some(Some(tid)) = req.main_track_id {
+        let track = locked_tracks
+            .get(&tid)
             .ok_or_else(|| AppError::NotFound("main track not found".to_string()))?;
         if track.kind != TrackKind::Main {
             return Err(AppError::ValidationFailed {
@@ -182,8 +210,8 @@ pub async fn update_my_project(
 
     if let Some(ref apps) = next_sponsor_apps {
         for (idx, app) in apps.iter().enumerate() {
-            let track = tracks_repo::find_track_by_id(&txn, app.track_id)
-                .await?
+            let track = locked_tracks
+                .get(&app.track_id)
                 .ok_or_else(|| AppError::NotFound("sponsor track not found".to_string()))?;
             if track.kind != TrackKind::Sponsor {
                 return Err(AppError::ValidationFailed {
@@ -199,7 +227,10 @@ pub async fn update_my_project(
         }
     }
 
-    let next_revision = existing.revision + 1;
+    let next_revision = existing
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| AppError::Conflict("project revision exhausted".to_string()))?;
     let project_id = existing.id;
     let mut changed_fields: Vec<&'static str> = Vec::new();
     let mut active: projects::ActiveModel = existing.into();
@@ -254,29 +285,58 @@ pub async fn update_my_project(
 
     let final_apps = if let Some(apps) = next_sponsor_apps {
         changed_fields.push("sponsorApplications");
-        projects_repo::delete_project_sponsor_applications(&txn, project_id).await?;
+        let existing_rows =
+            projects_repo::list_project_sponsor_applications(&txn, project_id).await?;
+        let mut existing_by_track: HashMap<Uuid, project_sponsor_applications::Model> =
+            existing_rows
+                .into_iter()
+                .map(|row| (row.track_id, row))
+                .collect();
+        let incoming_tracks: HashSet<Uuid> = apps.iter().map(|a| a.track_id).collect();
+
+        // Remove sponsor applications dropped in this update.
+        for (track_id, old_row) in &existing_by_track {
+            if !incoming_tracks.contains(track_id) {
+                projects_repo::delete_project_sponsor_application_by_id(&txn, old_row.id).await?;
+            }
+        }
+
+        // Upsert by (project_id, track_id) to preserve row IDs and creation audit metadata.
         let mut saved = Vec::with_capacity(apps.len());
         for app in apps {
             let urls_json = serde_json::to_value(&app.code_reference_urls)
                 .map_err(|e| AppError::Internal(format!("failed to serialize code URLs: {e}")))?;
-            let row = projects_repo::insert_project_sponsor_application(
-                &txn,
-                project_sponsor_applications::ActiveModel {
-                    id: Set(Uuid::new_v4()),
-                    project_id: Set(project_id),
-                    track_id: Set(app.track_id),
-                    integration_explanation: Set(app.integration_explanation),
-                    code_reference_urls: Set(urls_json),
-                    feedback_rating: Set(app.feedback_rating),
-                    feedback_comment: Set(app.feedback_comment),
-                    created_at: Set(now),
-                    created_by: Set(auth.user.id),
-                    updated_at: Set(now),
-                    updated_by: Set(None),
-                },
-            )
-            .await?;
-            saved.push(row);
+            if let Some(old_row) = existing_by_track.remove(&app.track_id) {
+                let mut active_app: project_sponsor_applications::ActiveModel = old_row.into();
+                active_app.integration_explanation = Set(app.integration_explanation);
+                active_app.code_reference_urls = Set(urls_json);
+                active_app.feedback_rating = Set(app.feedback_rating);
+                active_app.feedback_comment = Set(app.feedback_comment);
+                active_app.updated_at = Set(now);
+                active_app.updated_by = Set(Some(auth.user.id));
+                let row =
+                    projects_repo::update_project_sponsor_application(&txn, active_app).await?;
+                saved.push(row);
+            } else {
+                let row = projects_repo::insert_project_sponsor_application(
+                    &txn,
+                    project_sponsor_applications::ActiveModel {
+                        id: Set(Uuid::new_v4()),
+                        project_id: Set(project_id),
+                        track_id: Set(app.track_id),
+                        integration_explanation: Set(app.integration_explanation),
+                        code_reference_urls: Set(urls_json),
+                        feedback_rating: Set(app.feedback_rating),
+                        feedback_comment: Set(app.feedback_comment),
+                        created_at: Set(now),
+                        created_by: Set(auth.user.id),
+                        updated_at: Set(now),
+                        updated_by: Set(None),
+                    },
+                )
+                .await?;
+                saved.push(row);
+            }
         }
         saved
     } else {

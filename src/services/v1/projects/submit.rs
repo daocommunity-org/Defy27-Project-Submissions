@@ -1,8 +1,11 @@
 //! Submits the team's draft project (`POST /api/v1/projects/me/submit`).
 
+use std::collections::HashMap;
+
 use chrono::Utc;
 use sea_orm::{Set, TransactionTrait};
 use serde_json::json;
+use uuid::Uuid;
 
 use crate::dto::v1::projects::{ProjectDetailDto, SubmitProjectRequest};
 use crate::errors::{AppError, AppResult, FieldError};
@@ -36,6 +39,14 @@ pub async fn submit_my_project(
     let team = teams_repo::find_team_by_id_for_update(&txn, membership.team_id)
         .await?
         .ok_or_else(|| AppError::Forbidden("join or create a team first".to_string()))?;
+
+    // Re-verify membership after acquiring the team lock to prevent TOCTOU leave/kick races.
+    let current_member = teams_repo::find_member_by_user_id(&txn, auth.user.id).await?;
+    if !current_member.is_some_and(|m| m.team_id == team.id) {
+        return Err(AppError::Forbidden(
+            "join or create a team first".to_string(),
+        ));
+    }
 
     let existing = projects_repo::find_project_by_team_id_for_update(&txn, team.id)
         .await?
@@ -77,8 +88,23 @@ pub async fn submit_my_project(
     let apps = projects_repo::list_project_sponsor_applications(&txn, existing.id).await?;
     let mut errors = collect_submission_readiness_errors(&existing, &apps);
 
+    // Lock referenced tracks in sorted UUID order (`allowlist -> teams -> projects -> tracks`).
+    let mut track_ids_to_lock: Vec<Uuid> = apps.iter().map(|a| a.track_id).collect();
     if let Some(tid) = existing.main_track_id {
-        match tracks_repo::find_track_by_id(&txn, tid).await? {
+        track_ids_to_lock.push(tid);
+    }
+    track_ids_to_lock.sort_unstable();
+    track_ids_to_lock.dedup();
+
+    let mut locked_tracks = HashMap::with_capacity(track_ids_to_lock.len());
+    for tid in track_ids_to_lock {
+        if let Some(track) = tracks_repo::find_track_by_id_for_update(&txn, tid).await? {
+            locked_tracks.insert(tid, track);
+        }
+    }
+
+    if let Some(tid) = existing.main_track_id {
+        match locked_tracks.get(&tid) {
             Some(t) if t.kind == TrackKind::Main => {}
             _ => errors.push(FieldError {
                 path: "mainTrackId".to_string(),
@@ -88,7 +114,7 @@ pub async fn submit_my_project(
         }
     }
     for (idx, app) in apps.iter().enumerate() {
-        match tracks_repo::find_track_by_id(&txn, app.track_id).await? {
+        match locked_tracks.get(&app.track_id) {
             Some(t) if t.kind == TrackKind::Sponsor => {}
             _ => errors.push(FieldError {
                 path: format!("sponsorApplications[{idx}].trackId"),
@@ -105,7 +131,10 @@ pub async fn submit_my_project(
         });
     }
 
-    let next_revision = existing.revision + 1;
+    let next_revision = existing
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| AppError::Conflict("project revision exhausted".to_string()))?;
     let mut active: projects::ActiveModel = existing.into();
     active.status = Set(ProjectStatus::Submitted);
     active.submitted_at = Set(Some(now));

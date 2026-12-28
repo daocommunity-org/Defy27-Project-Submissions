@@ -9,6 +9,9 @@ use crate::utils::validation::validate_https_url;
 pub fn validate_google_drive_url(raw: &str) -> Result<String, &'static str> {
     let checked = validate_https_url(raw)?;
     let parsed = Url::parse(&checked).map_err(|_| "Must be a valid Google Drive HTTPS URL")?;
+    if parsed.port().is_some() {
+        return Err("Pitch deck URL must not specify a custom port");
+    }
     let host = parsed
         .host_str()
         .map(str::to_ascii_lowercase)

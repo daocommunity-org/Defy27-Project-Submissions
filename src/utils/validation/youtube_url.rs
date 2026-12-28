@@ -16,6 +16,9 @@ fn is_valid_video_id(id: &str) -> bool {
 pub fn normalize_youtube_url(raw: &str) -> Result<String, &'static str> {
     let checked = validate_https_url(raw)?;
     let parsed = Url::parse(&checked).map_err(|_| "Must be a valid YouTube HTTPS URL")?;
+    if parsed.port().is_some() {
+        return Err("YouTube URL must not specify a custom port");
+    }
     let host = parsed
         .host_str()
         .map(str::to_ascii_lowercase)
@@ -25,7 +28,7 @@ pub fn normalize_youtube_url(raw: &str) -> Result<String, &'static str> {
         "youtu.be" => {
             let mut segs = parsed.path_segments().into_iter().flatten();
             let id = segs.next().unwrap_or_default();
-            if segs.next().is_some_and(|s| !s.is_empty()) {
+            if segs.any(|s| !s.is_empty()) {
                 return Err("Invalid youtu.be video URL");
             }
             id.to_string()
@@ -33,11 +36,15 @@ pub fn normalize_youtube_url(raw: &str) -> Result<String, &'static str> {
         "youtube.com" | "www.youtube.com" | "m.youtube.com" => {
             let path = parsed.path();
             if path == "/watch" {
-                parsed
-                    .query_pairs()
-                    .find(|(k, _)| k == "v")
+                let mut v_params = parsed.query_pairs().filter(|(k, _)| k == "v");
+                let first = v_params
+                    .next()
                     .map(|(_, v)| v.into_owned())
-                    .unwrap_or_default()
+                    .unwrap_or_default();
+                if v_params.next().is_some() {
+                    return Err("YouTube URL must not contain duplicate v parameters");
+                }
+                first
             } else if let Some(rest) = path.strip_prefix("/shorts/") {
                 let id = rest.trim_end_matches('/');
                 if id.contains('/') {

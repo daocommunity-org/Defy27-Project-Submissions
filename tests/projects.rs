@@ -6,7 +6,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use chrono::{Duration, Utc};
 use project_submission::config::AppEnv;
-use project_submission::models::enums::PlatformRole;
+use project_submission::models::enums::{PlatformRole, ProjectStatus};
 use project_submission::models::{
     audit_logs, event_settings, project_sponsor_applications, projects, sponsors, team_members,
     teams, tracks,
@@ -480,6 +480,50 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
     assert_eq!(step5["revision"], 5);
     assert_eq!(step5["completion"]["readyToSubmit"], true);
     assert_eq!(step5["sponsorApplications"].as_array().unwrap().len(), 1);
+    let sponsor_app_id = step5["sponsorApplications"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Updating an existing sponsorApplication preserves its row ID and sets updated_by.
+    let (s, _, b) = common::send(
+        app.clone(),
+        authed_json(
+            "PATCH",
+            "/api/v1/projects/me",
+            &p1.session_token,
+            &p1.csrf_token,
+            json!({
+                "expectedRevision": 5,
+                "sponsorApplications": [
+                    {
+                        "trackId": sponsor_track_id,
+                        "integrationExplanation": "Updated ChainCo cross-chain hooks explanation.",
+                        "codeReferenceUrls": [
+                            "https://github.com/defy27/nexus-protocol/blob/main/contracts/ChainCoHook.sol"
+                        ],
+                        "feedbackRating": 10,
+                        "feedbackComment": "Awesome SDK!"
+                    }
+                ]
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let step5b = common::parse_json(&b);
+    assert_eq!(step5b["revision"], 6);
+    assert_eq!(
+        step5b["sponsorApplications"][0]["id"].as_str().unwrap(),
+        sponsor_app_id
+    );
+    let app_row =
+        project_sponsor_applications::Entity::find_by_id(Uuid::parse_str(&sponsor_app_id).unwrap())
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap();
+    assert_eq!(app_row.updated_by, Some(p1.user.id));
 
     // 3. Submit fails when team size (1) < minTeamSize (2).
     let (s, _, b) = common::send(
@@ -489,7 +533,7 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             "/api/v1/projects/me/submit",
             &p1.session_token,
             &p1.csrf_token,
-            json!({ "expectedRevision": 5 }),
+            json!({ "expectedRevision": 6 }),
         ),
     )
     .await;
@@ -499,7 +543,7 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
         "teamSize"
     );
 
-    // 4. P2 joins team -> now size 2, P2 submits project!
+    // 4. P2 joins team -> now size 2; stale expectedRevision returns 409, current revision succeeds!
     let (s, _, _) = common::send(
         app.clone(),
         authed_json(
@@ -513,7 +557,7 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
     .await;
     assert_eq!(s, StatusCode::OK);
 
-    let (s, _, b) = common::send(
+    let (s, _, _) = common::send(
         app.clone(),
         authed_json(
             "POST",
@@ -524,13 +568,27 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
         ),
     )
     .await;
+    assert_eq!(s, StatusCode::CONFLICT);
+
+    let (s, _, b) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/projects/me/submit",
+            &p2.session_token,
+            &p2.csrf_token,
+            json!({ "expectedRevision": 6 }),
+        ),
+    )
+    .await;
     assert_eq!(s, StatusCode::OK);
     let submitted = common::parse_json(&b);
     assert_eq!(submitted["status"], "SUBMITTED");
-    assert_eq!(submitted["revision"], 6);
+    assert_eq!(submitted["revision"], 7);
     assert!(submitted["submittedAt"].is_string());
 
-    // 5. Submitted project stays editable before endAt, and rejects clearing required fields (rollback!).
+    // 5. Submitted project stays editable before endAt, rejects clearing required fields (rollback!),
+    //    and allows clearing optional fields cleanly.
     let (s, _, _) = common::send(
         app.clone(),
         authed_json(
@@ -538,7 +596,7 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             "/api/v1/projects/me",
             &p1.session_token,
             &p1.csrf_token,
-            json!({ "expectedRevision": 6, "tagline": null }),
+            json!({ "expectedRevision": 7, "tagline": null }),
         ),
     )
     .await;
@@ -551,15 +609,41 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             "/api/v1/projects/me",
             &p1.session_token,
             &p1.csrf_token,
-            json!({ "expectedRevision": 6, "tagline": "Updated before deadline" }),
+            json!({
+                "expectedRevision": 7,
+                "tagline": "Updated before deadline",
+                "liveDemoUrl": null,
+                "pitchDeckUrl": null,
+                "deployments": [],
+                "sponsorApplications": []
+            }),
         ),
     )
     .await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(common::parse_json(&b)["revision"], 7);
-    assert_eq!(common::parse_json(&b)["tagline"], "Updated before deadline");
+    let edited = common::parse_json(&b);
+    assert_eq!(edited["revision"], 8);
+    assert_eq!(edited["tagline"], "Updated before deadline");
+    assert!(edited["liveDemoUrl"].is_null());
+    assert!(edited["pitchDeckUrl"].is_null());
+    assert!(edited["deployments"].as_array().unwrap().is_empty());
+    assert!(edited["sponsorApplications"].as_array().unwrap().is_empty());
 
-    // 6. After endAt: writes return 403, GET /me still returns 200.
+    // 6. Before startAt and after endAt: writes return 403, GET /me still returns 200.
+    event_guard.update_window(&db, 2, 24, 2, 4).await;
+    let (s, _, _) = common::send(
+        app.clone(),
+        authed_json(
+            "PATCH",
+            "/api/v1/projects/me",
+            &p1.session_token,
+            &p1.csrf_token,
+            json!({ "expectedRevision": 8, "tagline": "Too early" }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
     event_guard.update_window(&db, -48, -1, 2, 4).await;
     let (s, _, _) = common::send(
         app.clone(),
@@ -568,7 +652,7 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             "/api/v1/projects/me",
             &p1.session_token,
             &p1.csrf_token,
-            json!({ "expectedRevision": 7, "tagline": "Too late" }),
+            json!({ "expectedRevision": 8, "tagline": "Too late" }),
         ),
     )
     .await;
@@ -576,7 +660,7 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
 
     let (s, _, b) = common::send(app, authed_get("/api/v1/projects/me", &p2.session_token)).await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(common::parse_json(&b)["revision"], 7);
+    assert_eq!(common::parse_json(&b)["revision"], 8);
 
     let audits = audit_logs::Entity::find()
         .filter(audit_logs::Column::TargetId.eq(project_id))
@@ -962,7 +1046,11 @@ async fn projects_rbac_csrf_validation_url_allowlists_and_redaction() {
         json!({ "expectedRevision": 0, "name": "Bad\0Name" }),
         json!({ "expectedRevision": 0, "demoVideoUrl": "https://vimeo.com/123456" }),
         json!({ "expectedRevision": 0, "demoVideoUrl": "https://youtube.com/watch?v=short" }),
+        json!({ "expectedRevision": 0, "demoVideoUrl": "https://youtu.be/dQw4w9WgXcQ//extra/path" }),
+        json!({ "expectedRevision": 0, "demoVideoUrl": "https://youtube.com/watch?v=dQw4w9WgXcQ&v=abcdefghijk" }),
+        json!({ "expectedRevision": 0, "demoVideoUrl": "https://youtube.com:8443/watch?v=dQw4w9WgXcQ" }),
         json!({ "expectedRevision": 0, "pitchDeckUrl": "https://evil.example.com/deck.pdf" }),
+        json!({ "expectedRevision": 0, "pitchDeckUrl": "https://drive.google.com:8443/file/d/abc" }),
         json!({ "expectedRevision": 0, "sourceCodeUrl": "http://github.com/a/b" }),
         json!({ "expectedRevision": 0, "mainTrackId": sponsor_track_id }),
         json!({ "expectedRevision": 0, "sponsorApplications": [{ "trackId": main_track_id }] }),
@@ -1033,9 +1121,9 @@ async fn projects_rbac_csrf_validation_url_allowlists_and_redaction() {
     assert!(!prod_msg.contains("status") && !prod_msg.contains("unknown field"));
     assert!(dev_msg.contains("status") || dev_msg.contains("unknown field"));
 
-    // 6. Oversized PATCH (> 256 KiB) -> 413 PAYLOAD_TOO_LARGE.
+    // 6. Oversized PATCH (> 256 KiB) and submit (> 64 KiB) -> 413 PAYLOAD_TOO_LARGE.
     let (s, _, _) = common::send(
-        prod_app,
+        prod_app.clone(),
         authed_json(
             "PATCH",
             "/api/v1/projects/me",
@@ -1046,6 +1134,99 @@ async fn projects_rbac_csrf_validation_url_allowlists_and_redaction() {
     )
     .await;
     assert_eq!(s, StatusCode::PAYLOAD_TOO_LARGE);
+
+    let (s, _, _) = common::send(
+        prod_app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/projects/me/submit",
+            &team_p.session_token,
+            &team_p.csrf_token,
+            json!({ "expectedRevision": 0, "pad": "x".repeat(70 * 1024) }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::PAYLOAD_TOO_LARGE);
+
+    // 7. Bad CSRF token on writes -> 403.
+    for (method, path, body) in [
+        ("POST", "/api/v1/projects", json!({})),
+        (
+            "PATCH",
+            "/api/v1/projects/me",
+            json!({ "expectedRevision": 0, "tagline": "x" }),
+        ),
+        (
+            "POST",
+            "/api/v1/projects/me/submit",
+            json!({ "expectedRevision": 0 }),
+        ),
+    ] {
+        let (s, _, _) = common::send(
+            prod_app.clone(),
+            authed_json(method, path, &team_p.session_token, "bad-csrf", body),
+        )
+        .await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+    }
+
+    // 8. Valid YouTube Shorts and Google Slides URLs accepted.
+    let (s, _, b) = common::send(
+        prod_app.clone(),
+        authed_json(
+            "PATCH",
+            "/api/v1/projects/me",
+            &team_p.session_token,
+            &team_p.csrf_token,
+            json!({
+                "expectedRevision": 0,
+                "demoVideoUrl": "https://youtube.com/shorts/dQw4w9WgXcQ",
+                "pitchDeckUrl": "https://docs.google.com/presentation/d/abc123/edit"
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(
+        common::parse_json(&b)["demoVideoUrl"],
+        "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    );
+
+    // 9. DISQUALIFIED project is immutable (403 on PATCH and submit).
+    let row = projects::Entity::find_by_id(project_id)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut dq: projects::ActiveModel = row.into();
+    dq.status = Set(ProjectStatus::Disqualified);
+    dq.disqualified_at = Set(Some(Utc::now().fixed_offset()));
+    dq.update(&db).await.unwrap();
+
+    let (s, _, _) = common::send(
+        prod_app.clone(),
+        authed_json(
+            "PATCH",
+            "/api/v1/projects/me",
+            &team_p.session_token,
+            &team_p.csrf_token,
+            json!({ "expectedRevision": 1, "tagline": "Appeal" }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+    let (s, _, _) = common::send(
+        prod_app,
+        authed_json(
+            "POST",
+            "/api/v1/projects/me/submit",
+            &team_p.session_token,
+            &team_p.csrf_token,
+            json!({ "expectedRevision": 1 }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
 
     cleanup_all(
         &db,

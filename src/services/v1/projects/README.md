@@ -14,3 +14,4 @@ Business logic for `/api/v1/projects`:
 | [`validate_tech_stack.rs`](./validate_tech_stack.rs) | `normalize_tech_stack` | Normalizes the 6 tech stack tag categories. |
 | [`validate_deployments.rs`](./validate_deployments.rs) | `normalize_deployments` | Validates `0..=15` smart contract deployments. |
 | [`validate_sponsor_apps.rs`](./validate_sponsor_apps.rs) | `normalize_sponsor_applications` | Validates `0..=10` distinct sponsor track applications. |
+| [`normalized_sponsor_app.rs`](./normalized_sponsor_app.rs) | `NormalizedSponsorApp` | Validated sponsor application payload passed to persistence. |
