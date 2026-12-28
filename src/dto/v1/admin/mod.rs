@@ -2,6 +2,7 @@
 
 pub mod access;
 pub mod event;
+pub mod projects;
 pub mod sponsors;
 pub mod teams;
 pub mod tracks;

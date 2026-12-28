@@ -15,7 +15,10 @@ One-item/one-function-per-file SeaORM queries and mutations for `tracks` and `tr
 | [`list_prizes_by_track_ids.rs`](./list_prizes_by_track_ids.rs) | `list_prizes_by_track_ids` | Batch loads prizes ordered by `(display_order, created_at, id)`. |
 | [`list_sponsors_by_ids.rs`](./list_sponsors_by_ids.rs) | `list_sponsors_by_ids` | Batch loads referenced sponsor organizations. |
 | [`find_prize_by_id_and_track_for_update.rs`](./find_prize_by_id_and_track_for_update.rs) | `find_prize_by_id_and_track_for_update` | Locks (`FOR UPDATE`) a prize scoped to `(track_id, prize_id)`. |
+| [`find_prize_by_id_for_update.rs`](./find_prize_by_id_for_update.rs) | `find_prize_by_id_for_update` | Locks (`FOR UPDATE`) a prize by UUID. |
 | [`find_prize_by_track_and_name.rs`](./find_prize_by_track_and_name.rs) | `find_prize_by_track_and_name` | Case-insensitive trimmed prize name lookup within a track. |
+| [`list_prizes_by_ids.rs`](./list_prizes_by_ids.rs) | `list_prizes_by_ids` | Batch loads track prizes by UUIDs. |
+| [`list_tracks_by_ids.rs`](./list_tracks_by_ids.rs) | `list_tracks_by_ids` | Batch loads tracks by UUIDs. |
 | [`insert_prize.rs`](./insert_prize.rs) | `insert_prize` | Inserts a new track prize row. |
 | [`update_prize.rs`](./update_prize.rs) | `update_prize` | Updates an existing track prize row. |
 | [`delete_prize.rs`](./delete_prize.rs) | `delete_prize` | Deletes a prize scoped to `(track_id, prize_id)`. |

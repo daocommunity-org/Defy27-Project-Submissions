@@ -7,6 +7,7 @@ pub mod enums;
 pub mod event_settings;
 pub mod identities;
 pub mod oauth_login_attempts;
+pub mod project_awards;
 pub mod project_sponsor_applications;
 pub mod projects;
 pub mod sessions;

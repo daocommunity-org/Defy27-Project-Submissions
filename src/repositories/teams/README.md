@@ -17,4 +17,5 @@ SeaORM queries, row locks, and batch member loading for `teams` and `team_member
 | [`insert_team.rs`](./insert_team.rs) | `insert_team` | Inserts a team row |
 | [`list_admin_teams.rs`](./list_admin_teams.rs) | `list_admin_teams` | Paginated OC/Admin search across team name, join code, and member email/name |
 | [`list_members_with_users.rs`](./list_members_with_users.rs) | `list_team_members_with_users` | Zero-N+1 batch lookup of team members joined with user profiles |
+| [`list_teams_by_ids.rs`](./list_teams_by_ids.rs) | `list_teams_by_ids` | Batch loads teams by UUIDs |
 | [`update_team.rs`](./update_team.rs) | `update_team` | Updates a team row |

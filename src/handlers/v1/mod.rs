@@ -7,6 +7,8 @@ pub mod health;
 pub mod media;
 pub mod projects;
 pub mod root;
+pub mod showcase;
+pub mod sponsor;
 pub mod teams;
 pub mod tracks;
 pub mod users;

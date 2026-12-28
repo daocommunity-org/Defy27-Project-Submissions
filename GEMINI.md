@@ -144,6 +144,16 @@ src/
 | `GET` | `/api/v1/projects/me` | `get_my_project_handler` | `200 OK` `ProjectDetailDto` (`PARTICIPANT`; includes `completion` checklist) or `404` |
 | `PATCH` | `/api/v1/projects/me` | `update_my_project_handler` | `200 OK` `ProjectDetailDto` (`PARTICIPANT` + CSRF + `expectedRevision` + event window; `256 KiB`) |
 | `POST` | `/api/v1/projects/me/submit` | `submit_my_project_handler` | `200 OK` `ProjectDetailDto` (`PARTICIPANT` + CSRF + team size + readiness check; `DRAFT -> SUBMITTED`) |
+| `GET` | `/api/v1/sponsor/projects` | `list_sponsor_projects_handler` | `200 OK` paginated `ListSponsorProjectsResponse` (`SPONSOR`; all `SUBMITTED`, own-org `mySponsorApplications` only) |
+| `GET` | `/api/v1/sponsor/projects/{project_id}` | `get_sponsor_project_handler` | `200 OK` `SponsorProjectDetailDto` (`SPONSOR`; no emails, own-org apps only) or `404` |
+| `GET` | `/api/v1/admin/projects` | `list_admin_projects_handler` | `200 OK` paginated `ListAdminProjectsResponse` (`OC` / `ADMIN`; all statuses) |
+| `GET` | `/api/v1/admin/projects/{project_id}` | `get_admin_project_handler` | `200 OK` `AdminProjectDetailDto` (`OC` / `ADMIN`; emails, all sponsor apps, awards) or `404` |
+| `POST` | `/api/v1/admin/projects/{project_id}/awards` | `assign_project_award_handler` | `201 Created` `ProjectAwardDto` (root `ADMIN` only + CSRF + `SUBMITTED` check + audit log) |
+| `DELETE` | `/api/v1/admin/projects/{project_id}/awards/{prize_id}` | `remove_project_award_handler` | `204 No Content` (root `ADMIN` only + CSRF + audit log) |
+| `POST` | `/api/v1/admin/projects/{project_id}/disqualify` | `disqualify_project_handler` | `200 OK` `AdminProjectDetailDto` (root `ADMIN` only + CSRF + reason + audit log) |
+| `POST` | `/api/v1/admin/projects/{project_id}/reinstate` | `reinstate_project_handler` | `200 OK` `AdminProjectDetailDto` (root `ADMIN` only + CSRF + reason + audit log) |
+| `GET` | `/api/v1/showcase/projects` | `list_showcase_projects_handler` | `200 OK` paginated `ListShowcaseProjectsResponse` (public after `showcaseReleaseAt`; `SUBMITTED` + awards) |
+| `GET` | `/api/v1/showcase/projects/{slug}` | `get_showcase_project_handler` | `200 OK` `ShowcaseProjectDetailDto` (public after `showcaseReleaseAt`; no emails/feedback) or `404` |
 | `GET` | `/api/v1/tracks` | `list_tracks_handler` | `200 OK` paginated `ListTracksResponse` (public, `Cache-Control: no-store`) |
 | `GET` | `/api/v1/tracks/{track_id}` | `get_track_handler` | `200 OK` `TrackDto` (public, `Cache-Control: no-store`) or `404` |
 | `POST` | `/api/v1/admin/tracks` | `create_track_handler` | `201 Created` `TrackDto` (root `ADMIN` only + CSRF + audit log) |

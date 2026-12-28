@@ -1,21 +1,39 @@
-//! Repository functions for `projects` and `project_sponsor_applications`.
+//! Repository functions for `projects`, `project_sponsor_applications`, and `project_awards`.
 
+pub mod delete_award;
 pub mod delete_sponsor_app;
 pub mod delete_sponsor_apps;
+pub mod filter;
+pub mod find_by_id;
+pub mod find_by_id_for_update;
+pub mod find_by_slug;
 pub mod find_by_team_id;
 pub mod find_by_team_id_for_update;
+pub mod insert_award;
 pub mod insert_project;
 pub mod insert_sponsor_app;
+pub mod list_awards_by_project_ids;
+pub mod list_projects;
 pub mod list_sponsor_apps;
+pub mod list_sponsor_apps_by_project_ids;
 pub mod update_project;
 pub mod update_sponsor_app;
 
+pub use delete_award::delete_project_award;
 pub use delete_sponsor_app::delete_project_sponsor_application_by_id;
 pub use delete_sponsor_apps::delete_project_sponsor_applications;
+pub use filter::ProjectListFilter;
+pub use find_by_id::find_project_by_id;
+pub use find_by_id_for_update::find_project_by_id_for_update;
+pub use find_by_slug::find_project_by_slug;
 pub use find_by_team_id::find_project_by_team_id;
 pub use find_by_team_id_for_update::find_project_by_team_id_for_update;
+pub use insert_award::insert_project_award;
 pub use insert_project::insert_project;
 pub use insert_sponsor_app::insert_project_sponsor_application;
+pub use list_awards_by_project_ids::list_awards_by_project_ids;
+pub use list_projects::list_projects;
 pub use list_sponsor_apps::list_project_sponsor_applications;
+pub use list_sponsor_apps_by_project_ids::list_sponsor_apps_by_project_ids;
 pub use update_project::update_project;
 pub use update_sponsor_app::update_project_sponsor_application;
