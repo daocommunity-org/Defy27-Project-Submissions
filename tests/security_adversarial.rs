@@ -75,6 +75,7 @@ fn config_debug_redacts_secrets() {
         s3_secret_access_key: "super-secret-r2-value".to_string(),
         s3_public_base_url: "https://media.example.com".to_string(),
         s3_force_path_style: false,
+        media_images_webp_only: false,
     };
 
     let dbg = format!("{cfg:?}");

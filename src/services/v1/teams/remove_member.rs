@@ -7,8 +7,9 @@ use uuid::Uuid;
 
 use crate::errors::{AppError, AppResult, FieldError};
 use crate::middleware::auth::AuthContext;
-use crate::models::enums::PlatformRole;
+use crate::models::enums::{PlatformRole, ProjectStatus};
 use crate::models::teams;
+use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
@@ -25,7 +26,7 @@ pub async fn remove_team_member(
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
     let now = Utc::now().fixed_offset();
-    assert_event_window_open(&txn, now).await?;
+    let settings = assert_event_window_open(&txn, now).await?;
 
     let team = teams_repo::find_team_by_id_for_update(&txn, team_id)
         .await?
@@ -48,10 +49,22 @@ pub async fn remove_team_member(
         });
     }
 
+    let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
+    let count = teams_repo::count_team_members(&txn, team.id).await?;
+
     let deleted = teams_repo::delete_team_member(&txn, team.id, target_user_id).await?;
     if deleted == 0 {
         return Err(AppError::NotFound(
             "member not found in this team".to_string(),
+        ));
+    }
+
+    if project.is_some_and(|p| p.status == ProjectStatus::Submitted)
+        && count.saturating_sub(1) < u64::try_from(settings.min_team_size).unwrap_or(0)
+    {
+        return Err(AppError::Conflict(
+            "cannot remove member: remaining members would fall below minTeamSize for a submitted project"
+                .to_string(),
         ));
     }
 

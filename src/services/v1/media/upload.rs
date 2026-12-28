@@ -6,7 +6,7 @@ use crate::dto::v1::media::MediaUploadResponse;
 use crate::errors::{AppError, AppResult};
 use crate::middleware::auth::AuthContext;
 use crate::state::AppState;
-use crate::utils::storage::{MediaKind, sniff_and_validate_media};
+use crate::utils::storage::{MediaKind, sniff_and_validate_media_with_options};
 
 /// Validates `bytes` strictly against `expected_kind` magic bytes and size caps,
 /// generates a safe server-controlled object key, uploads to S3/R2, and returns
@@ -24,7 +24,11 @@ pub async fn upload_media(
         .as_ref()
         .ok_or_else(|| AppError::ServiceUnavailable("object storage is not configured".into()))?;
 
-    let validated = sniff_and_validate_media(bytes, expected_kind)?;
+    let validated = sniff_and_validate_media_with_options(
+        bytes,
+        expected_kind,
+        state.config.media_images_webp_only,
+    )?;
     let size_bytes = validated.bytes.len();
     let key = format!(
         "{}/{}/{}.{}",

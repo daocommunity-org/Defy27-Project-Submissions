@@ -11,6 +11,7 @@ use crate::errors::{AppError, AppResult, FieldError};
 use crate::middleware::auth::AuthContext;
 use crate::models::enums::PlatformRole;
 use crate::models::tracks;
+use crate::repositories::projects as projects_repo;
 use crate::repositories::sponsors as sponsors_repo;
 use crate::repositories::tracks as tracks_repo;
 use crate::services::common::audit::record_audit;
@@ -68,6 +69,15 @@ pub async fn update_track(
     let effective_kind = req.kind.unwrap_or(existing.kind);
     let effective_sponsor_id = req.sponsor_id.unwrap_or(existing.sponsor_id);
     validate_track_kind_and_sponsor(effective_kind, effective_sponsor_id)?;
+
+    if (effective_kind != existing.kind || effective_sponsor_id != existing.sponsor_id)
+        && projects_repo::has_submitted_project_referencing_track(&txn, existing.id).await?
+    {
+        return Err(AppError::Conflict(
+            "cannot change track kind or sponsor organization while submitted projects reference this track"
+                .to_string(),
+        ));
+    }
 
     let sponsor = match effective_sponsor_id {
         Some(sid) => Some(

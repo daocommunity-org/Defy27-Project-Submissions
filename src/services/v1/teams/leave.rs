@@ -6,8 +6,9 @@ use serde_json::json;
 
 use crate::errors::{AppError, AppResult};
 use crate::middleware::auth::AuthContext;
-use crate::models::enums::PlatformRole;
+use crate::models::enums::{PlatformRole, ProjectStatus};
 use crate::models::teams;
+use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
@@ -23,7 +24,7 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
     let now = Utc::now().fixed_offset();
-    assert_event_window_open(&txn, now).await?;
+    let settings = assert_event_window_open(&txn, now).await?;
 
     let membership = teams_repo::find_member_by_user_id(&txn, auth.user.id)
         .await?
@@ -33,11 +34,18 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
         .await?
         .ok_or_else(|| AppError::NotFound("you are not a member of any team".to_string()))?;
 
+    let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
+    let has_submitted_project = project.is_some_and(|p| p.status == ProjectStatus::Submitted);
     let count = teams_repo::count_team_members(&txn, team.id).await?;
     if team.leader_id == auth.user.id {
         if count > 1 {
             return Err(AppError::Conflict(
                 "transfer leadership before leaving team".to_string(),
+            ));
+        }
+        if has_submitted_project {
+            return Err(AppError::Conflict(
+                "cannot disband a team after its project has been submitted".to_string(),
             ));
         }
 
@@ -53,6 +61,14 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
         )
         .await?;
     } else {
+        if has_submitted_project
+            && count.saturating_sub(1) < u64::try_from(settings.min_team_size).unwrap_or(0)
+        {
+            return Err(AppError::Conflict(
+                "cannot leave team: remaining members would fall below minTeamSize for a submitted project"
+                    .to_string(),
+            ));
+        }
         let deleted = teams_repo::delete_team_member(&txn, team.id, auth.user.id).await?;
         if deleted == 0 {
             return Err(AppError::NotFound(

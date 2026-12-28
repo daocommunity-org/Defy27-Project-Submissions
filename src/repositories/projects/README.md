@@ -10,6 +10,7 @@ One-function-per-file SeaORM queries and mutations for `projects`, `project_spon
 | [`find_by_slug.rs`](./find_by_slug.rs) | `find_project_by_slug` | Case-insensitive slug lookup for the public showcase. |
 | [`find_by_team_id.rs`](./find_by_team_id.rs) | `find_project_by_team_id` | Looks up a team's project by `team_id`. |
 | [`find_by_team_id_for_update.rs`](./find_by_team_id_for_update.rs) | `find_project_by_team_id_for_update` | Locks (`FOR UPDATE`) and fetches a team's project. |
+| [`has_submitted_referencing_track.rs`](./has_submitted_referencing_track.rs) | `has_submitted_project_referencing_track` | Returns `true` if any `SUBMITTED` project references a track as main track or sponsor application. |
 | [`list_projects.rs`](./list_projects.rs) | `list_projects` | Paginated listing with parameterized status, track, sponsor, chain, award, and escaped `ILIKE` filters. |
 | [`insert_project.rs`](./insert_project.rs) | `insert_project` | Inserts a new project draft. |
 | [`update_project.rs`](./update_project.rs) | `update_project` | Updates an existing project row. |

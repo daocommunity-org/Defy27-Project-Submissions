@@ -62,6 +62,9 @@ pub struct Config {
     /// Whether to force path-style S3 addressing (`S3_FORCE_PATH_STYLE`, `true` for MinIO, `false` for R2).
     #[serde(default)]
     pub s3_force_path_style: bool,
+    /// When `true`, `POST /api/v1/media/images` accepts only verified WebP images (`MEDIA_IMAGES_WEBP_ONLY`).
+    #[serde(default)]
+    pub media_images_webp_only: bool,
 }
 
 impl fmt::Debug for Config {
@@ -84,6 +87,7 @@ impl fmt::Debug for Config {
             .field("s3_secret_access_key", &"[REDACTED]")
             .field("s3_public_base_url", &self.s3_public_base_url)
             .field("s3_force_path_style", &self.s3_force_path_style)
+            .field("media_images_webp_only", &self.media_images_webp_only)
             .finish()
     }
 }

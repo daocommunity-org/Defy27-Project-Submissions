@@ -69,7 +69,8 @@ pub async fn complete_google_callback(
                     auth_repo::find_identity(txn, &claims.issuer, &claims.subject).await?;
 
                 let user = if let Some(identity) = existing_identity {
-                    let Some(mut user) = auth_repo::find_user_by_id(txn, identity.user_id).await?
+                    let Some(mut user) =
+                        auth_repo::find_user_by_id_for_update(txn, identity.user_id).await?
                     else {
                         return Ok(GoogleCallbackOutcome::Denied("LOGIN_FAILED"));
                     };
