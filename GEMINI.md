@@ -140,6 +140,10 @@ src/
 | `DELETE` | `/api/v1/teams/{team_id}` | `disband_team_handler` | `204 No Content` (leader + CSRF + event window; cascades memberships) |
 | `GET` | `/api/v1/admin/teams` | `list_admin_teams_handler` | `200 OK` paginated `ListAdminTeamsResponse` (`OC` / `ADMIN`; full team details + join codes + members) |
 | `GET` | `/api/v1/admin/teams/{team_id}` | `get_admin_team_handler` | `200 OK` `AdminTeamDto` (`OC` / `ADMIN`) or `404` |
+| `POST` | `/api/v1/projects` | `create_project_handler` | `201 Created` `ProjectDetailDto` (`PARTICIPANT` + team + CSRF + event window; `DRAFT`, `revision: 0`) |
+| `GET` | `/api/v1/projects/me` | `get_my_project_handler` | `200 OK` `ProjectDetailDto` (`PARTICIPANT`; includes `completion` checklist) or `404` |
+| `PATCH` | `/api/v1/projects/me` | `update_my_project_handler` | `200 OK` `ProjectDetailDto` (`PARTICIPANT` + CSRF + `expectedRevision` + event window; `256 KiB`) |
+| `POST` | `/api/v1/projects/me/submit` | `submit_my_project_handler` | `200 OK` `ProjectDetailDto` (`PARTICIPANT` + CSRF + team size + readiness check; `DRAFT -> SUBMITTED`) |
 | `GET` | `/api/v1/tracks` | `list_tracks_handler` | `200 OK` paginated `ListTracksResponse` (public, `Cache-Control: no-store`) |
 | `GET` | `/api/v1/tracks/{track_id}` | `get_track_handler` | `200 OK` `TrackDto` (public, `Cache-Control: no-store`) or `404` |
 | `POST` | `/api/v1/admin/tracks` | `create_track_handler` | `201 Created` `TrackDto` (root `ADMIN` only + CSRF + audit log) |

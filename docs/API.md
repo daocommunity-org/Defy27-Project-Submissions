@@ -88,8 +88,8 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 | Image uploads | `MAX_IMAGE_UPLOAD_BODY_BYTES` | `6 MiB` | `POST /api/v1/media/images` (wraps `5 MiB` decoded file cap) |
 | Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All standard (non-media) routes |
 | Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
-| Event settings | `MAX_EVENT_BODY_BYTES` | `256 KiB` | `PATCH /api/v1/admin/event` (headroom for up to `50,000` multi-byte UTF-8 / escaped Markdown chars) |
-| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/users/me`, `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/admin/tracks`, `PATCH /api/v1/admin/tracks/{track_id}`, `POST /api/v1/admin/tracks/{track_id}/prizes`, `PATCH /api/v1/admin/tracks/{track_id}/prizes/{prize_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
+| Event settings & project drafts | `MAX_EVENT_BODY_BYTES` | `256 KiB` | `PATCH /api/v1/admin/event`, `POST /api/v1/projects`, `PATCH /api/v1/projects/me` (headroom for rich Markdown JSON) |
+| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/users/me`, `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/projects/me/submit`, `POST /api/v1/admin/tracks`, `PATCH /api/v1/admin/tracks/{track_id}`, `POST /api/v1/admin/tracks/{track_id}/prizes`, `PATCH /api/v1/admin/tracks/{track_id}/prizes/{prize_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
 | Body-less `POST`/`DELETE` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `POST /api/v1/teams/leave`, `DELETE /api/v1/teams/{team_id}`, `DELETE /api/v1/teams/{team_id}/members/{user_id}`, `DELETE /api/v1/admin/tracks/{track_id}`, `DELETE /api/v1/admin/tracks/{track_id}/prizes/{prize_id}` |
 
 ### Per-Field Validation Caps
@@ -473,6 +473,42 @@ All responses include `Cache-Control: no-store`. Tracks support `MAIN` and `SPON
 
 - **Access**: Root `ADMIN` only + CSRF (`4 KiB` body limit)
 - **Response**: `204 No Content` or `404` (missing or wrong track).
+
+---
+
+### Projects (`/api/v1/projects`)
+
+All responses include `Cache-Control: no-store`. `PARTICIPANT` only; writes require CSRF and an open event window (`startAt <= now < endAt`).
+
+#### `POST /api/v1/projects`
+
+- **Access**: `PARTICIPANT` (active team member) + CSRF (`256 KiB` limit)
+- **Body**: `{ "name": "Nexus Protocol" }` (`name` optional, `1..=80` chars)
+- **Response**: `201 Created` `ProjectDetailDto` (`status: "DRAFT"`, `revision: 0`, `completion` checklist), `403` (not on a team / window closed), or `409` (team already has a project).
+
+#### `GET /api/v1/projects/me`
+
+- **Access**: `PARTICIPANT` (works after `endAt`)
+- **Response**: `200 OK` `ProjectDetailDto` or `404`.
+
+#### `PATCH /api/v1/projects/me`
+
+- **Access**: `PARTICIPANT` (active team member) + CSRF (`256 KiB` limit)
+- **Body**: Partial multi-step update with required `expectedRevision`:
+  - Step 1: `name` (`<= 80`), `tagline` (single-line `<= 140`), `description` / `howItsMade` (Markdown `<= 20000`)
+  - Step 2: `mainTrackId` (`MAIN` track UUID), `sourceCodeUrl` / `liveDemoUrl` (`https://`), `pitchDeckUrl` (Google Drive / Slides `https://`)
+  - Step 3: `logoUrl`, `coverImageUrl`, `galleryImages` (`0..=6`, R2 `https://`), `demoVideoUrl` (strict YouTube URL, normalized)
+  - Step 4: `techStack` (6 buckets: `languages` `0..=10`, others `0..=15`), `chains` (`0..=10`), `deployments` (`0..=15`, `contractName`, `contractAddress`, `chain`, `network`: `MAINNET|TESTNET|LOCALNET`, optional `explorerUrl`)
+  - Step 5: `sponsorApplications` (`0..=10` distinct `SPONSOR` tracks: `integrationExplanation`, `codeReferenceUrls` `0..=5`, `feedbackRating` `1..=10`, `feedbackComment`)
+- **Behavior**: Locks `teams` -> `projects` `FOR UPDATE`, rejects stale `expectedRevision` (`409`), rejects `DISQUALIFIED` (`403`), bumps `revision`, and rolls back if an already-`SUBMITTED` project would become invalid (`422`).
+- **Response**: `200 OK` `ProjectDetailDto`.
+
+#### `POST /api/v1/projects/me/submit`
+
+- **Access**: `PARTICIPANT` (active team member) + CSRF (`64 KiB` limit)
+- **Body**: `{ "expectedRevision": 5 }`
+- **Behavior**: Enforces team size (`minTeamSize..=maxTeamSize`), verifies all tracks still exist with matching kinds, enforces all required fields across Steps 1–5, and transitions `DRAFT -> SUBMITTED`.
+- **Response**: `200 OK` `ProjectDetailDto`, `403`, `404`, `409` (already submitted / stale revision), or `422`.
 
 ---
 

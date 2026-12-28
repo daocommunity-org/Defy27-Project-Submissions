@@ -91,6 +91,7 @@ See [`docs/API.md`](./docs/API.md) for request/response schemas, validation caps
 - **Event Settings**: `GET /api/v1/event` (public), `PATCH /api/v1/admin/event` (root `ADMIN`)
 - **Media Uploads** (`/api/v1/media`): `POST /images` (`5 MiB`), `POST /videos` (`50 MiB`) — magic-byte verified
 - **Teams** (`/api/v1/teams`, `PARTICIPANT`): `POST /`, `GET /me`, `POST /join`, `POST /leave`, `PATCH /{team_id}`, `DELETE /{team_id}/members/{user_id}`, `DELETE /{team_id}`
+- **Projects** (`/api/v1/projects`, `PARTICIPANT`): `POST /`, `GET /me`, `PATCH /me`, `POST /me/submit` (multi-step drafts, optimistic `expectedRevision`, 6-bucket tech stack, deployments, YouTube/Drive checks, sponsor applications)
 - **Tracks & Prizes**:
   - Public: `GET /api/v1/tracks`, `GET /api/v1/tracks/{track_id}`
   - Root `ADMIN`: `POST / PATCH / DELETE /api/v1/admin/tracks[/{track_id}]` and `.../prizes[/{prize_id}]`

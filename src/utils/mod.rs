@@ -2,6 +2,7 @@
 
 pub mod auth;
 pub mod db;
+pub mod projects;
 pub mod serde;
 pub mod storage;
 pub mod teams;
