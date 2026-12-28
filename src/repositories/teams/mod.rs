@@ -13,6 +13,7 @@ pub mod insert_member;
 pub mod insert_team;
 pub mod list_admin_teams;
 pub mod list_members_with_users;
+pub mod list_teams_by_ids;
 pub mod update_team;
 
 pub use admin_filter::AdminTeamFilter;
@@ -28,4 +29,5 @@ pub use insert_member::insert_team_member;
 pub use insert_team::insert_team;
 pub use list_admin_teams::list_admin_teams;
 pub use list_members_with_users::list_team_members_with_users;
+pub use list_teams_by_ids::list_teams_by_ids;
 pub use update_team::update_team;

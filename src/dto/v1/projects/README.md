@@ -14,3 +14,7 @@ Request and response DTOs for `/api/v1/projects`:
 | [`create_project_request.rs`](./create_project_request.rs) | `CreateProjectRequest` | Creates team's single `DRAFT` project. |
 | [`update_project_request.rs`](./update_project_request.rs) | `UpdateProjectRequest` | Partial step save with `expectedRevision`. |
 | [`submit_project_request.rs`](./submit_project_request.rs) | `SubmitProjectRequest` | Transitions `DRAFT -> SUBMITTED` with `expectedRevision`. |
+| [`project_award_dto.rs`](./project_award_dto.rs) | `ProjectAwardDto` | Winner prize badge linking a project to a track prize. |
+| [`public_team_member_dto.rs`](./public_team_member_dto.rs) | `PublicTeamMemberDto` | Public-safe team member profile (omits `email`). |
+| [`project_track_summary_dto.rs`](./project_track_summary_dto.rs) | `ProjectTrackSummaryDto` | Lightweight track summary embedded in project views. |
+| [`enriched_sponsor_app_dto.rs`](./enriched_sponsor_app_dto.rs) | `EnrichedSponsorApplicationDto` | Sponsor application enriched with track and sponsor metadata. |

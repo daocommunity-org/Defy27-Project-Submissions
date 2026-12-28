@@ -15,3 +15,8 @@ Business logic for `/api/v1/projects`:
 | [`validate_deployments.rs`](./validate_deployments.rs) | `normalize_deployments` | Validates `0..=15` smart contract deployments. |
 | [`validate_sponsor_apps.rs`](./validate_sponsor_apps.rs) | `normalize_sponsor_applications` | Validates `0..=10` distinct sponsor track applications. |
 | [`normalized_sponsor_app.rs`](./normalized_sponsor_app.rs) | `NormalizedSponsorApp` | Validated sponsor application payload passed to persistence. |
+| [`hydrate_awards.rs`](./hydrate_awards.rs) | `load_awards_by_project_ids` | Batch loads winner prize tags grouped by `project_id`. |
+| [`hydrate_sponsor_apps.rs`](./hydrate_sponsor_apps.rs) | `load_enriched_sponsor_apps_by_project_ids` | Batch loads sponsor apps with optional SQL `sponsor_id` scoping. |
+| [`hydrate_tracks.rs`](./hydrate_tracks.rs) | `load_track_summaries_by_ids` | Batch loads track summaries keyed by track UUID. |
+| [`map_public_members.rs`](./map_public_members.rs) | `map_public_team_members` | Converts team member pairs into public DTOs (omits `email`). |
+| [`validate_filter_text.rs`](./validate_filter_text.rs) | `reject_nul_in_project_filters` | Rejects NUL bytes in optional `q` and `chain` filters. |

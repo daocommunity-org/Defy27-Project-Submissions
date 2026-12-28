@@ -89,8 +89,8 @@ Requests exceeding the limit via `Content-Length` on standard routes (or exceedi
 | Global ceiling | `MAX_GLOBAL_BODY_BYTES` | `1 MiB` | All standard (non-media) routes |
 | Bulk import | `MAX_BULK_IMPORT_BODY_BYTES` | `512 KiB` | `POST /api/v1/admin/access/import` |
 | Event settings & project drafts | `MAX_EVENT_BODY_BYTES` | `256 KiB` | `PATCH /api/v1/admin/event`, `POST /api/v1/projects`, `PATCH /api/v1/projects/me` (headroom for rich Markdown JSON) |
-| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/users/me`, `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/projects/me/submit`, `POST /api/v1/admin/tracks`, `PATCH /api/v1/admin/tracks/{track_id}`, `POST /api/v1/admin/tracks/{track_id}/prizes`, `PATCH /api/v1/admin/tracks/{track_id}/prizes/{prize_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
-| Body-less `POST`/`DELETE` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `POST /api/v1/teams/leave`, `DELETE /api/v1/teams/{team_id}`, `DELETE /api/v1/teams/{team_id}/members/{user_id}`, `DELETE /api/v1/admin/tracks/{track_id}`, `DELETE /api/v1/admin/tracks/{track_id}/prizes/{prize_id}` |
+| Standard JSON writes | `MAX_JSON_BODY_BYTES` | `64 KiB` | `PATCH /api/v1/users/me`, `POST /api/v1/teams`, `POST /api/v1/teams/join`, `PATCH /api/v1/teams/{team_id}`, `POST /api/v1/projects/me/submit`, `POST /api/v1/admin/projects/{project_id}/awards`, `POST /api/v1/admin/projects/{project_id}/disqualify`, `POST /api/v1/admin/projects/{project_id}/reinstate`, `POST /api/v1/admin/tracks`, `PATCH /api/v1/admin/tracks/{track_id}`, `POST /api/v1/admin/tracks/{track_id}/prizes`, `PATCH /api/v1/admin/tracks/{track_id}/prizes/{prize_id}`, `POST /api/v1/admin/sponsors`, `PATCH /api/v1/admin/sponsors/{sponsor_id}`, `POST /api/v1/admin/access`, `PATCH /api/v1/admin/access/{access_id}`, `PATCH /api/v1/admin/access/{access_id}/email`, `POST /api/v1/admin/access/{access_id}/revoke`, `POST /api/v1/admin/access/{access_id}/restore` |
+| Body-less `POST`/`DELETE` actions | `MAX_EMPTY_POST_BODY_BYTES` | `4 KiB` | `POST /api/v1/auth/logout`, `POST /api/v1/auth/logout-all`, `POST /api/v1/teams/leave`, `DELETE /api/v1/teams/{team_id}`, `DELETE /api/v1/teams/{team_id}/members/{user_id}`, `DELETE /api/v1/admin/projects/{project_id}/awards/{prize_id}`, `DELETE /api/v1/admin/tracks/{track_id}`, `DELETE /api/v1/admin/tracks/{track_id}/prizes/{prize_id}` |
 
 ### Per-Field Validation Caps
 
@@ -509,6 +509,85 @@ All responses include `Cache-Control: no-store`. `PARTICIPANT` only; writes requ
 - **Body**: `{ "expectedRevision": 5 }`
 - **Behavior**: Enforces team size (`minTeamSize..=maxTeamSize`), verifies all tracks still exist with matching kinds, enforces all required fields across Steps 1–5, and transitions `DRAFT -> SUBMITTED`.
 - **Response**: `200 OK` `ProjectDetailDto`, `403`, `404`, `409` (already submitted / stale revision), or `422`.
+
+---
+
+### Sponsor Portal (`/api/v1/sponsor`)
+
+All responses include `Cache-Control: no-store`. `SPONSOR` role only. Accessible immediately once any project is `SUBMITTED` (no waiting for `endAt` or `showcaseReleaseAt`).
+
+#### `GET /api/v1/sponsor/projects`
+
+- **Access**: `SPONSOR`
+- **Query Params**: `page` (default `1`), `limit` (`1..=100`, default `25`), `appliedToUs` (`true|false`), `trackId` (must belong to caller's sponsor org -> `403` otherwise), `mainTrackId` (UUID), `chain` (`<= 60` chars, case-insensitive), `q` (`<= 200` chars)
+- **Behavior**: Returns **all** `SUBMITTED` projects; `mySponsorApplications` is filtered in SQL strictly to tracks owned by the caller's sponsor organization (`[]` if the project did not apply to this sponsor). Omits member emails and competitor applications/feedback.
+- **Response**: `200 OK` paginated `ListSponsorProjectsResponse`.
+
+#### `GET /api/v1/sponsor/projects/{project_id}`
+
+- **Access**: `SPONSOR`
+- **Response**: `200 OK` `SponsorProjectDetailDto` (all submitted fields, public team members without emails, public winner awards, and caller-org-only `mySponsorApplications`), or `404` for missing/`DRAFT`/`DISQUALIFIED`.
+
+---
+
+### Admin & OC — Projects & Winner Awards (`/api/v1/admin/projects`)
+
+All responses include `Cache-Control: no-store`.
+
+#### `GET /api/v1/admin/projects`
+
+- **Access**: `OC`, root `ADMIN`
+- **Query Params**: `page`, `limit`, `status` (`DRAFT|SUBMITTED|DISQUALIFIED`), `mainTrackId`, `sponsorTrackId`, `chain` (`<= 60`), `hasAwards` (`true|false`), `q` (`<= 200`)
+- **Response**: `200 OK` paginated `ListAdminProjectsResponse`.
+
+#### `GET /api/v1/admin/projects/{project_id}`
+
+- **Access**: `OC`, root `ADMIN`
+- **Response**: `200 OK` `AdminProjectDetailDto` (team member emails, **all** sponsor applications & feedback, awards, completion checklist, audit columns), or `404`.
+
+#### `POST /api/v1/admin/projects/{project_id}/awards`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: `{ "prizeId": "<uuid>" }`
+- **Behavior**: Locks project and prize `FOR UPDATE`, requires `SUBMITTED` status (`409` otherwise), prevents duplicate `(projectId, prizeId)` (`409`), logs `PROJECT_AWARD_ASSIGNED`.
+- **Response**: `201 Created` `ProjectAwardDto`, `403`, `404`, or `409`.
+
+#### `DELETE /api/v1/admin/projects/{project_id}/awards/{prize_id}`
+
+- **Access**: Root `ADMIN` only + CSRF (`4 KiB` body limit)
+- **Response**: `204 No Content` (logs `PROJECT_AWARD_REMOVED`) or `404`.
+
+#### `POST /api/v1/admin/projects/{project_id}/disqualify`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: `{ "reason": "Plagiarism" }` (`1..=500` chars, trimmed, no `\0`)
+- **Behavior**: Marks `DISQUALIFIED` (hides from sponsor portal & showcase) and logs `PROJECT_DISQUALIFIED`.
+- **Response**: `200 OK` `AdminProjectDetailDto`, `404`, `409` (already disqualified), or `422`.
+
+#### `POST /api/v1/admin/projects/{project_id}/reinstate`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: `{ "reason": "Appeal approved" }` (`1..=500` chars, trimmed, no `\0`)
+- **Behavior**: Clears disqualification and restores `SUBMITTED` (if `submittedAt` is set) or `DRAFT`; logs `PROJECT_REINSTATED`.
+- **Response**: `200 OK` `AdminProjectDetailDto`, `404`, `409` (not disqualified), or `422`.
+
+---
+
+### Public Showcase (`/api/v1/showcase`)
+
+All responses include `Cache-Control: no-store`. Gated by `assert_showcase_open` (`now >= showcaseReleaseAt`; fails closed with `403` when unconfigured or before release).
+
+#### `GET /api/v1/showcase/projects`
+
+- **Access**: Public (after `showcaseReleaseAt`)
+- **Query Params**: `page`, `limit`, `mainTrackId`, `sponsorTrackId`, `chain` (`<= 60`), `winnersOnly` (`true|false`), `q` (`<= 200`)
+- **Response**: `200 OK` paginated `ListShowcaseProjectsResponse` (`SUBMITTED` projects only, with winner prize badges).
+
+#### `GET /api/v1/showcase/projects/{slug}`
+
+- **Access**: Public (after `showcaseReleaseAt`)
+- **Behavior**: Case-insensitive slug lookup. Omits member emails, `joinCode`, private sponsor applications/feedback, disqualification reasons, and audit actor UUIDs.
+- **Response**: `200 OK` `ShowcaseProjectDetailDto`, `403` (showcase not open), or `404` (missing/`DRAFT`/`DISQUALIFIED`).
 
 ---
 
