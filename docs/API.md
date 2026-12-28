@@ -619,7 +619,7 @@ All responses include `Cache-Control: no-store`.
 
 - **Access**: `SPONSOR` (`Cache-Control: no-store`)
 - **Query Params**: `appliedToUs`, `trackId` (own tracks only -> `403` otherwise), `mainTrackId`, `chain`, `q`
-- **Response**: `200 OK` `text/csv; charset=utf-8` (`Content-Disposition: attachment; filename="sponsor-projects.csv"`, `X-Export-Truncated: true|false`), read from a consistent `REPEATABLE READ` snapshot, bounded to `10,000` rows / `16 MiB`, formula-injection neutralized (`'` prefix on `=`, `+`, `-`, `@`, `|`, `\t`, `\r`, `\n`, `\x0B`, `\x0C`, and trimmed/zero-width-stripped formula starters). Multi-track columns prefix entries with `<trackName>: ` so optional fields never misalign. Contains all `SUBMITTED` projects with caller-org-only applications/feedback (no emails, no competitor data).
+- **Response**: `200 OK` `text/csv; charset=utf-8` (`Content-Disposition: attachment; filename="sponsor-projects.csv"`, `X-Export-Truncated: true|false`), read from a consistent `REPEATABLE READ` snapshot, bounded to `10,000` rows / `16 MiB`, formula-injection neutralized (`'` prefix on `=`, `+`, `-`, `@`, `|`, `\t`, `\r`, `\n`, `\x0B`, `\x0C`, and trimmed/zero-width-stripped formula starters). Multi-track columns prefix entries with `<trackName>:` (followed by a space) so optional fields never misalign. Contains all `SUBMITTED` projects with caller-org-only applications/feedback (no emails, no competitor data).
 
 ---
 
