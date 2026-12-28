@@ -17,6 +17,7 @@ pub mod list_prizes_by_track_ids;
 pub mod list_sponsors_by_ids;
 pub mod list_tracks;
 pub mod list_tracks_by_ids;
+pub mod list_tracks_by_sponsor_id;
 pub mod update_prize;
 pub mod update_track;
 
@@ -37,5 +38,6 @@ pub use list_prizes_by_track_ids::list_prizes_by_track_ids;
 pub use list_sponsors_by_ids::list_sponsors_by_ids;
 pub use list_tracks::list_tracks;
 pub use list_tracks_by_ids::list_tracks_by_ids;
+pub use list_tracks_by_sponsor_id::list_tracks_by_sponsor_id;
 pub use update_prize::update_prize;
 pub use update_track::update_track;

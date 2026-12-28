@@ -9,6 +9,7 @@ pub mod projects;
 pub mod root;
 pub mod showcase;
 pub mod sponsor;
+pub mod sponsors;
 pub mod teams;
 pub mod tracks;
 pub mod users;
@@ -30,6 +31,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .nest("/projects", projects::router(state))
         .nest("/showcase", showcase::router())
         .nest("/sponsor", sponsor::router(state))
+        .nest("/sponsors", sponsors::router())
         .nest("/teams", teams::router(state))
         .nest("/tracks", tracks::router())
         .nest("/users", users::router(state))

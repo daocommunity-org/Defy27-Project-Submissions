@@ -154,6 +154,17 @@ src/
 | `POST` | `/api/v1/admin/projects/{project_id}/reinstate` | `reinstate_project_handler` | `200 OK` `AdminProjectDetailDto` (root `ADMIN` only + CSRF + reason + audit log) |
 | `GET` | `/api/v1/showcase/projects` | `list_showcase_projects_handler` | `200 OK` paginated `ListShowcaseProjectsResponse` (public after `showcaseReleaseAt`; `SUBMITTED` + awards) |
 | `GET` | `/api/v1/showcase/projects/{slug}` | `get_showcase_project_handler` | `200 OK` `ShowcaseProjectDetailDto` (public after `showcaseReleaseAt`; no emails/feedback) or `404` |
+| `GET` | `/api/v1/sponsors` | `list_public_sponsors_handler` | `200 OK` paginated `ListPublicSponsorsResponse` (public; omits audit columns) |
+| `GET` | `/api/v1/sponsors/{sponsor_id}` | `get_public_sponsor_handler` | `200 OK` `PublicSponsorDetailDto` (public; sponsor org + `SPONSOR` tracks & prizes) or `404` |
+| `GET` | `/api/v1/sponsor/stats` | `get_sponsor_stats_handler` | `200 OK` `SponsorStatsResponse` (`SPONSOR`; org-scoped submitted counts & avg `feedbackRating`) |
+| `GET` | `/api/v1/sponsor/projects/export` | `export_sponsor_projects_handler` | `200 OK` `text/csv` (`SPONSOR`; submitted projects + own-org apps/feedback, formula-safe) |
+| `GET` | `/api/v1/admin/stats` | `get_admin_stats_handler` | `200 OK` `AdminStatsResponse` (`OC` / `ADMIN`; `oc` allowlist counts omitted for `OC`) |
+| `POST` | `/api/v1/admin/teams/{team_id}/transfer-leader` | `admin_transfer_team_leader_handler` | `200 OK` `AdminTeamDto` (root `ADMIN` + CSRF + reason + audit log; bypasses event window) |
+| `DELETE` | `/api/v1/admin/teams/{team_id}` | `admin_disband_team_handler` | `204 No Content` (root `ADMIN` + CSRF + reason + audit log; cascades team/project) |
+| `POST` | `/api/v1/admin/users/{user_id}/disable` | `disable_user_handler` | `200 OK` `AdminUserStatusDto` (root `ADMIN` + CSRF + reason; revokes all sessions) |
+| `POST` | `/api/v1/admin/users/{user_id}/enable` | `enable_user_handler` | `200 OK` `AdminUserStatusDto` (root `ADMIN` + CSRF + reason; old sessions stay dead) |
+| `GET` | `/api/v1/admin/exports/teams` | `export_teams_handler` | `200 OK` `text/csv` (`OC` / `ADMIN`; teams + members + emails, formula-safe) |
+| `GET` | `/api/v1/admin/exports/projects` | `export_projects_handler` | `200 OK` `text/csv` (`OC` / `ADMIN`; all projects + awards + status, formula-safe) |
 | `GET` | `/api/v1/tracks` | `list_tracks_handler` | `200 OK` paginated `ListTracksResponse` (public, `Cache-Control: no-store`) |
 | `GET` | `/api/v1/tracks/{track_id}` | `get_track_handler` | `200 OK` `TrackDto` (public, `Cache-Control: no-store`) or `404` |
 | `POST` | `/api/v1/admin/tracks` | `create_track_handler` | `201 Created` `TrackDto` (root `ADMIN` only + CSRF + audit log) |

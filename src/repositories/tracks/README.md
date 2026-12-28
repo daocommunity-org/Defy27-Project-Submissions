@@ -19,6 +19,7 @@ One-item/one-function-per-file SeaORM queries and mutations for `tracks` and `tr
 | [`find_prize_by_track_and_name.rs`](./find_prize_by_track_and_name.rs) | `find_prize_by_track_and_name` | Case-insensitive trimmed prize name lookup within a track. |
 | [`list_prizes_by_ids.rs`](./list_prizes_by_ids.rs) | `list_prizes_by_ids` | Batch loads track prizes by UUIDs. |
 | [`list_tracks_by_ids.rs`](./list_tracks_by_ids.rs) | `list_tracks_by_ids` | Batch loads tracks by UUIDs. |
+| [`list_tracks_by_sponsor_id.rs`](./list_tracks_by_sponsor_id.rs) | `list_tracks_by_sponsor_id` | Lists `SPONSOR` tracks owned by a sponsor org. |
 | [`insert_prize.rs`](./insert_prize.rs) | `insert_prize` | Inserts a new track prize row. |
 | [`update_prize.rs`](./update_prize.rs) | `update_prize` | Updates an existing track prize row. |
 | [`delete_prize.rs`](./delete_prize.rs) | `delete_prize` | Deletes a prize scoped to `(track_id, prize_id)`. |

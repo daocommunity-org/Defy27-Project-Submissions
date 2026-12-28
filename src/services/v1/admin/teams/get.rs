@@ -1,5 +1,6 @@
 //! Fetches full detail for a single team (`OC` and root `ADMIN`).
 
+use sea_orm::ConnectionTrait;
 use uuid::Uuid;
 
 use crate::dto::v1::admin::teams::AdminTeamDto;
@@ -14,12 +15,20 @@ const DEFAULT_MAX_TEAM_SIZE: i32 = 6;
 
 /// Returns full team details (including `joinCode`, all member profiles, and audit metadata).
 pub async fn get_admin_team(state: &AppState, team_id: Uuid) -> AppResult<AdminTeamDto> {
-    let team = teams_repo::find_team_by_id(&state.db, team_id)
+    get_admin_team_with_conn(&state.db, team_id).await
+}
+
+/// Fetches full team details using an existing database connection or transaction.
+pub async fn get_admin_team_with_conn<C: ConnectionTrait>(
+    db: &C,
+    team_id: Uuid,
+) -> AppResult<AdminTeamDto> {
+    let team = teams_repo::find_team_by_id(db, team_id)
         .await?
         .ok_or_else(|| AppError::NotFound("team not found".to_string()))?;
 
-    let pairs = teams_repo::list_team_members_with_users(&state.db, &[team.id]).await?;
-    let (event_min_size, event_max_size) = match event_repo::find_event_settings(&state.db).await? {
+    let pairs = teams_repo::list_team_members_with_users(db, &[team.id]).await?;
+    let (event_min_size, event_max_size) = match event_repo::find_event_settings(db).await? {
         Some(s) => (s.min_team_size, s.max_team_size),
         None => (DEFAULT_MIN_TEAM_SIZE, DEFAULT_MAX_TEAM_SIZE),
     };

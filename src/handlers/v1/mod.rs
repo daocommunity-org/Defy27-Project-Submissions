@@ -9,6 +9,7 @@ pub mod projects;
 pub mod root;
 pub mod showcase;
 pub mod sponsor;
+pub mod sponsors;
 pub mod teams;
 pub mod tracks;
 pub mod users;

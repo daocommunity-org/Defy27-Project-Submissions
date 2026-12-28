@@ -7,17 +7,17 @@ use uuid::Uuid;
 
 use crate::models::sessions;
 
-/// Revokes all active sessions for `user_id`.
+/// Revokes all active sessions for `user_id` and returns the affected row count.
 pub async fn revoke_all_user_sessions<C: ConnectionTrait>(
     db: &C,
     user_id: Uuid,
     now: DateTime<FixedOffset>,
-) -> Result<(), DbErr> {
-    sessions::Entity::update_many()
+) -> Result<u64, DbErr> {
+    let result = sessions::Entity::update_many()
         .col_expr(sessions::Column::RevokedAt, Expr::value(Some(now)))
         .filter(sessions::Column::UserId.eq(user_id))
         .filter(sessions::Column::RevokedAt.is_null())
         .exec(db)
         .await?;
-    Ok(())
+    Ok(result.rows_affected)
 }

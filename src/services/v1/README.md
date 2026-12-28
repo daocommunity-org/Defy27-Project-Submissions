@@ -9,7 +9,8 @@ Versioned business logic mirroring `routes/v1/`, `handlers/v1/`, and `dto/v1/`.
 - [`media/`](./media/README.md) — Magic-byte-validated R2/S3 image and video upload service.
 - [`projects/`](./projects/README.md) — Multi-step project draft saving, optimistic concurrency, readiness checks, submission, and shared batch hydration.
 - [`showcase/`](./showcase/README.md) — Public showcase read services gated by `assert_showcase_open`.
-- [`sponsor/`](./sponsor/README.md) — Sponsor portal services with SQL-scoped application isolation.
+- [`sponsor/`](./sponsor/README.md) — Sponsor portal services with SQL-scoped application isolation, stats, and CSV export.
+- [`sponsors/`](./sponsors/README.md) — Public sponsor directory services.
 - [`teams/`](./teams/README.md) — Participant team CRUD, join-code rotation, and leadership transfer services.
 - [`tracks/`](./tracks/README.md) — Public paginated track listing and single-track lookup services.
 - [`users/`](./users/README.md) — Profile reads, self-update (`FOR UPDATE` + audit log), and public-safe lookup services.
