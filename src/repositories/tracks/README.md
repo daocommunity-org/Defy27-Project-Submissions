@@ -24,3 +24,4 @@ One-item/one-function-per-file SeaORM queries and mutations for `tracks` and `tr
 | [`update_prize.rs`](./update_prize.rs) | `update_prize` | Updates an existing track prize row. |
 | [`delete_prize.rs`](./delete_prize.rs) | `delete_prize` | Deletes a prize scoped to `(track_id, prize_id)`. |
 | [`count_prizes_by_track.rs`](./count_prizes_by_track.rs) | `count_prizes_by_track` | Counts prizes attached to a track. |
+| [`lock_track_project_boundary.rs`](./lock_track_project_boundary.rs) | `lock_track_project_boundary` | Acquires the transaction-scoped PostgreSQL advisory lock (`727_005`) serializing `delete_track` against project writes touching tracks. |

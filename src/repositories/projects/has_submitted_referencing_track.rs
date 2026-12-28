@@ -8,8 +8,8 @@ struct ExistsRow {
     has_ref: bool,
 }
 
-/// Returns `true` if any `SUBMITTED` project references `track_id` via
-/// `projects.main_track_id` or `project_sponsor_applications.track_id`.
+/// Returns `true` if any `SUBMITTED` (or previously-submitted `DISQUALIFIED`) project references
+/// `track_id` via `projects.main_track_id` or `project_sponsor_applications.track_id`.
 pub async fn has_submitted_project_referencing_track<C: ConnectionTrait>(
     db: &C,
     track_id: Uuid,
@@ -17,11 +17,16 @@ pub async fn has_submitted_project_referencing_track<C: ConnectionTrait>(
     let stmt = Statement::from_sql_and_values(
         DbBackend::Postgres,
         r"SELECT (
-            EXISTS (SELECT 1 FROM projects p WHERE p.status = 'SUBMITTED' AND p.main_track_id = $1)
+            EXISTS (
+                SELECT 1 FROM projects p
+                WHERE (p.status = 'SUBMITTED' OR (p.status = 'DISQUALIFIED' AND p.submitted_at IS NOT NULL))
+                  AND p.main_track_id = $1
+            )
             OR EXISTS (
                 SELECT 1 FROM project_sponsor_applications psa
                 JOIN projects p ON p.id = psa.project_id
-                WHERE p.status = 'SUBMITTED' AND psa.track_id = $1
+                WHERE (p.status = 'SUBMITTED' OR (p.status = 'DISQUALIFIED' AND p.submitted_at IS NOT NULL))
+                  AND psa.track_id = $1
             )
           ) AS has_ref",
         [track_id.into()],

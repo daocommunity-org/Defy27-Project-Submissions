@@ -34,8 +34,19 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
         .await?
         .ok_or_else(|| AppError::NotFound("you are not a member of any team".to_string()))?;
 
+    // Re-verify membership after locking the team so concurrently kicked members get 404, not 409.
+    let current_member = teams_repo::find_member_by_user_id(&txn, auth.user.id).await?;
+    if !current_member.is_some_and(|m| m.team_id == team.id) {
+        return Err(AppError::NotFound(
+            "you are not a member of any team".to_string(),
+        ));
+    }
+
     let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
-    let has_submitted_project = project.is_some_and(|p| p.status == ProjectStatus::Submitted);
+    let has_submitted_project = project.is_some_and(|p| {
+        p.status == ProjectStatus::Submitted
+            || (p.status == ProjectStatus::Disqualified && p.submitted_at.is_some())
+    });
     let count = teams_repo::count_team_members(&txn, team.id).await?;
     if team.leader_id == auth.user.id {
         if count > 1 {

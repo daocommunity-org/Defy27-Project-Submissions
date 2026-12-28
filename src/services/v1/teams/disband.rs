@@ -33,7 +33,10 @@ pub async fn disband_team(state: &AppState, auth: &AuthContext, team_id: Uuid) -
     }
 
     let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
-    if project.is_some_and(|p| p.status == ProjectStatus::Submitted) {
+    if project.is_some_and(|p| {
+        p.status == ProjectStatus::Submitted
+            || (p.status == ProjectStatus::Disqualified && p.submitted_at.is_some())
+    }) {
         return Err(AppError::Conflict(
             "cannot disband a team after its project has been submitted".to_string(),
         ));

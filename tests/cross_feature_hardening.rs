@@ -562,12 +562,14 @@ fn webp_only_image_mode_accepts_webp_and_rejects_png_and_jpeg() {
     let mut png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR".to_vec();
     png.extend_from_slice(&[0u8; 16]);
     let jpeg = b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00".to_vec();
-    let webp = b"RIFF\x24\x00\x00\x00WEBPVP8 \x18\x00\x00\x00".to_vec();
+    let webp = b"RIFF\x12\x00\x00\x00WEBPVP8 \x06\x00\x00\x00\x00\x00\x00\x00\x00\x00".to_vec();
+    let bad_webp = b"RIFF\x00\x00\x00\x00WEBPVP8 ".to_vec();
 
-    // Default mode accepts all three.
+    // Default mode accepts all three valid formats and rejects forged/truncated WebP.
     assert!(sniff_and_validate_media_with_options(png.clone(), MediaKind::Image, false).is_ok());
     assert!(sniff_and_validate_media_with_options(jpeg.clone(), MediaKind::Image, false).is_ok());
     assert!(sniff_and_validate_media_with_options(webp.clone(), MediaKind::Image, false).is_ok());
+    assert!(sniff_and_validate_media_with_options(bad_webp, MediaKind::Image, false).is_err());
 
     // WebP-only mode accepts WebP and rejects PNG & JPEG.
     let ok = sniff_and_validate_media_with_options(webp, MediaKind::Image, true).unwrap();

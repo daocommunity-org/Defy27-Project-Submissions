@@ -13,12 +13,18 @@ fn sniff_image(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
         Some(("image/png", "png"))
     } else if bytes.len() >= 4 && bytes.starts_with(b"\xFF\xD8\xFF") && bytes[3] >= 0xC0 {
         Some(("image/jpeg", "jpg"))
-    } else if bytes.len() >= 16
-        && &bytes[0..4] == b"RIFF"
-        && &bytes[8..12] == b"WEBP"
-        && matches!(&bytes[12..16], b"VP8 " | b"VP8L" | b"VP8X")
-    {
-        Some(("image/webp", "webp"))
+    } else if bytes.len() >= 16 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        let riff_size = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
+        if riff_size < 8 || riff_size.checked_add(8) != Some(bytes.len()) {
+            return None;
+        }
+        let min_len = match &bytes[12..16] {
+            b"VP8X" => 30,
+            b"VP8 " => 26,
+            b"VP8L" => 25,
+            _ => return None,
+        };
+        (bytes.len() >= min_len).then_some(("image/webp", "webp"))
     } else {
         None
     }
