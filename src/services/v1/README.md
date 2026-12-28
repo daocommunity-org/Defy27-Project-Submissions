@@ -7,6 +7,7 @@ Versioned business logic mirroring `routes/v1/`, `handlers/v1/`, and `dto/v1/`.
 - [`auth/`](./auth/README.md) — Google OAuth start/callback, CSRF rotation, logout, and logout-all.
 - [`event/`](./event/README.md) — Public event settings read service.
 - [`media/`](./media/README.md) — Magic-byte-validated R2/S3 image and video upload service.
+- [`projects/`](./projects/README.md) — Multi-step project draft saving, optimistic concurrency, readiness checks, and submission.
 - [`teams/`](./teams/README.md) — Participant team CRUD, join-code rotation, and leadership transfer services.
 - [`tracks/`](./tracks/README.md) — Public paginated track listing and single-track lookup services.
 - [`users/`](./users/README.md) — Profile reads, self-update (`FOR UPDATE` + audit log), and public-safe lookup services.

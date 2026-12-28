@@ -182,3 +182,12 @@ Creates `track_kind` enum (`MAIN`, `SPONSOR`), `tracks`, and `track_prizes` with
 
 - **`tracks`**: `id` (`uuid` PK), `name` (`1..=120` trimmed, unique `lower(trim(name))`), `kind` (`track_kind`), `sponsor_id` (nullable FK -> `sponsors(id)`), `description` (`<= 2000`), `display_order` (`0..=10000`), `chk_tracks_kind_sponsor` (`MAIN` -> `sponsor_id IS NULL`, `SPONSOR` -> `sponsor_id IS NOT NULL`), and audit columns.
 - **`track_prizes`**: `id` (`uuid` PK), `track_id` (FK -> `tracks(id) ON DELETE CASCADE`), `prize_name` (`1..=120` trimmed, unique per track `lower(trim(prize_name))`), `prize` (`1..=200` trimmed reward string such as `"$5,000"` or `"$2,000 Cloud Credits"`), `description` (`<= 1000`), `display_order` (`0..=10000`), and audit columns.
+
+---
+
+## Migration 6: `m20261228_000006_create_projects_tables`
+
+Creates `project_status` (`DRAFT`, `SUBMITTED`, `DISQUALIFIED`), `deployment_network` (`MAINNET`, `TESTNET`, `LOCALNET`), `projects`, and `project_sponsor_applications` with standard audit columns.
+
+- **`projects`**: `id` (`uuid` PK), `team_id` (`UNIQUE` FK -> `teams(id) ON DELETE CASCADE`), `slug` (unique `lower(slug)`), `status`, `revision` (optimistic concurrency lock), Steps 1–4 fields (`name`, `tagline`, `description`, `how_its_made`, `main_track_id`, URLs, `gallery_images` JSONB, `demo_video_url`, 6-bucket `tech_stack` JSONB, `chains` JSONB, `deployments` JSONB), lifecycle columns (`submitted_at`, `disqualified_at`, `disqualification_reason`), and audit columns.
+- **`project_sponsor_applications`**: `id` (`uuid` PK), `project_id` (FK -> `projects(id) ON DELETE CASCADE`), `track_id` (FK -> `tracks(id) ON DELETE CASCADE`), `UNIQUE (project_id, track_id)`, `integration_explanation`, `code_reference_urls` JSONB, `feedback_rating` (`1..=10`), `feedback_comment`, and audit columns.

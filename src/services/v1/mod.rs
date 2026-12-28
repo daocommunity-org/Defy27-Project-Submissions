@@ -4,6 +4,7 @@ pub mod admin;
 pub mod auth;
 pub mod event;
 pub mod media;
+pub mod projects;
 pub mod teams;
 pub mod tracks;
 pub mod users;

@@ -38,3 +38,39 @@ pub enum TrackKind {
     #[serde(rename = "SPONSOR")]
     Sponsor,
 }
+
+/// Lifecycle state for a team's hackathon project (`project_status` in PostgreSQL).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "project_status")]
+pub enum ProjectStatus {
+    /// Editable working draft hidden from sponsors and public showcase.
+    #[sea_orm(string_value = "DRAFT")]
+    #[serde(rename = "DRAFT")]
+    Draft,
+    /// Submitted project (editable by team until event `end_at`).
+    #[sea_orm(string_value = "SUBMITTED")]
+    #[serde(rename = "SUBMITTED")]
+    Submitted,
+    /// Disqualified by organizers (read-only for team).
+    #[sea_orm(string_value = "DISQUALIFIED")]
+    #[serde(rename = "DISQUALIFIED")]
+    Disqualified,
+}
+
+/// Target blockchain deployment network (`deployment_network` in PostgreSQL).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, DeriveActiveEnum, Serialize, Deserialize)]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "deployment_network")]
+pub enum DeploymentNetwork {
+    /// Production mainnet deployment.
+    #[sea_orm(string_value = "MAINNET")]
+    #[serde(rename = "MAINNET")]
+    Mainnet,
+    /// Public testnet / devnet deployment.
+    #[sea_orm(string_value = "TESTNET")]
+    #[serde(rename = "TESTNET")]
+    Testnet,
+    /// Local node / simulator deployment.
+    #[sea_orm(string_value = "LOCALNET")]
+    #[serde(rename = "LOCALNET")]
+    Localnet,
+}

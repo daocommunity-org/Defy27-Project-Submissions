@@ -8,6 +8,7 @@ Request and response structs for API `v1`.
 - [`auth/`](./auth/README.md) — Auth DTOs (`google_callback_query.rs`, `user_dto.rs`, `me_response.rs`, `csrf_response.rs`).
 - [`event/`](./event/README.md) — Public event DTOs (`EventPhase`, `EventSettingsDto`).
 - [`media/`](./media/README.md) — Media upload DTOs (`MediaUploadResponse`).
+- [`projects/`](./projects/README.md) — Multi-step project draft, deployment, sponsor-application, and submission DTOs.
 - [`teams/`](./teams/README.md) — Participant team DTOs (`TeamMemberDto`, `TeamDetailDto`, `CreateTeamRequest`, `JoinTeamRequest`, `UpdateTeamRequest`).
 - [`tracks/`](./tracks/README.md) — Public track and prize DTOs (`TrackSponsorDto`, `TrackPrizeDto`, `TrackDto`, `ListTracksQuery`, `ListTracksResponse`).
 - [`users/`](./users/README.md) — User profile DTOs (`SponsorSummaryDto`, `MyProfileDto`, `PublicProfileDto`, `UpdateMyProfileRequest`).

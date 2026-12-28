@@ -10,3 +10,4 @@ Database access layer encapsulating SeaORM queries and mutations.
 - [`sponsors/`](./sponsors/README.md) — Simplified sponsor organizations (`sponsors`) repository.
 - [`teams/`](./teams/README.md) — `teams` and `team_members` repository (incl. zero-N+1 batch member loading and OC/Admin search).
 - [`tracks/`](./tracks/README.md) — `tracks` and `track_prizes` repository (incl. zero-N+1 batch sponsor/prize loading and search).
+- [`projects/`](./projects/README.md) — `projects` and `project_sponsor_applications` repository (`FOR UPDATE` locking and replace helpers).

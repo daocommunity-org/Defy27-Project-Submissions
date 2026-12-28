@@ -1,0 +1,314 @@
+//! Multi-step partial project save with optimistic revision locking (`PATCH /api/v1/projects/me`).
+
+use chrono::Utc;
+use sea_orm::{Set, TransactionTrait};
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::dto::v1::projects::{ProjectDetailDto, UpdateProjectRequest};
+use crate::errors::{AppError, AppResult, FieldError};
+use crate::middleware::auth::AuthContext;
+use crate::models::enums::{PlatformRole, ProjectStatus, TrackKind};
+use crate::models::{project_sponsor_applications, projects};
+use crate::repositories::projects as projects_repo;
+use crate::repositories::teams as teams_repo;
+use crate::repositories::tracks as tracks_repo;
+use crate::services::common::audit::record_audit;
+use crate::services::common::auth::reverify_actor_role;
+use crate::services::common::event::assert_event_window_open;
+use crate::services::v1::projects::{
+    build_project_detail, collect_submission_readiness_errors, normalize_deployments,
+    normalize_gallery_images, normalize_sponsor_applications, normalize_tech_stack,
+};
+use crate::state::AppState;
+use crate::utils::validation::{
+    normalize_tag_list, normalize_youtube_url, validate_google_drive_url, validate_https_url,
+    validate_nullable_custom_url, validate_nullable_text,
+};
+
+/// Partially updates the team's project inside the open event window with optimistic concurrency.
+///
+/// Works on `DRAFT` (incomplete fields allowed) and `SUBMITTED` (rolls back if a required field
+/// would become invalid). Rejects `DISQUALIFIED` projects with `403 FORBIDDEN`.
+pub async fn update_my_project(
+    state: &AppState,
+    auth: &AuthContext,
+    req: UpdateProjectRequest,
+) -> AppResult<ProjectDetailDto> {
+    let has_update = req.name.is_some()
+        || req.tagline.is_some()
+        || req.description.is_some()
+        || req.how_its_made.is_some()
+        || req.main_track_id.is_some()
+        || req.source_code_url.is_some()
+        || req.live_demo_url.is_some()
+        || req.pitch_deck_url.is_some()
+        || req.logo_url.is_some()
+        || req.cover_image_url.is_some()
+        || req.gallery_images.is_some()
+        || req.demo_video_url.is_some()
+        || req.tech_stack.is_some()
+        || req.chains.is_some()
+        || req.deployments.is_some()
+        || req.sponsor_applications.is_some();
+
+    if !has_update {
+        return Err(AppError::ValidationFailed {
+            message: "At least one update field must be provided".to_string(),
+            fields: vec![FieldError {
+                path: "__all__".to_string(),
+                code: "empty_update".to_string(),
+                message: "Provide at least one project field to update".to_string(),
+            }],
+        });
+    }
+
+    let mut fields = Vec::new();
+    let next_name = validate_nullable_text(req.name, "name", 80, &mut fields);
+    let next_tagline = validate_nullable_text(req.tagline, "tagline", 140, &mut fields);
+    if let Some(Some(ref t)) = next_tagline
+        && t.contains(['\r', '\n'])
+    {
+        fields.push(FieldError {
+            path: "tagline".to_string(),
+            code: "single_line".to_string(),
+            message: "Tagline must be a single line without newlines".to_string(),
+        });
+    }
+    let next_description =
+        validate_nullable_text(req.description, "description", 20_000, &mut fields);
+    let next_how_its_made =
+        validate_nullable_text(req.how_its_made, "howItsMade", 20_000, &mut fields);
+
+    let next_source_code_url = validate_nullable_custom_url(
+        req.source_code_url,
+        "sourceCodeUrl",
+        validate_https_url,
+        &mut fields,
+    );
+    let next_live_demo_url = validate_nullable_custom_url(
+        req.live_demo_url,
+        "liveDemoUrl",
+        validate_https_url,
+        &mut fields,
+    );
+    let next_pitch_deck_url = validate_nullable_custom_url(
+        req.pitch_deck_url,
+        "pitchDeckUrl",
+        validate_google_drive_url,
+        &mut fields,
+    );
+    let next_logo_url =
+        validate_nullable_custom_url(req.logo_url, "logoUrl", validate_https_url, &mut fields);
+    let next_cover_image_url = validate_nullable_custom_url(
+        req.cover_image_url,
+        "coverImageUrl",
+        validate_https_url,
+        &mut fields,
+    );
+    let next_demo_video_url = validate_nullable_custom_url(
+        req.demo_video_url,
+        "demoVideoUrl",
+        normalize_youtube_url,
+        &mut fields,
+    );
+
+    let next_gallery = req
+        .gallery_images
+        .map(|items| normalize_gallery_images(items, &mut fields));
+    let next_tech_stack = req
+        .tech_stack
+        .map(|stack| normalize_tech_stack(stack, &mut fields));
+    let next_chains = req
+        .chains
+        .map(|chains| normalize_tag_list(chains, "chains", 10, 50, &mut fields));
+    let next_deployments = req
+        .deployments
+        .map(|deps| normalize_deployments(deps, &mut fields));
+    let next_sponsor_apps = req
+        .sponsor_applications
+        .map(|apps| normalize_sponsor_applications(apps, &mut fields));
+
+    if !fields.is_empty() {
+        return Err(AppError::ValidationFailed {
+            message: "Invalid project update payload".to_string(),
+            fields,
+        });
+    }
+
+    let txn = state.db.begin().await?;
+    reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
+    let now = Utc::now().fixed_offset();
+    assert_event_window_open(&txn, now).await?;
+
+    let membership = teams_repo::find_member_by_user_id(&txn, auth.user.id)
+        .await?
+        .ok_or_else(|| AppError::Forbidden("join or create a team first".to_string()))?;
+
+    let team = teams_repo::find_team_by_id_for_update(&txn, membership.team_id)
+        .await?
+        .ok_or_else(|| AppError::Forbidden("join or create a team first".to_string()))?;
+
+    let existing = projects_repo::find_project_by_team_id_for_update(&txn, team.id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("project not found".to_string()))?;
+
+    if existing.status == ProjectStatus::Disqualified {
+        return Err(AppError::Forbidden(
+            "disqualified projects cannot be edited".to_string(),
+        ));
+    }
+    if existing.revision != req.expected_revision {
+        return Err(AppError::Conflict(
+            "project revision conflict; refetch the latest draft and retry".to_string(),
+        ));
+    }
+
+    if let Some(Some(tid)) = req.main_track_id {
+        let track = tracks_repo::find_track_by_id(&txn, tid)
+            .await?
+            .ok_or_else(|| AppError::NotFound("main track not found".to_string()))?;
+        if track.kind != TrackKind::Main {
+            return Err(AppError::ValidationFailed {
+                message: "Invalid main track".to_string(),
+                fields: vec![FieldError {
+                    path: "mainTrackId".to_string(),
+                    code: "wrong_track_kind".to_string(),
+                    message: "mainTrackId must reference a MAIN track".to_string(),
+                }],
+            });
+        }
+    }
+
+    if let Some(ref apps) = next_sponsor_apps {
+        for (idx, app) in apps.iter().enumerate() {
+            let track = tracks_repo::find_track_by_id(&txn, app.track_id)
+                .await?
+                .ok_or_else(|| AppError::NotFound("sponsor track not found".to_string()))?;
+            if track.kind != TrackKind::Sponsor {
+                return Err(AppError::ValidationFailed {
+                    message: "Invalid sponsor track application".to_string(),
+                    fields: vec![FieldError {
+                        path: format!("sponsorApplications[{idx}].trackId"),
+                        code: "wrong_track_kind".to_string(),
+                        message: "Sponsor application trackId must reference a SPONSOR track"
+                            .to_string(),
+                    }],
+                });
+            }
+        }
+    }
+
+    let next_revision = existing.revision + 1;
+    let project_id = existing.id;
+    let mut changed_fields: Vec<&'static str> = Vec::new();
+    let mut active: projects::ActiveModel = existing.into();
+
+    macro_rules! set_field {
+        ($opt:expr, $col:ident, $label:expr) => {
+            if let Some(val) = $opt {
+                active.$col = Set(val);
+                changed_fields.push($label);
+            }
+        };
+    }
+
+    set_field!(next_name, name, "name");
+    set_field!(next_tagline, tagline, "tagline");
+    set_field!(next_description, description, "description");
+    set_field!(next_how_its_made, how_its_made, "howItsMade");
+    set_field!(req.main_track_id, main_track_id, "mainTrackId");
+    set_field!(next_source_code_url, source_code_url, "sourceCodeUrl");
+    set_field!(next_live_demo_url, live_demo_url, "liveDemoUrl");
+    set_field!(next_pitch_deck_url, pitch_deck_url, "pitchDeckUrl");
+    set_field!(next_logo_url, logo_url, "logoUrl");
+    set_field!(next_cover_image_url, cover_image_url, "coverImageUrl");
+    set_field!(next_demo_video_url, demo_video_url, "demoVideoUrl");
+
+    if let Some(gallery) = next_gallery {
+        active.gallery_images = Set(serde_json::to_value(gallery)
+            .map_err(|e| AppError::Internal(format!("failed to serialize gallery: {e}")))?);
+        changed_fields.push("galleryImages");
+    }
+    if let Some(stack) = next_tech_stack {
+        active.tech_stack = Set(serde_json::to_value(stack)
+            .map_err(|e| AppError::Internal(format!("failed to serialize tech stack: {e}")))?);
+        changed_fields.push("techStack");
+    }
+    if let Some(chains) = next_chains {
+        active.chains = Set(serde_json::to_value(chains)
+            .map_err(|e| AppError::Internal(format!("failed to serialize chains: {e}")))?);
+        changed_fields.push("chains");
+    }
+    if let Some(deployments) = next_deployments {
+        active.deployments = Set(serde_json::to_value(deployments)
+            .map_err(|e| AppError::Internal(format!("failed to serialize deployments: {e}")))?);
+        changed_fields.push("deployments");
+    }
+
+    active.revision = Set(next_revision);
+    active.updated_at = Set(now);
+    active.updated_by = Set(Some(auth.user.id));
+
+    let updated = projects_repo::update_project(&txn, active).await?;
+
+    let final_apps = if let Some(apps) = next_sponsor_apps {
+        changed_fields.push("sponsorApplications");
+        projects_repo::delete_project_sponsor_applications(&txn, project_id).await?;
+        let mut saved = Vec::with_capacity(apps.len());
+        for app in apps {
+            let urls_json = serde_json::to_value(&app.code_reference_urls)
+                .map_err(|e| AppError::Internal(format!("failed to serialize code URLs: {e}")))?;
+            let row = projects_repo::insert_project_sponsor_application(
+                &txn,
+                project_sponsor_applications::ActiveModel {
+                    id: Set(Uuid::new_v4()),
+                    project_id: Set(project_id),
+                    track_id: Set(app.track_id),
+                    integration_explanation: Set(app.integration_explanation),
+                    code_reference_urls: Set(urls_json),
+                    feedback_rating: Set(app.feedback_rating),
+                    feedback_comment: Set(app.feedback_comment),
+                    created_at: Set(now),
+                    created_by: Set(auth.user.id),
+                    updated_at: Set(now),
+                    updated_by: Set(None),
+                },
+            )
+            .await?;
+            saved.push(row);
+        }
+        saved
+    } else {
+        projects_repo::list_project_sponsor_applications(&txn, project_id).await?
+    };
+
+    // Submitted projects must remain valid across edits (returning Err rolls back the transaction).
+    if updated.status == ProjectStatus::Submitted {
+        let missing = collect_submission_readiness_errors(&updated, &final_apps);
+        if !missing.is_empty() {
+            return Err(AppError::ValidationFailed {
+                message: "Submitted project must keep all required fields valid".to_string(),
+                fields: missing,
+            });
+        }
+    }
+
+    record_audit(
+        &txn,
+        Some(auth.user.id),
+        "PROJECT_UPDATED",
+        "projects",
+        Some(updated.id),
+        None,
+        json!({
+            "teamId": updated.team_id,
+            "revision": updated.revision,
+            "changedFields": changed_fields,
+        }),
+    )
+    .await?;
+
+    txn.commit().await?;
+    Ok(build_project_detail(updated, final_apps))
+}
