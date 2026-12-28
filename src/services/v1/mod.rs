@@ -7,6 +7,7 @@ pub mod media;
 pub mod projects;
 pub mod showcase;
 pub mod sponsor;
+pub mod sponsors;
 pub mod teams;
 pub mod tracks;
 pub mod users;

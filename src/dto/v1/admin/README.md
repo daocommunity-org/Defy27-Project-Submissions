@@ -4,8 +4,11 @@ Request and response DTOs for `/api/v1/admin/sponsors`, `/api/v1/admin/access`, 
 
 ## Contents
 
-- [`mod.rs`](./mod.rs) — Lean re-exports (`access`, `event`, `projects`, `sponsors`, `teams`, `tracks`).
+- [`mod.rs`](./mod.rs) — Lean re-exports (`access`, `event`, `exports`, `projects`, `sponsors`, `stats`, `teams`, `tracks`, `users`).
 - [`event/`](./event/README.md) — `AdminEventSettingsDto`, `UpdateEventSettingsRequest`.
+- [`exports/`](./exports/README.md) — `ExportTeamsQuery`, `ExportProjectsQuery`.
+- [`stats/`](./stats/README.md) — `AdminStatsResponse`, `AllowlistStatsDto`, `RoleAllowlistStatsDto`, `TeamStatsDto`, `ProjectStatsDto`, `TrackProjectCountDto`.
+- [`users/`](./users/README.md) — `AdminUserStatusDto`.
 - [`projects/`](./projects/README.md) — `AdminProjectSummaryDto`, `AdminProjectDetailDto`, `ListAdminProjectsQuery`, `ListAdminProjectsResponse`, `AwardProjectRequest`.
 - [`teams/`](./teams/README.md) — `AdminTeamDto`, `ListAdminTeamsQuery`, `ListAdminTeamsResponse`.
 - [`tracks/`](./tracks/README.md) — `CreateTrackRequest`, `UpdateTrackRequest`, `CreateTrackPrizeRequest`, `UpdateTrackPrizeRequest`.

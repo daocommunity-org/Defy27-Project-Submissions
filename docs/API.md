@@ -591,6 +591,88 @@ All responses include `Cache-Control: no-store`. Gated by `assert_showcase_open`
 
 ---
 
+### Public Sponsor Directory (`/api/v1/sponsors`)
+
+All responses include `Cache-Control: no-store`.
+
+#### `GET /api/v1/sponsors`
+
+- **Access**: Public
+- **Query Params**: `q` (`<= 200`, escaped `ILIKE`), `page` (default `1`), `limit` (`1..=100`, default `25`)
+- **Response**: `200 OK` paginated `ListPublicSponsorsResponse` (`id`, `name`, `logoUrl`, `description`, `websiteUrl`; omits audit columns).
+
+#### `GET /api/v1/sponsors/{sponsor_id}`
+
+- **Access**: Public
+- **Response**: `200 OK` `PublicSponsorDetailDto` (sponsor fields + its `SPONSOR` tracks & ordered prizes), `400`, or `404`.
+
+---
+
+### Sponsor Analytics & Export (`/api/v1/sponsor/stats`, `/api/v1/sponsor/projects/export`)
+
+#### `GET /api/v1/sponsor/stats`
+
+- **Access**: `SPONSOR` (`Cache-Control: no-store`)
+- **Response**: `200 OK` `SponsorStatsResponse` (`totalSubmittedProjects`, `appliedToUsCount`, per-track `submittedApplicantCount`, `ratedCount`, and `averageFeedbackRating` over `SUBMITTED` projects only).
+
+#### `GET /api/v1/sponsor/projects/export`
+
+- **Access**: `SPONSOR` (`Cache-Control: no-store`)
+- **Query Params**: `appliedToUs`, `trackId` (own tracks only -> `403` otherwise), `mainTrackId`, `chain`, `q`
+- **Response**: `200 OK` `text/csv; charset=utf-8` (`Content-Disposition: attachment; filename="sponsor-projects.csv"`), bounded to `10,000` rows, formula-injection neutralized (`'` prefix on `=`, `+`, `-`, `@`, `\t`, `\r` and trimmed formula starters). Contains all `SUBMITTED` projects with caller-org-only applications/feedback (no emails, no competitor data).
+
+---
+
+### Organizer Dashboard, Emergency Overrides & Exports (`/api/v1/admin/*`)
+
+All responses include `Cache-Control: no-store`.
+
+#### `GET /api/v1/admin/stats`
+
+- **Access**: `OC`, root `ADMIN`
+- **Response**: `200 OK` `AdminStatsResponse` (`allowlist`, `teams`, `projects` incl. `totalAwards` and `byTrack`). For `OC`, `allowlist.oc` is omitted and `OC` rows are excluded from totals.
+
+#### `POST /api/v1/admin/teams/{team_id}/transfer-leader`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit; bypasses event window)
+- **Body**: `{ "newLeaderId": "<uuid>", "reason": "Leader unreachable" }` (`reason`: `1..=500` chars)
+- **Response**: `200 OK` `AdminTeamDto` (logs `ADMIN_TEAM_LEADER_TRANSFERRED`), `404`, `409`, or `422`.
+
+#### `DELETE /api/v1/admin/teams/{team_id}`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit; bypasses event window)
+- **Body**: `{ "reason": "Duplicate team" }` (`1..=500` chars)
+- **Behavior**: Cascades memberships, project, sponsor applications, and awards; logs `ADMIN_TEAM_DISBANDED`.
+- **Response**: `204 No Content`, `404`, or `422`.
+
+#### `POST /api/v1/admin/users/{user_id}/disable`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: `{ "reason": "Abuse report" }` (`1..=500` chars)
+- **Behavior**: Sets `users.disabled_at`, immediately revokes all active sessions, blocks self/root `ADMIN` (`409`), logs `USER_DISABLED`.
+- **Response**: `200 OK` `AdminUserStatusDto`, `404`, `409`, or `422`.
+
+#### `POST /api/v1/admin/users/{user_id}/enable`
+
+- **Access**: Root `ADMIN` only + CSRF (`64 KiB` body limit)
+- **Body**: `{ "reason": "Resolved" }` (`1..=500` chars)
+- **Behavior**: Clears `users.disabled_at` (previously revoked sessions remain dead), logs `USER_ENABLED`.
+- **Response**: `200 OK` `AdminUserStatusDto`, `404`, `409`, or `422`.
+
+#### `GET /api/v1/admin/exports/teams`
+
+- **Access**: `OC`, root `ADMIN`
+- **Query Params**: `q`, `minMembers`, `maxMembers`, `validSize`
+- **Response**: `200 OK` `text/csv; charset=utf-8` (`teams.csv`), bounded to `10,000` rows, formula-injection neutralized.
+
+#### `GET /api/v1/admin/exports/projects`
+
+- **Access**: `OC`, root `ADMIN`
+- **Query Params**: `status`, `mainTrackId`, `sponsorTrackId`, `chain`, `hasAwards`, `q`
+- **Response**: `200 OK` `text/csv; charset=utf-8` (`projects.csv`), bounded to `10,000` rows, formula-injection neutralized.
+
+---
+
 ## Offline CLI
 
 ```bash
