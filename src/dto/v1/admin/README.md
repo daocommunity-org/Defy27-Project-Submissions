@@ -4,8 +4,9 @@ Request and response DTOs for `/api/v1/admin/sponsors`, `/api/v1/admin/access`, 
 
 ## Contents
 
-- [`mod.rs`](./mod.rs) — Lean re-exports (`access`, `event`, `sponsors`, `teams`, `tracks`).
+- [`mod.rs`](./mod.rs) — Lean re-exports (`access`, `event`, `projects`, `sponsors`, `teams`, `tracks`).
 - [`event/`](./event/README.md) — `AdminEventSettingsDto`, `UpdateEventSettingsRequest`.
+- [`projects/`](./projects/README.md) — `AdminProjectSummaryDto`, `AdminProjectDetailDto`, `ListAdminProjectsQuery`, `ListAdminProjectsResponse`, `AwardProjectRequest`.
 - [`teams/`](./teams/README.md) — `AdminTeamDto`, `ListAdminTeamsQuery`, `ListAdminTeamsResponse`.
 - [`tracks/`](./tracks/README.md) — `CreateTrackRequest`, `UpdateTrackRequest`, `CreateTrackPrizeRequest`, `UpdateTrackPrizeRequest`.
 - [`sponsors/`](./sponsors/README.md) — `SponsorDto`, `ListSponsorsQuery`, `ListSponsorsResponse`, `CreateSponsorRequest`, `UpdateSponsorRequest`.

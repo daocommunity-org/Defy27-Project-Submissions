@@ -2,6 +2,7 @@
 
 pub mod admin_filter;
 pub mod count_members;
+pub mod count_members_by_team_ids;
 pub mod delete_member;
 pub mod delete_team;
 pub mod find_member_by_user_id;
@@ -18,6 +19,7 @@ pub mod update_team;
 
 pub use admin_filter::AdminTeamFilter;
 pub use count_members::count_team_members;
+pub use count_members_by_team_ids::count_members_by_team_ids;
 pub use delete_member::delete_team_member;
 pub use delete_team::delete_team;
 pub use find_member_by_user_id::find_member_by_user_id;

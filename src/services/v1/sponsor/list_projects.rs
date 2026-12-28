@@ -47,6 +47,7 @@ pub async fn list_sponsor_projects(
         status: Some(ProjectStatus::Submitted),
         main_track_id: query.main_track_id,
         sponsor_track_id: query.track_id,
+        awarded_track_id: None,
         applied_to_sponsor_id: query.applied_to_us.map(|v| (sponsor_id, v)),
         chain: query.chain,
         has_awards: None,

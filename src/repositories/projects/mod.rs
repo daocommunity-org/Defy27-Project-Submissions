@@ -1,5 +1,6 @@
 //! Repository functions for `projects`, `project_sponsor_applications`, and `project_awards`.
 
+pub mod count_sponsor_apps_by_project_ids;
 pub mod delete_award;
 pub mod delete_sponsor_app;
 pub mod delete_sponsor_apps;
@@ -19,6 +20,7 @@ pub mod list_sponsor_apps_by_project_ids;
 pub mod update_project;
 pub mod update_sponsor_app;
 
+pub use count_sponsor_apps_by_project_ids::count_sponsor_apps_by_project_ids;
 pub use delete_award::delete_project_award;
 pub use delete_sponsor_app::delete_project_sponsor_application_by_id;
 pub use delete_sponsor_apps::delete_project_sponsor_applications;

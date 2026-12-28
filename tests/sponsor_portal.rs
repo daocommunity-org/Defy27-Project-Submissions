@@ -440,6 +440,11 @@ async fn sponsor_sees_all_submitted_projects_but_only_own_org_applications_and_f
     );
     assert!(!body.contains(&secret_b_comment));
     assert!(!body.contains(&secret_b_explain));
+    assert!(!body.contains("blob/main/b.rs"));
+    assert!(!body.contains("onlyb.rs"));
+    assert!(!body.contains(&track_b.id.to_string()));
+    assert!(!body.contains(&sponsor_b.sponsor.as_ref().unwrap().id.to_string()));
+    assert!(!body.contains(&track_b.name));
     assert!(!body.contains("ONLY_B_COMMENT"));
     assert!(!body.contains(&p1_user.user.email));
 
@@ -530,10 +535,9 @@ async fn sponsor_sees_all_submitted_projects_but_only_own_org_applications_and_f
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(
-        common::parse_json(&body)["items"].as_array().unwrap().len(),
-        1
-    );
+    let applied_only = common::parse_json(&body);
+    assert_eq!(applied_only["items"].as_array().unwrap().len(), 1);
+    assert_eq!(applied_only["items"][0]["id"], proj_both.id.to_string());
 
     let (status, _, body) = common::send(
         app.clone(),
@@ -558,10 +562,9 @@ async fn sponsor_sees_all_submitted_projects_but_only_own_org_applications_and_f
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(
-        common::parse_json(&body)["items"].as_array().unwrap().len(),
-        1
-    );
+    let eth_only = common::parse_json(&body);
+    assert_eq!(eth_only["items"].as_array().unwrap().len(), 1);
+    assert_eq!(eth_only["items"][0]["id"], proj_only_b.id.to_string());
 
     let (status, _, body) = common::send(
         app.clone(),
@@ -572,21 +575,22 @@ async fn sponsor_sees_all_submitted_projects_but_only_own_org_applications_and_f
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(
-        common::parse_json(&body)["items"].as_array().unwrap().len(),
-        1
-    );
+    let track_a_only = common::parse_json(&body);
+    assert_eq!(track_a_only["items"].as_array().unwrap().len(), 1);
+    assert_eq!(track_a_only["items"][0]["id"], proj_both.id.to_string());
 
-    // 5. Cross-sponsor trackId filter is FORBIDDEN (prevents enumerating competitor applicants).
-    let (status, _, _) = common::send(
-        app.clone(),
-        authed_get(
-            &format!("/api/v1/sponsor/projects?trackId={}", track_b.id),
-            &sponsor_a.session_token,
-        ),
-    )
-    .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
+    // 5. Cross-sponsor, MAIN, and nonexistent trackId filters all return 403.
+    for bad_track_id in [track_b.id, main_track.id, Uuid::new_v4()] {
+        let (status, _, _) = common::send(
+            app.clone(),
+            authed_get(
+                &format!("/api/v1/sponsor/projects?trackId={bad_track_id}"),
+                &sponsor_a.session_token,
+            ),
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
 
     // 6. DRAFT & DISQUALIFIED return 404.
     let (status, _, _) = common::send(
@@ -609,7 +613,7 @@ async fn sponsor_sees_all_submitted_projects_but_only_own_org_applications_and_f
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
-    // 7. RBAC: unauthenticated 401, PARTICIPANT/OC/ADMIN 403.
+    // 7. RBAC: unauthenticated 401, PARTICIPANT/OC 403 (and ADMIN 403 checked below).
     let (status, _, _) = common::send(
         app.clone(),
         Request::builder()
@@ -627,6 +631,48 @@ async fn sponsor_sees_all_submitted_projects_but_only_own_org_applications_and_f
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // NUL byte & invalid pagination rejected with 422.
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_get(
+            "/api/v1/sponsor/projects?q=abc%00def",
+            &sponsor_a.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_get(
+            "/api/v1/sponsor/projects?limit=101",
+            &sponsor_a.session_token,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // LIKE wildcard escaping: literal '%' matches nothing (not everything).
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_get("/api/v1/sponsor/projects?q=%25", &sponsor_a.session_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        common::parse_json(&body)["items"].as_array().unwrap().len(),
+        0
+    );
+
+    let admin_user = common::TestAdminSession::create(&db, &config.database_url).await;
+    let (status, _, _) = common::send(
+        app.clone(),
+        authed_get("/api/v1/sponsor/projects", &admin_user.session_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    admin_user.cleanup(&db).await;
 
     let oc_user = common::TestUserSession::create(&db, PlatformRole::Oc).await;
     let (status, _, _) = common::send(

@@ -6,6 +6,7 @@ SeaORM queries, row locks, and batch member loading for `teams` and `team_member
 | :--- | :--- | :--- |
 | [`admin_filter.rs`](./admin_filter.rs) | `AdminTeamFilter` | Filter struct for OC/Admin paginated team listings |
 | [`count_members.rs`](./count_members.rs) | `count_team_members` | Counts members in a team |
+| [`count_members_by_team_ids.rs`](./count_members_by_team_ids.rs) | `count_members_by_team_ids` | Batch counts team members with SQL `GROUP BY` |
 | [`delete_member.rs`](./delete_member.rs) | `delete_team_member` | Removes a single member from a team |
 | [`delete_team.rs`](./delete_team.rs) | `delete_team` | Deletes a team (cascades `team_members`) |
 | [`find_member_by_user_id.rs`](./find_member_by_user_id.rs) | `find_member_by_user_id` | Looks up a user's team membership |

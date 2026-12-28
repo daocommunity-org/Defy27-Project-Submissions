@@ -380,7 +380,7 @@ async fn showcase_gates_before_release_filters_winners_and_omits_private_fields(
     );
     assert_eq!(winners["items"][0]["awards"][0]["prize"], "$7,500");
 
-    // 5. Case-insensitive slug detail view omits all private data.
+    // 5. Case-insensitive slug detail view omits all private data and metadata keys.
     let (status, _, body) = common::send(
         app.clone(),
         public_get(&format!(
@@ -399,11 +399,61 @@ async fn showcase_gates_before_release_filters_winners_and_omits_private_fields(
 
     let detail = common::parse_json(&body);
     assert!(detail["members"][0].get("email").is_none());
+    assert!(detail.get("createdBy").is_none());
+    assert!(detail.get("updatedBy").is_none());
+    assert!(detail.get("disqualifiedAt").is_none());
+    assert!(detail.get("disqualificationReason").is_none());
     assert_eq!(detail["awards"].as_array().unwrap().len(), 1);
     assert_eq!(
         detail["awards"][0]["sponsorName"],
         sponsor.sponsor.as_ref().unwrap().name
     );
+
+    // 5b. sponsorTrackId filter matches ONLY awarded projects in that track (never non-winning applicants).
+    project_sponsor_applications::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        project_id: Set(_sub_proj.id),
+        track_id: Set(sponsor_track.id),
+        integration_explanation: Set(Some("NON_WINNING_PRIVATE_PITCH".to_string())),
+        code_reference_urls: Set(json!(["https://github.com/org/repo/blob/main/nw.rs"])),
+        feedback_rating: Set(Some(5)),
+        feedback_comment: Set(Some("NON_WINNING_COMMENT".to_string())),
+        created_at: Set(now),
+        created_by: Set(p_sub.user.id),
+        updated_at: Set(now),
+        updated_by: Set(None),
+    }
+    .insert(&db)
+    .await
+    .unwrap();
+
+    let (status, _, body) = common::send(
+        app.clone(),
+        public_get(&format!(
+            "/api/v1/showcase/projects?sponsorTrackId={}",
+            sponsor_track.id
+        )),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    let sp_filtered = common::parse_json(&body);
+    assert_eq!(sp_filtered["items"].as_array().unwrap().len(), 1);
+    assert_eq!(sp_filtered["items"][0]["id"], win_proj.id.to_string());
+
+    // Malformed slugs return 404 safely.
+    let (status, _, _) = common::send(
+        app.clone(),
+        public_get("/api/v1/showcase/projects/bad%00slug"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let long_slug = "a".repeat(121);
+    let (status, _, _) = common::send(
+        app.clone(),
+        public_get(&format!("/api/v1/showcase/projects/{long_slug}")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 
     // 6. DRAFT & DISQUALIFIED slugs return 404.
     let (status, _, _) = common::send(

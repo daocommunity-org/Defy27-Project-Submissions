@@ -18,6 +18,7 @@ SeaORM entity models for `project_submission`.
 - [`track_prizes.rs`](./track_prizes.rs) — `track_prizes` table entity (`track_id`, `prize_name`, `prize`, `description`, `display_order`, and audit columns).
 - [`projects.rs`](./projects.rs) — `projects` table entity (multi-step draft, `revision`, JSONB media/tech-stack/deployments, lifecycle, and audit columns).
 - [`project_sponsor_applications.rs`](./project_sponsor_applications.rs) — `project_sponsor_applications` table entity (integration pitch, code reference URLs, rating `1..=10`, comment, and audit columns).
+- [`project_awards.rs`](./project_awards.rs) — `project_awards` join table entity linking awarded `projects` to `track_prizes` with audit columns.
 - [`audit_logs.rs`](./audit_logs.rs) — `audit_logs` append-only administrative/security audit trail entity.
 - [`oauth_login_attempts.rs`](./oauth_login_attempts.rs) — `oauth_login_attempts` table entity.
 - [`sessions.rs`](./sessions.rs) — `sessions` table entity.

@@ -14,10 +14,12 @@ use crate::models::projects;
 use crate::repositories::projects as projects_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
-use crate::services::v1::admin::projects::get_admin_project;
+use crate::services::v1::admin::projects::get_admin_project_with_conn;
 use crate::state::AppState;
 
 /// Clears disqualification state and restores status to `SUBMITTED` (if `submitted_at` is set) or `DRAFT`.
+///
+/// Lock serialization relies on `reverify_actor_role` locking the singleton `admin_login_allowlist` row.
 pub async fn reinstate_project(
     state: &AppState,
     auth: &AuthContext,
@@ -36,7 +38,6 @@ pub async fn reinstate_project(
         });
     }
 
-    let now = Utc::now().fixed_offset();
     let txn = state.db.begin().await?;
 
     reverify_actor_role(&txn, auth, &[PlatformRole::Admin]).await?;
@@ -50,6 +51,8 @@ pub async fn reinstate_project(
             "project is not disqualified".to_string(),
         ));
     }
+
+    let now = Utc::now().fixed_offset();
 
     let restored_status = if target.submitted_at.is_some() {
         ProjectStatus::Submitted
@@ -79,6 +82,7 @@ pub async fn reinstate_project(
     )
     .await?;
 
+    let detail = get_admin_project_with_conn(&txn, project_id).await?;
     txn.commit().await?;
-    get_admin_project(state, project_id).await
+    Ok(detail)
 }

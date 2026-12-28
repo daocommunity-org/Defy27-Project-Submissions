@@ -34,6 +34,13 @@ pub async fn list_projects<C: ConnectionTrait>(
         ));
     }
 
+    if let Some(awarded_track_id) = filter.awarded_track_id {
+        query = query.filter(Expr::cust_with_values(
+            "EXISTS (SELECT 1 FROM project_awards pa JOIN track_prizes tp ON tp.id = pa.prize_id WHERE pa.project_id = projects.id AND tp.track_id = $1)",
+            [awarded_track_id],
+        ));
+    }
+
     if let Some((sponsor_id, applied)) = filter.applied_to_sponsor_id {
         let sql = if applied {
             "EXISTS (SELECT 1 FROM project_sponsor_applications psa JOIN tracks t ON t.id = psa.track_id WHERE psa.project_id = projects.id AND t.sponsor_id = $1)"
