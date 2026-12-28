@@ -40,7 +40,7 @@ pub async fn get_sponsor_overview_row<C: ConnectionTrait>(
              FROM projects p
              JOIN project_sponsor_applications psa ON psa.project_id = p.id
              JOIN tracks t ON t.id = psa.track_id
-             WHERE p.status = 'SUBMITTED' AND t.sponsor_id = $1) AS applied_to_us_count",
+             WHERE p.status = 'SUBMITTED' AND t.kind = 'SPONSOR' AND t.sponsor_id = $1) AS applied_to_us_count",
         [sponsor_id.into()],
     );
 

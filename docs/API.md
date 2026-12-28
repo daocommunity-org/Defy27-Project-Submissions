@@ -619,7 +619,7 @@ All responses include `Cache-Control: no-store`.
 
 - **Access**: `SPONSOR` (`Cache-Control: no-store`)
 - **Query Params**: `appliedToUs`, `trackId` (own tracks only -> `403` otherwise), `mainTrackId`, `chain`, `q`
-- **Response**: `200 OK` `text/csv; charset=utf-8` (`Content-Disposition: attachment; filename="sponsor-projects.csv"`), bounded to `10,000` rows, formula-injection neutralized (`'` prefix on `=`, `+`, `-`, `@`, `\t`, `\r` and trimmed formula starters). Contains all `SUBMITTED` projects with caller-org-only applications/feedback (no emails, no competitor data).
+- **Response**: `200 OK` `text/csv; charset=utf-8` (`Content-Disposition: attachment; filename="sponsor-projects.csv"`, `X-Export-Truncated: true|false`), read from a consistent `REPEATABLE READ` snapshot, bounded to `10,000` rows / `16 MiB`, formula-injection neutralized (`'` prefix on `=`, `+`, `-`, `@`, `|`, `\t`, `\r`, `\n`, `\x0B`, `\x0C`, and trimmed/zero-width-stripped formula starters). Multi-track columns prefix entries with `<trackName>: ` so optional fields never misalign. Contains all `SUBMITTED` projects with caller-org-only applications/feedback (no emails, no competitor data).
 
 ---
 
@@ -630,7 +630,7 @@ All responses include `Cache-Control: no-store`.
 #### `GET /api/v1/admin/stats`
 
 - **Access**: `OC`, root `ADMIN`
-- **Response**: `200 OK` `AdminStatsResponse` (`allowlist`, `teams`, `projects` incl. `totalAwards` and `byTrack`). For `OC`, `allowlist.oc` is omitted and `OC` rows are excluded from totals.
+- **Response**: `200 OK` `AdminStatsResponse` (`allowlist`, `teams`, `projects` incl. `totalAwards` — which includes preserved awards on disqualified projects — and `byTrack`). For `OC`, `allowlist.oc` is omitted and `OC` rows are excluded from totals in SQL.
 
 #### `POST /api/v1/admin/teams/{team_id}/transfer-leader`
 
@@ -663,13 +663,13 @@ All responses include `Cache-Control: no-store`.
 
 - **Access**: `OC`, root `ADMIN`
 - **Query Params**: `q`, `minMembers`, `maxMembers`, `validSize`
-- **Response**: `200 OK` `text/csv; charset=utf-8` (`teams.csv`), bounded to `10,000` rows, formula-injection neutralized.
+- **Response**: `200 OK` `text/csv; charset=utf-8` (`teams.csv`, `X-Export-Truncated: true|false`), read from a `REPEATABLE READ` snapshot, bounded to `10,000` rows / `16 MiB`, formula-injection neutralized.
 
 #### `GET /api/v1/admin/exports/projects`
 
 - **Access**: `OC`, root `ADMIN`
 - **Query Params**: `status`, `mainTrackId`, `sponsorTrackId`, `chain`, `hasAwards`, `q`
-- **Response**: `200 OK` `text/csv; charset=utf-8` (`projects.csv`), bounded to `10,000` rows, formula-injection neutralized.
+- **Response**: `200 OK` `text/csv; charset=utf-8` (`projects.csv`, `X-Export-Truncated: true|false`), read from a `REPEATABLE READ` snapshot, bounded to `10,000` rows / `16 MiB`, formula-injection neutralized.
 
 ---
 

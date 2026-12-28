@@ -20,7 +20,8 @@ use crate::utils::validation::validate_reason;
 
 /// Force-transfers team leadership to an existing active member (root `ADMIN` only, bypasses event window).
 ///
-/// Lock serialization relies on `reverify_actor_role` locking the singleton `admin_login_allowlist` row.
+/// Lock ordering: `admin_login_allowlist` (via `reverify_actor_role`) -> `teams` -> target `allowlist`
+/// (`FOR UPDATE`), preventing TOCTOU races with concurrent `OC` revocations without deadlocking.
 pub async fn admin_transfer_team_leader(
     state: &AppState,
     auth: &AuthContext,
@@ -63,7 +64,8 @@ pub async fn admin_transfer_team_leader(
         ));
     }
 
-    let active_entry = auth_repo::find_active_allowlist_by_user_id(&txn, req.new_leader_id).await?;
+    let active_entry =
+        auth_repo::find_active_allowlist_by_user_id_for_update(&txn, req.new_leader_id).await?;
     if active_entry.is_none_or(|e| e.role != PlatformRole::Participant) {
         return Err(AppError::Conflict(
             "target user must hold an active PARTICIPANT allowlist entry".to_string(),

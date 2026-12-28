@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use sea_orm::{AccessMode, IsolationLevel, TransactionTrait};
 use uuid::Uuid;
 
 use crate::dto::v1::sponsor::ExportSponsorProjectsQuery;
@@ -19,18 +20,30 @@ use crate::utils::csv::push_csv_row;
 
 const EXPORT_BATCH_SIZE: u64 = 500;
 const MAX_EXPORT_ROWS: u64 = 10_000;
+const MAX_EXPORT_BYTES: usize = 16 * 1024 * 1024;
 
-/// Exports all matching `SUBMITTED` projects to CSV with `mySponsorApplications`
-/// strictly scoped in SQL to `sponsor_id`. Never includes emails or competitor feedback.
+/// Exports all matching `SUBMITTED` projects to CSV inside a read-only `REPEATABLE READ` snapshot,
+/// with `mySponsorApplications` strictly scoped in SQL to `sponsor_id`.
+///
+/// Returns `(csv_body, truncated)`. Multi-track columns prefix each value with its track name
+/// so entries never misalign when optional fields are absent.
 pub async fn export_sponsor_projects_csv(
     state: &AppState,
     sponsor_id: Uuid,
     query: ExportSponsorProjectsQuery,
-) -> AppResult<String> {
+) -> AppResult<(String, bool)> {
     reject_nul_in_project_filters(query.q.as_deref(), query.chain.as_deref())?;
 
+    let txn = state
+        .db
+        .begin_with_config(
+            Some(IsolationLevel::RepeatableRead),
+            Some(AccessMode::ReadOnly),
+        )
+        .await?;
+
     if let Some(track_id) = query.track_id {
-        let track = tracks_repo::find_track_by_id(&state.db, track_id)
+        let track = tracks_repo::find_track_by_id(&txn, track_id)
             .await?
             .ok_or_else(|| AppError::Forbidden("track is not owned by your sponsor org".into()))?;
         if track.kind != TrackKind::Sponsor || track.sponsor_id != Some(sponsor_id) {
@@ -70,9 +83,11 @@ pub async fn export_sponsor_projects_csv(
 
     let mut page = 1u64;
     let mut exported = 0u64;
+    let mut truncated = false;
 
     loop {
-        if exported >= MAX_EXPORT_ROWS {
+        if exported >= MAX_EXPORT_ROWS || csv.len() >= MAX_EXPORT_BYTES {
+            truncated = true;
             break;
         }
         let filter = ProjectListFilter {
@@ -88,7 +103,7 @@ pub async fn export_sponsor_projects_csv(
             limit: EXPORT_BATCH_SIZE,
         };
 
-        let (rows, total) = projects_repo::list_projects(&state.db, &filter).await?;
+        let (rows, total) = projects_repo::list_projects(&txn, &filter).await?;
         if rows.is_empty() {
             break;
         }
@@ -97,16 +112,16 @@ pub async fn export_sponsor_projects_csv(
         let team_ids: Vec<Uuid> = rows.iter().map(|p| p.team_id).collect();
         let main_track_ids: Vec<Uuid> = rows.iter().filter_map(|p| p.main_track_id).collect();
 
-        let teams = teams_repo::list_teams_by_ids(&state.db, &team_ids).await?;
+        let teams = teams_repo::list_teams_by_ids(&txn, &team_ids).await?;
         let team_names: HashMap<Uuid, String> = teams.into_iter().map(|t| (t.id, t.name)).collect();
-        let track_map = load_track_summaries_by_ids(&state.db, &main_track_ids).await?;
-        let mut awards_map = load_awards_by_project_ids(&state.db, &project_ids).await?;
+        let track_map = load_track_summaries_by_ids(&txn, &main_track_ids).await?;
+        let mut awards_map = load_awards_by_project_ids(&txn, &project_ids).await?;
         let mut my_apps_map =
-            load_enriched_sponsor_apps_by_project_ids(&state.db, &project_ids, Some(sponsor_id))
-                .await?;
+            load_enriched_sponsor_apps_by_project_ids(&txn, &project_ids, Some(sponsor_id)).await?;
 
         for project in rows {
-            if exported >= MAX_EXPORT_ROWS {
+            if exported >= MAX_EXPORT_ROWS || csv.len() >= MAX_EXPORT_BYTES {
+                truncated = true;
                 break;
             }
             let id_str = project.id.to_string();
@@ -132,22 +147,40 @@ pub async fn export_sponsor_projects_csv(
                 .join("; ");
             let my_explanations = my_apps
                 .iter()
-                .filter_map(|a| a.integration_explanation.as_deref())
+                .map(|a| {
+                    format!(
+                        "{}: {}",
+                        a.track_name,
+                        a.integration_explanation.as_deref().unwrap_or("")
+                    )
+                })
                 .collect::<Vec<_>>()
                 .join(" | ");
             let my_code_urls = my_apps
                 .iter()
-                .flat_map(|a| a.code_reference_urls.iter().map(String::as_str))
+                .map(|a| format!("{}: {}", a.track_name, a.code_reference_urls.join("; ")))
                 .collect::<Vec<_>>()
-                .join("; ");
+                .join(" | ");
             let my_ratings = my_apps
                 .iter()
-                .filter_map(|a| a.feedback_rating.map(|r| r.to_string()))
+                .map(|a| {
+                    format!(
+                        "{}: {}",
+                        a.track_name,
+                        a.feedback_rating.map(|r| r.to_string()).unwrap_or_default()
+                    )
+                })
                 .collect::<Vec<_>>()
-                .join("; ");
+                .join(" | ");
             let my_comments = my_apps
                 .iter()
-                .filter_map(|a| a.feedback_comment.as_deref())
+                .map(|a| {
+                    format!(
+                        "{}: {}",
+                        a.track_name,
+                        a.feedback_comment.as_deref().unwrap_or("")
+                    )
+                })
                 .collect::<Vec<_>>()
                 .join(" | ");
 
@@ -194,11 +227,12 @@ pub async fn export_sponsor_projects_csv(
             exported += 1;
         }
 
-        if page.saturating_mul(EXPORT_BATCH_SIZE) >= total {
+        if truncated || page.saturating_mul(EXPORT_BATCH_SIZE) >= total {
             break;
         }
         page += 1;
     }
 
-    Ok(csv)
+    txn.commit().await?;
+    Ok((csv, truncated))
 }

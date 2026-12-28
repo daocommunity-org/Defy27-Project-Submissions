@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use sea_orm::{AccessMode, IsolationLevel, TransactionTrait};
 use uuid::Uuid;
 
 use crate::dto::v1::admin::exports::ExportProjectsQuery;
@@ -16,13 +17,23 @@ use crate::utils::csv::push_csv_row;
 
 const EXPORT_BATCH_SIZE: u64 = 500;
 const MAX_EXPORT_ROWS: u64 = 10_000;
+const MAX_EXPORT_BYTES: usize = 16 * 1024 * 1024;
 
-/// Exports matching projects across all statuses (with tracks, links, awards, and status) as formula-safe CSV.
+/// Exports matching projects across all statuses (with tracks, links, awards, and status) as formula-safe CSV
+/// inside a read-only `REPEATABLE READ` snapshot. Returns `(csv_body, truncated)`.
 pub async fn export_projects_csv(
     state: &AppState,
     query: ExportProjectsQuery,
-) -> AppResult<String> {
+) -> AppResult<(String, bool)> {
     reject_nul_in_project_filters(query.q.as_deref(), query.chain.as_deref())?;
+
+    let txn = state
+        .db
+        .begin_with_config(
+            Some(IsolationLevel::RepeatableRead),
+            Some(AccessMode::ReadOnly),
+        )
+        .await?;
 
     let mut csv = String::new();
     push_csv_row(
@@ -53,9 +64,11 @@ pub async fn export_projects_csv(
 
     let mut page = 1u64;
     let mut exported = 0u64;
+    let mut truncated = false;
 
     loop {
-        if exported >= MAX_EXPORT_ROWS {
+        if exported >= MAX_EXPORT_ROWS || csv.len() >= MAX_EXPORT_BYTES {
+            truncated = true;
             break;
         }
         let filter = ProjectListFilter {
@@ -71,7 +84,7 @@ pub async fn export_projects_csv(
             limit: EXPORT_BATCH_SIZE,
         };
 
-        let (rows, total) = projects_repo::list_projects(&state.db, &filter).await?;
+        let (rows, total) = projects_repo::list_projects(&txn, &filter).await?;
         if rows.is_empty() {
             break;
         }
@@ -80,15 +93,16 @@ pub async fn export_projects_csv(
         let team_ids: Vec<Uuid> = rows.iter().map(|p| p.team_id).collect();
         let main_track_ids: Vec<Uuid> = rows.iter().filter_map(|p| p.main_track_id).collect();
 
-        let teams = teams_repo::list_teams_by_ids(&state.db, &team_ids).await?;
+        let teams = teams_repo::list_teams_by_ids(&txn, &team_ids).await?;
         let team_names: HashMap<Uuid, String> = teams.into_iter().map(|t| (t.id, t.name)).collect();
-        let track_map = load_track_summaries_by_ids(&state.db, &main_track_ids).await?;
+        let track_map = load_track_summaries_by_ids(&txn, &main_track_ids).await?;
         let sponsor_app_counts =
-            projects_repo::count_sponsor_apps_by_project_ids(&state.db, &project_ids).await?;
-        let mut awards_map = load_awards_by_project_ids(&state.db, &project_ids).await?;
+            projects_repo::count_sponsor_apps_by_project_ids(&txn, &project_ids).await?;
+        let mut awards_map = load_awards_by_project_ids(&txn, &project_ids).await?;
 
         for project in rows {
-            if exported >= MAX_EXPORT_ROWS {
+            if exported >= MAX_EXPORT_ROWS || csv.len() >= MAX_EXPORT_BYTES {
+                truncated = true;
                 break;
             }
             let id_str = project.id.to_string();
@@ -160,11 +174,12 @@ pub async fn export_projects_csv(
             exported += 1;
         }
 
-        if page.saturating_mul(EXPORT_BATCH_SIZE) >= total {
+        if truncated || page.saturating_mul(EXPORT_BATCH_SIZE) >= total {
             break;
         }
         page += 1;
     }
 
-    Ok(csv)
+    txn.commit().await?;
+    Ok((csv, truncated))
 }
