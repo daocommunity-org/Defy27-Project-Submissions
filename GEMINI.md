@@ -188,12 +188,44 @@ src/
 
 ---
 
+## Frontend Guidelines (`frontend/`)
+
+- **Stack**: Next.js (App Router), TypeScript (`strict: true`), Tailwind CSS v4 (`@theme inline`), `tw-animate-css`, `shadcn/ui`, `lucide-react`. Dev server runs on `http://localhost:5173` (`npm run dev` -> `next dev -p 5173`) to match `backend`'s `FRONTEND_ORIGIN`.
+- **Global CSS Color Tokens Only**:
+  - ALL colors MUST come from `frontend/src/app/globals.css` semantic tokens (`bg-background`, `bg-card`, `bg-popover`, `bg-muted`, `bg-secondary`, `bg-accent`, `bg-primary`, `bg-destructive`, `text-foreground`, `text-muted-foreground`, `text-primary`, `text-primary-foreground`, `text-destructive`, `border-border`, `ring-ring`, `text-info`/`text-success`/`text-warning`/`text-error`).
+  - **NEVER** hardcode hex/rgb/hsl colors in components or use arbitrary Tailwind palette colors (`bg-purple-*`, `bg-indigo-*`, `bg-slate-*`, `bg-zinc-*`, `from-*-*`).
+- **Typography**:
+  - **Ubuntu** (`--font-ubuntu` via `next/font/google`, weights `300`, `400`, `500`, `700`) is the sole UI font across the entire website.
+  - **Ubuntu Mono** (`--font-ubuntu-mono`, weights `400`, `700`) is used for join codes, contract addresses, slugs, and code snippets.
+- **Anti-AI-Slop UI Discipline**:
+  - Clean, sharp, high-contrast dark terminal aesthetic on `#000000` canvas / `#0a0a0a` surfaces / `#222222` 1px borders.
+  - **NO** purple/indigo/rainbow gradients, **NO** gradient text, **NO** glowing blur blobs, **NO** glassmorphism clutter, **NO** emoji labels or decorative sparkle icons (use `lucide-react` cleanly), **NO** pulsing animations on static badges, **NO** generic "SaaS marketing" filler copy.
+  - Use `#39ff14` (`--primary`) with discipline: primary CTA buttons (`bg-primary text-primary-foreground`), active nav/tab states, focus rings, and key status highlights — never smeared across large backgrounds or paragraphs.
+- **Modular Structure (`frontend/src/`)**:
+  - `app/` — Next.js App Router pages & layouts (keep page files lean; delegate UI to feature components).
+  - `components/ui/` — `shadcn/ui` primitives only.
+  - `components/<domain>/` — modular domain components (`layout/`, `event/`, `auth/`, `teams/`, `projects/`, `sponsor/`, `admin/`, `showcase/`).
+  - `lib/api/` — cookie+CSRF fetch client, error handling, domain API modules.
+  - `types/api/` — TypeScript interfaces matching `docs/API.md` camelCase DTOs.
+  - `hooks/` — reusable client hooks.
+
+---
+
 ## Verification
 
+### Backend (`cd backend`)
+
 ```bash
+cd backend && \
 cargo fmt --all -- --check && \
 cargo clippy --workspace --all-targets --all-features -- -D warnings && \
 cargo check --workspace --all-targets --all-features && \
 cargo test --workspace --all-targets --all-features && \
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+```
+
+### Frontend (`cd frontend`)
+
+```bash
+cd frontend && npm run lint && npm run typecheck && npm run build
 ```
