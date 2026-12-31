@@ -27,7 +27,9 @@ jobs:
         with:
           globs: |
             **/*.md
-            !target/**
+            !backend/target/**
+            !frontend/node_modules/**
+            !frontend/.next/**
 
   link-check:
     name: Relative Link Check
@@ -39,5 +41,5 @@ jobs:
       - name: Check relative links in Markdown
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress --offline "**/*.md"
+          args: --verbose --no-progress --offline --exclude-path backend/target --exclude-path frontend/node_modules --exclude-path frontend/.next "**/*.md"
           fail: true

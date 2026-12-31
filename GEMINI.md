@@ -2,7 +2,8 @@
 
 ## Stack
 
-- **Crate**: `project_submission` (Rust Edition 2024)
+- **Monorepo Layout**: `backend/` holds the Rust crate (`Cargo.toml`, `Cargo.lock`, `src/`, `tests/`, `.cargo/`, `.env.example`); `frontend/` holds the Next.js + TypeScript + Tailwind CSS + shadcn/ui app. Run all `cargo` commands from `backend/`.
+- **Crate**: `project_submission` (Rust Edition 2024, in `backend/`)
 - **Web / Async / Middleware**: Axum `0.8.9`, Tokio `1.54.1`, Tower `0.5.3`, `tower-http = "0.6.11"`
 - **Database / ORM**: SeaORM `2.0.4` (PostgreSQL via `sqlx-postgres`)
 - **Auth / Crypto**: `openidconnect = "4.1.0"`, `subtle = "2.6"`, `aes-gcm`, `sha2`, `rand`

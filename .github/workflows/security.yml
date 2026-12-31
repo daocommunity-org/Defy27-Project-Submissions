@@ -3,8 +3,18 @@ name: Security & Dependency Audit
 on:
   push:
     branches: [main]
+    paths:
+      - "backend/Cargo.toml"
+      - "backend/Cargo.lock"
+      - "backend/.cargo/**"
+      - ".github/workflows/security.yml"
   pull_request:
     branches: [main]
+    paths:
+      - "backend/Cargo.toml"
+      - "backend/Cargo.lock"
+      - "backend/.cargo/**"
+      - ".github/workflows/security.yml"
   schedule:
     # Run every Monday at 02:00 UTC
     - cron: "0 2 * * 1"
@@ -22,10 +32,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check if Cargo.lock exists
+      - name: Check if backend/Cargo.lock exists
         id: lockfile
         run: |
-          if [ -f Cargo.lock ]; then
+          if [ -f backend/Cargo.lock ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -36,6 +46,7 @@ jobs:
         uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: backend
           # RUSTSEC-2023-0071 (Marvin Attack on RSA decryption) comes transitively via
           # openidconnect v4.1.0 -> rsa v0.9.10; this app only verifies public RS256 OIDC signatures
           # and never performs RSA decryption or handles RSA private keys.
@@ -43,4 +54,4 @@ jobs:
 
       - name: Skip audit (no Cargo.lock yet)
         if: steps.lockfile.outputs.exists == 'false'
-        run: echo "Skipping cargo-audit because Cargo.lock does not exist yet."
+        run: echo "Skipping cargo-audit because backend/Cargo.lock does not exist yet."
