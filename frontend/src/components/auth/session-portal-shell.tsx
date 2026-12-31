@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LayoutGrid, LogOut } from "lucide-react";
+import { LayoutGrid, Loader2, LogOut } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,7 +40,7 @@ export function SessionPortalShell({
   title,
 }: SessionPortalShellProps) {
   const router = useRouter();
-  const { data: me, error, isPending, refetch } = useMe();
+  const { data: me, error, isPending, isFetching, refetch } = useMe();
   const logoutMutation = useLogout();
   const logoutAllMutation = useLogoutAll();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
@@ -66,20 +66,19 @@ export function SessionPortalShell({
       <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-sidebar-border bg-sidebar p-4 md:flex">
         <div className="space-y-6">
           <div className="flex items-center justify-between px-2">
-            <div className="flex items-center gap-2.5">
-              <span
-                className="size-2 rounded-full bg-primary"
-                aria-hidden="true"
-              />
+            <div className="flex items-center gap-2">
+              <span className="size-2 bg-primary" aria-hidden="true" />
               <span className="text-sm font-medium text-sidebar-foreground">
                 Defy &apos;27
               </span>
             </div>
-            <span className="text-xs text-muted-foreground">{portalName}</span>
+            <span className="font-mono text-xs text-muted-foreground">
+              {portalName}
+            </span>
           </div>
 
           <nav aria-label="Portal navigation" className="space-y-1">
-            <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground">
+            <div className="flex h-9 items-center gap-2 rounded-sm border border-border bg-card px-3 text-sm font-medium text-foreground">
               <LayoutGrid
                 className="size-4 shrink-0 text-foreground"
                 strokeWidth={1.5}
@@ -92,7 +91,7 @@ export function SessionPortalShell({
 
         <div className="space-y-3 border-t border-sidebar-border pt-4">
           {authorizedMe ? (
-            <div className="flex items-center gap-2.5 px-1">
+            <div className="flex items-center gap-2 px-1">
               {authorizedMe.user.avatarUrl &&
               failedAvatarUrl !== authorizedMe.user.avatarUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -103,10 +102,10 @@ export function SessionPortalShell({
                   onError={() =>
                     setFailedAvatarUrl(authorizedMe.user.avatarUrl)
                   }
-                  className="size-8 shrink-0 rounded-full border border-border object-cover"
+                  className="size-8 shrink-0 rounded-sm border border-border object-cover"
                 />
               ) : (
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-xs font-medium text-primary">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-border bg-secondary font-mono text-xs font-medium text-primary">
                   {getInitials(authorizedMe.user.displayName)}
                 </div>
               )}
@@ -120,11 +119,15 @@ export function SessionPortalShell({
               </div>
             </div>
           ) : (
-            <div className="flex items-center gap-2.5 px-1">
-              <Skeleton className="size-8 shrink-0 rounded-full bg-card" />
+            <div
+              className="flex items-center gap-2 px-1"
+              aria-busy="true"
+              aria-label="Loading profile"
+            >
+              <Skeleton className="size-8 shrink-0 rounded-sm bg-card" />
               <div className="flex-1 space-y-1">
-                <Skeleton className="h-3 w-24 bg-card" />
-                <Skeleton className="h-3 w-32 bg-card" />
+                <Skeleton className="h-3 w-24 rounded-sm bg-card" />
+                <Skeleton className="h-3 w-32 rounded-sm bg-card" />
               </div>
             </div>
           )}
@@ -132,17 +135,24 @@ export function SessionPortalShell({
           <button
             type="button"
             disabled={busy || !authorizedMe}
+            aria-busy={logoutMutation.isPending}
             onClick={() => logoutMutation.mutate()}
-            className="flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+            className="flex h-9 w-full items-center gap-2 rounded-sm px-3 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <LogOut
-              className="size-4 shrink-0"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>
-              {logoutMutation.isPending ? "Signing out..." : "Sign out"}
-            </span>
+            {logoutMutation.isPending ? (
+              <Loader2
+                className="size-4 shrink-0 animate-spin"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            ) : (
+              <LogOut
+                className="size-4 shrink-0"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            )}
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
@@ -150,10 +160,7 @@ export function SessionPortalShell({
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 items-center justify-between border-b border-border bg-card px-4 md:hidden">
           <div className="flex items-center gap-2">
-            <span
-              className="size-2 rounded-full bg-primary"
-              aria-hidden="true"
-            />
+            <span className="size-2 bg-primary" aria-hidden="true" />
             <span className="text-sm font-medium text-foreground">
               Defy &apos;27
             </span>
@@ -162,17 +169,24 @@ export function SessionPortalShell({
             variant="ghost"
             size="sm"
             disabled={busy || !authorizedMe}
+            aria-busy={logoutMutation.isPending}
             onClick={() => logoutMutation.mutate()}
-            className="text-muted-foreground transition-colors hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground"
           >
-            <LogOut
-              className="size-4"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>
-              {logoutMutation.isPending ? "Signing out..." : "Sign out"}
-            </span>
+            {logoutMutation.isPending ? (
+              <Loader2
+                className="size-4 animate-spin"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            ) : (
+              <LogOut
+                className="size-4"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            )}
+            <span>Sign out</span>
           </Button>
         </header>
 
@@ -189,17 +203,31 @@ export function SessionPortalShell({
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 sm:px-10">
           {(isPending || (me && !authorizedMe)) && (
-            <div className="space-y-4">
-              <Skeleton className="h-5 w-32 bg-card" />
-              <div className="border-t border-border">
-                <div className="flex justify-between border-b border-border py-4">
-                  <Skeleton className="h-4 w-20 bg-card" />
-                  <Skeleton className="h-4 w-44 bg-card" />
+            <div
+              className="space-y-10"
+              aria-busy="true"
+              aria-label="Loading workspace"
+            >
+              <div className="space-y-3">
+                <Skeleton className="h-4 w-24 rounded-sm bg-card" />
+                <div className="border-t border-border">
+                  {[0, 1, 2].map((row) => (
+                    <div
+                      key={row}
+                      className="flex items-center justify-between border-b border-border py-4"
+                    >
+                      <Skeleton className="h-4 w-20 rounded-sm bg-card" />
+                      <Skeleton className="h-4 w-48 rounded-sm bg-card" />
+                    </div>
+                  ))}
                 </div>
-                <div className="flex justify-between border-b border-border py-4">
-                  <Skeleton className="h-4 w-20 bg-card" />
-                  <Skeleton className="h-4 w-56 bg-card" />
+              </div>
+              <div className="flex items-center justify-between border-t border-border pt-6">
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-32 rounded-sm bg-card" />
+                  <Skeleton className="h-4 w-64 rounded-sm bg-card" />
                 </div>
+                <Skeleton className="h-8 w-36 rounded-sm bg-card" />
               </div>
             </div>
           )}
@@ -207,7 +235,7 @@ export function SessionPortalShell({
           {!isPending && !me && error && error.status !== 401 && (
             <div
               role="alert"
-              className="max-w-lg space-y-4 rounded-lg border border-destructive/60 bg-card p-5"
+              className="max-w-lg space-y-4 rounded-sm border border-destructive/60 bg-card p-6"
             >
               <div className="space-y-1">
                 <p className="text-sm font-medium text-destructive">
@@ -219,9 +247,18 @@ export function SessionPortalShell({
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={isFetching}
+                  aria-busy={isFetching}
                   onClick={() => refetch()}
                 >
-                  Retry
+                  {isFetching && (
+                    <Loader2
+                      className="size-4 animate-spin"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>Retry</span>
                 </Button>
                 <Link
                   href="/login"
@@ -281,12 +318,18 @@ export function SessionPortalShell({
                     variant="outline"
                     size="sm"
                     disabled={busy}
+                    aria-busy={logoutAllMutation.isPending}
                     onClick={() => logoutAllMutation.mutate()}
-                    className="shrink-0 border-border bg-card text-foreground transition-colors hover:border-destructive/60 hover:text-destructive"
+                    className="shrink-0 border-border bg-card text-foreground hover:border-destructive/60 hover:text-destructive"
                   >
-                    {logoutAllMutation.isPending
-                      ? "Signing out..."
-                      : "Sign out all devices"}
+                    {logoutAllMutation.isPending && (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>Sign out all devices</span>
                   </Button>
                 </div>
 

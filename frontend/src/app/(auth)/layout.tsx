@@ -9,7 +9,8 @@ const SUBMISSION_STEPS = [
   {
     index: "02",
     title: "Document your build",
-    description: "Add architecture, repository links, demo video, and sponsor tracks",
+    description:
+      "Add architecture, repository links, demo video, and sponsor tracks",
   },
   {
     index: "03",
@@ -21,15 +22,15 @@ const SUBMISSION_STEPS = [
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1.15fr_0.85fr]">
-      <aside className="hidden flex-col justify-between border-r border-border bg-card px-12 py-10 lg:flex">
-        <div className="flex items-center gap-2.5">
-          <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+      <aside className="bg-retro-grid hidden flex-col justify-between border-r border-border bg-card px-12 py-10 lg:flex">
+        <div className="flex items-center gap-2">
+          <span className="size-2 bg-primary" aria-hidden="true" />
           <span className="text-base font-medium text-foreground">
             Defy &apos;27
           </span>
         </div>
 
-        <div className="max-w-lg py-12">
+        <div className="max-w-lg rounded-sm border border-border bg-card p-8">
           <h1 className="text-4xl font-medium leading-tight tracking-tight text-foreground">
             Build, ship, and submit for Defy &apos;27
           </h1>
@@ -38,14 +39,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             the hackathon showcase
           </p>
 
-          <ol className="mt-10 border-t border-border">
+          <ol className="mt-8 border-t border-border">
             {SUBMISSION_STEPS.map((step) => (
               <li
                 key={step.index}
-                className="flex items-baseline gap-6 border-b border-border py-4"
+                className="flex items-baseline gap-4 border-b border-border py-4"
               >
-                <span className="w-6 shrink-0 font-mono text-xs tabular-nums text-primary">
-                  {step.index}
+                <span className="shrink-0 font-mono text-xs tabular-nums text-primary">
+                  [{step.index}]
                 </span>
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-foreground">
@@ -60,12 +61,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </ol>
         </div>
 
-        <p className="text-xs text-muted-foreground">Defy &apos;27 Hackathon</p>
+        <p className="font-mono text-xs tabular-nums text-muted-foreground">
+          Defy &apos;27 Hackathon
+        </p>
       </aside>
 
       <main className="flex flex-col justify-between bg-background px-6 py-10 sm:px-12">
-        <div className="flex items-center gap-2.5 lg:hidden">
-          <span className="size-2 rounded-full bg-primary" aria-hidden="true" />
+        <div className="flex items-center gap-2 lg:hidden">
+          <span className="size-2 bg-primary" aria-hidden="true" />
           <span className="text-base font-medium text-foreground">
             Defy &apos;27
           </span>

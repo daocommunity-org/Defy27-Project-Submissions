@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 
 import { LoginCardSkeleton } from "@/components/auth/login-card-skeleton";
-import { buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { useMe } from "@/hooks/queries/use-me";
 import { googleLoginUrl } from "@/lib/api/auth";
-import { cn } from "@/lib/utils";
 import { roleDashboardPath } from "@/types/api/common";
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -42,12 +41,19 @@ export function GoogleLoginCard() {
   const searchParams = useSearchParams();
   const errorMessage = resolveOAuthError(searchParams.get("error"));
   const { data: me, error, isPending } = useMe();
+  const [redirecting, setRedirecting] = useState(false);
 
   useEffect(() => {
     if (me) {
       router.replace(roleDashboardPath(me.role));
     }
   }, [me, router]);
+
+  function handleContinueWithGoogle() {
+    if (redirecting) return;
+    setRedirecting(true);
+    window.location.assign(googleLoginUrl());
+  }
 
   if (isPending || me) {
     return <LoginCardSkeleton />;
@@ -74,7 +80,7 @@ export function GoogleLoginCard() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-destructive/60 bg-card p-4 text-sm text-destructive"
+          className="flex items-start gap-2 rounded-sm border border-destructive/60 bg-card p-4 text-sm text-destructive"
         >
           <AlertCircle
             className="mt-0.5 size-4 shrink-0"
@@ -88,7 +94,7 @@ export function GoogleLoginCard() {
       {statusNotice && !errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground"
+          className="flex items-start gap-2 rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground"
         >
           <AlertCircle
             className="mt-0.5 size-4 shrink-0 text-muted-foreground"
@@ -99,16 +105,25 @@ export function GoogleLoginCard() {
         </div>
       )}
 
-      <a
-        href={googleLoginUrl()}
-        className={cn(
-          buttonVariants({ size: "lg" }),
-          "h-11 w-full gap-2.5 rounded-lg bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90",
-        )}
+      <Button
+        type="button"
+        size="lg"
+        disabled={redirecting}
+        aria-busy={redirecting}
+        onClick={handleContinueWithGoogle}
+        className="h-11 w-full gap-2 rounded-sm bg-primary text-sm font-medium text-primary-foreground shadow-[3px_3px_0_0_var(--accent)] transition-[background-color,transform] hover:bg-primary/90 active:translate-x-[1px] active:translate-y-[1px]"
       >
-        <GoogleMark />
+        {redirecting ? (
+          <Loader2
+            className="size-4 shrink-0 animate-spin"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+        ) : (
+          <GoogleMark />
+        )}
         <span>Continue with Google</span>
-      </a>
+      </Button>
     </div>
   );
 }

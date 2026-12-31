@@ -96,7 +96,7 @@
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #222222;
   --sidebar-ring: #39ff14;
-  --radius: 0.5rem;
+  --radius: 0.25rem;
   --shadow-x: 0rem;
   --shadow-y: 0.25rem;
   --shadow-blur: 0.75rem;
@@ -196,4 +196,20 @@
 
 .navbar-container > * {
   pointer-events: auto;
+}
+
+/* Subtle token-driven technical grid for slight-retro editorial panels */
+.bg-retro-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--border) 45%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--border) 45%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 32px 32px;
 }
