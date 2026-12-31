@@ -2,18 +2,10 @@
 
 import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Terminal } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 import { LoginCardSkeleton } from "@/components/auth/login-card-skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { useMe } from "@/hooks/queries/use-me";
 import { googleLoginUrl } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
@@ -21,9 +13,8 @@ import { roleDashboardPath } from "@/types/api/common";
 
 const ERROR_MESSAGES: Record<string, string> = {
   ACCESS_DENIED:
-    "This Google account is not on the Defy '27 allowlist. Contact the organizers if you think this is a mistake.",
-  LOGIN_FAILED:
-    "Sign-in could not be completed or your login session expired. Please try again.",
+    "This Google account is not registered for Defy '27. Contact the organizers if you need access.",
+  LOGIN_FAILED: "Sign-in did not complete. Please try again.",
 };
 
 function resolveOAuthError(errorParam: string | null): string | null {
@@ -65,70 +56,59 @@ export function GoogleLoginCard() {
   const statusNotice =
     error && error.status !== 401
       ? error.status === 429 && error.retryAfterSecs
-        ? `${error.message} Retry in ${error.retryAfterSecs}s.`
+        ? `${error.message} Try again in ${error.retryAfterSecs}s`
         : error.message
       : null;
 
   return (
-    <Card className="w-full max-w-md border-border bg-card">
-      <CardHeader className="space-y-2 pb-5">
-        <div className="flex items-center gap-2 font-mono text-xs font-bold tracking-wider text-primary uppercase">
-          <Terminal className="size-3.5" aria-hidden="true" />
-          <span>Defy &apos;27</span>
-        </div>
-        <CardTitle className="text-2xl font-bold tracking-tight text-foreground">
-          Project Submissions
-        </CardTitle>
-        <CardDescription className="text-sm text-muted-foreground">
-          Sign in with an allowlisted Google account to access your portal.
-        </CardDescription>
-      </CardHeader>
-
-      <CardContent className="space-y-5">
-        {errorMessage && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-md border border-destructive bg-muted p-3 text-sm text-destructive"
-          >
-            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>{errorMessage}</span>
-          </div>
-        )}
-
-        {statusNotice && !errorMessage && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-md border border-border bg-muted p-3 text-sm text-muted-foreground"
-          >
-            <AlertCircle
-              className="mt-0.5 size-4 shrink-0 text-warning"
-              aria-hidden="true"
-            />
-            <span>{statusNotice}</span>
-          </div>
-        )}
-
-        <a
-          href={googleLoginUrl()}
-          className={cn(
-            buttonVariants({ size: "lg" }),
-            "h-11 w-full gap-2.5 bg-primary font-medium text-primary-foreground hover:bg-primary/90",
-          )}
-        >
-          <GoogleMark />
-          <span>Continue with Google</span>
-        </a>
-
-        <Separator className="bg-border" />
-
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          Your session routes automatically based on your allowlisted role:{" "}
-          <span className="font-mono text-foreground">PARTICIPANT</span>,{" "}
-          <span className="font-mono text-foreground">SPONSOR</span>,{" "}
-          <span className="font-mono text-foreground">OC</span>, or{" "}
-          <span className="font-mono text-foreground">ADMIN</span>.
+    <div className="w-full space-y-6">
+      <div className="space-y-2">
+        <h2 className="text-2xl font-medium tracking-tight text-foreground">
+          Sign in
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Continue with your registered Google account
         </p>
-      </CardContent>
-    </Card>
+      </div>
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-destructive/60 bg-card p-3.5 text-sm text-destructive"
+        >
+          <AlertCircle
+            className="mt-0.5 size-4 shrink-0"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {statusNotice && !errorMessage && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-border bg-card p-3.5 text-sm text-muted-foreground"
+        >
+          <AlertCircle
+            className="mt-0.5 size-4 shrink-0 text-warning"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <span>{statusNotice}</span>
+        </div>
+      )}
+
+      <a
+        href={googleLoginUrl()}
+        className={cn(
+          buttonVariants({ size: "lg" }),
+          "h-11 w-full gap-2.5 rounded-lg bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90",
+        )}
+      >
+        <GoogleMark />
+        <span>Continue with Google</span>
+      </a>
+    </div>
   );
 }
