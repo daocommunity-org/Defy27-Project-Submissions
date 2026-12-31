@@ -190,7 +190,7 @@ src/
 
 ## Frontend Guidelines (`frontend/`)
 
-- **Stack**: Next.js (App Router), TypeScript (`strict: true`), Tailwind CSS v4 (`@theme inline`), `tw-animate-css`, `shadcn/ui`, `lucide-react`. Dev server runs on `http://localhost:5173` (`npm run dev` -> `next dev -p 5173`) to match `backend`'s `FRONTEND_ORIGIN`.
+- **Stack**: Next.js (App Router), TypeScript (`strict: true`), Tailwind CSS v4 (`@theme inline`), `tw-animate-css`, `shadcn/ui`, `lucide-react`, `axios`, `@tanstack/react-query`. Dev/start servers run on `http://localhost:5173` (`-p 5173`) to match `backend`'s `FRONTEND_ORIGIN`.
 - **Global CSS Color Tokens Only**:
   - ALL colors MUST come from `frontend/src/app/globals.css` semantic tokens (`bg-background`, `bg-card`, `bg-popover`, `bg-muted`, `bg-secondary`, `bg-accent`, `bg-primary`, `bg-destructive`, `text-foreground`, `text-muted-foreground`, `text-primary`, `text-primary-foreground`, `text-destructive`, `border-border`, `ring-ring`, `text-info`/`text-success`/`text-warning`/`text-error`).
   - **NEVER** hardcode hex/rgb/hsl colors in components or use arbitrary Tailwind palette colors (`bg-purple-*`, `bg-indigo-*`, `bg-slate-*`, `bg-zinc-*`, `from-*-*`).
@@ -201,13 +201,36 @@ src/
   - Clean, sharp, high-contrast dark terminal aesthetic on `#000000` canvas / `#0a0a0a` surfaces / `#222222` 1px borders.
   - **NO** purple/indigo/rainbow gradients, **NO** gradient text, **NO** glowing blur blobs, **NO** glassmorphism clutter, **NO** emoji labels or decorative sparkle icons (use `lucide-react` cleanly), **NO** pulsing animations on static badges, **NO** generic "SaaS marketing" filler copy.
   - Use `#39ff14` (`--primary`) with discipline: primary CTA buttons (`bg-primary text-primary-foreground`), active nav/tab states, focus rings, and key status highlights — never smeared across large backgrounds or paragraphs.
-- **Modular Structure (`frontend/src/`)**:
-  - `app/` — Next.js App Router pages & layouts (keep page files lean; delegate UI to feature components).
+- **HTTP Layer (`axios` + Interceptors)**:
+  - Use the single configured Axios instance (`src/lib/api/axios.ts`) with `baseURL`, `withCredentials: true`, and `headers: { Accept: "application/json" }`.
+  - **Request interceptor**: attaches `X-CSRF-Token` on unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) via singleflight `getCsrfToken()` and removes `Content-Type` for `FormData` uploads so the browser sets the multipart boundary.
+  - **Response error interceptor**: normalizes backend `ErrorEnvelope`, `X-Request-Id`, and `Retry-After` into `ApiError`, and coalesces one automatic retry on `403 CSRF_INVALID` via generation-guarded `refreshCsrfToken(failedToken)`.
+  - Use a separate bare `csrfClient` (no interceptors) inside `src/lib/api/csrf.ts` to prevent infinite recursion. **Never** call raw `fetch()` directly in components or hooks.
+- **Server State (`@tanstack/react-query`)**:
+  - All API reads and mutations go through TanStack Query hooks in `src/hooks/queries/` and `src/hooks/mutations/` with centralized keys in `src/lib/query/keys.ts`.
+  - **Never** fetch API data with manual `useEffect` + `useState` state machines.
+  - Invalidate or clear relevant query caches on mutations (e.g., `queryClient.clear()` + `clearCsrfToken()` on logout).
+- **Server vs. Client Components (RSC-First)**:
+  - Default every `layout.tsx` and `page.tsx` to a **React Server Component**.
+  - Push `"use client"` down to the smallest interactive leaf component (forms, TanStack Query hooks, `useSearchParams`, event handlers).
+- **App Router Route Groups (`frontend/src/app/`)**:
+  - Group portals using parenthesized route groups (URLs stay clean without group names):
+    - `(public)/` — public pages (`/`, `/showcase`, `/tracks`, `/sponsors`)
+    - `(auth)/` — auth pages (`/login`) with centered auth `layout.tsx`
+    - `(participant)/` — `/participant/*` with participant portal `layout.tsx`
+    - `(sponsor)/` — `/sponsor/*` with sponsor portal `layout.tsx`
+    - `(oc)/` — `/oc/*` with OC console `layout.tsx`
+    - `(admin)/` — `/admin/*` with root Admin console `layout.tsx`
+- **SOLID & Modular Structure (`frontend/src/`)**:
+  - Single responsibility per file/hook/component, strict TypeScript (no `any`), zero duplicated UI shells/skeletons:
+  - `app/` — lean RSC layouts & pages organized by route groups.
   - `components/ui/` — `shadcn/ui` primitives only.
-  - `components/<domain>/` — modular domain components (`layout/`, `event/`, `auth/`, `teams/`, `projects/`, `sponsor/`, `admin/`, `showcase/`).
-  - `lib/api/` — cookie+CSRF fetch client, error handling, domain API modules.
+  - `components/providers/` — client providers (`QueryProvider`).
+  - `components/<domain>/` — modular domain components (`auth/`, `layout/`, `event/`, `teams/`, `projects/`, `sponsor/`, `admin/`, `showcase/`).
+  - `hooks/queries/` & `hooks/mutations/` — TanStack Query hooks.
+  - `lib/api/` — Axios instance, interceptors, CSRF manager, `ApiError`, and domain API modules.
+  - `lib/query/` — centralized query key factory (`keys.ts`).
   - `types/api/` — TypeScript interfaces matching `docs/API.md` camelCase DTOs.
-  - `hooks/` — reusable client hooks.
 
 ---
 

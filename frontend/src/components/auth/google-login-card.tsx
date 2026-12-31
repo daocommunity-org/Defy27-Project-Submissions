@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Terminal } from "lucide-react";
 
+import { LoginCardSkeleton } from "@/components/auth/login-card-skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -13,9 +14,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { getMe, googleLoginUrl } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/error";
+import { useMe } from "@/hooks/queries/use-me";
+import { googleLoginUrl } from "@/lib/api/auth";
 import { cn } from "@/lib/utils";
 import { roleDashboardPath } from "@/types/api/common";
 
@@ -50,58 +50,24 @@ export function GoogleLoginCard() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const errorMessage = resolveOAuthError(searchParams.get("error"));
-
-  const [checkingSession, setCheckingSession] = useState(true);
-  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const { data: me, error, isPending } = useMe();
 
   useEffect(() => {
-    let active = true;
+    if (me) {
+      router.replace(roleDashboardPath(me.role));
+    }
+  }, [me, router]);
 
-    getMe()
-      .then((me) => {
-        if (active) {
-          router.replace(roleDashboardPath(me.role));
-        }
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        if (err instanceof ApiError) {
-          if (err.status !== 401) {
-            setStatusNotice(
-              err.status === 429 && err.retryAfterSecs
-                ? `${err.message} Retry in ${err.retryAfterSecs}s.`
-                : err.message,
-            );
-          }
-        } else {
-          setStatusNotice(
-            "Unable to reach the authentication service. Please check your connection and try again.",
-          );
-        }
-        setCheckingSession(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [router]);
-
-  if (checkingSession) {
-    return (
-      <Card className="w-full max-w-md border-border bg-card">
-        <CardHeader className="space-y-3">
-          <Skeleton className="h-4 w-24 bg-muted" />
-          <Skeleton className="h-7 w-52 bg-muted" />
-          <Skeleton className="h-4 w-64 bg-muted" />
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Skeleton className="h-11 w-full bg-muted" />
-          <Skeleton className="h-px w-full bg-border" />
-          <Skeleton className="h-4 w-full bg-muted" />
-        </CardContent>
-      </Card>
-    );
+  if (isPending || me) {
+    return <LoginCardSkeleton />;
   }
+
+  const statusNotice =
+    error && error.status !== 401
+      ? error.status === 429 && error.retryAfterSecs
+        ? `${error.message} Retry in ${error.retryAfterSecs}s.`
+        : error.message
+      : null;
 
   return (
     <Card className="w-full max-w-md border-border bg-card">
@@ -134,7 +100,10 @@ export function GoogleLoginCard() {
             role="alert"
             className="flex items-start gap-2.5 rounded-md border border-border bg-muted p-3 text-sm text-muted-foreground"
           >
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+            <AlertCircle
+              className="mt-0.5 size-4 shrink-0 text-warning"
+              aria-hidden="true"
+            />
             <span>{statusNotice}</span>
           </div>
         )}

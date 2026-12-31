@@ -1,5 +1,5 @@
 import type { MeResponse } from "@/types/api/auth";
-import { apiFetch } from "./client";
+import { apiClient } from "./axios";
 import { apiUrl } from "./config";
 import { clearCsrfToken } from "./csrf";
 
@@ -7,13 +7,14 @@ export function googleLoginUrl(): string {
   return apiUrl("/api/v1/auth/google/start");
 }
 
-export function getMe(): Promise<MeResponse> {
-  return apiFetch<MeResponse>("/api/v1/auth/me");
+export async function getMe(): Promise<MeResponse> {
+  const { data } = await apiClient.get<MeResponse>("/api/v1/auth/me");
+  return data;
 }
 
 export async function logout(): Promise<void> {
   try {
-    await apiFetch<void>("/api/v1/auth/logout", { method: "POST" });
+    await apiClient.post("/api/v1/auth/logout");
   } finally {
     clearCsrfToken();
   }
@@ -21,7 +22,7 @@ export async function logout(): Promise<void> {
 
 export async function logoutAll(): Promise<void> {
   try {
-    await apiFetch<void>("/api/v1/auth/logout-all", { method: "POST" });
+    await apiClient.post("/api/v1/auth/logout-all");
   } finally {
     clearCsrfToken();
   }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Ubuntu, Ubuntu_Mono } from "next/font/google";
+
+import { QueryProvider } from "@/components/providers/query-provider";
 import "./globals.css";
 
 const ubuntu = Ubuntu({
@@ -31,7 +33,9 @@ export default function RootLayout({
       lang="en"
       className={`${ubuntu.variable} ${ubuntuMono.variable} dark`}
     >
-      <body>{children}</body>
+      <body>
+        <QueryProvider>{children}</QueryProvider>
+      </body>
     </html>
   );
 }
