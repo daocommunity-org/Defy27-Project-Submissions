@@ -25,10 +25,12 @@ export class ApiError extends Error {
   }
 
   static async fromResponse(response: Response): Promise<ApiError> {
-    const retryHeader = response.headers.get("retry-after");
-    const parsedRetry = retryHeader ? Number.parseInt(retryHeader, 10) : NaN;
+    const retryHeader = response.headers.get("retry-after")?.trim();
     const retryAfterSecs =
-      Number.isFinite(parsedRetry) && parsedRetry > 0 ? parsedRetry : undefined;
+      retryHeader && /^\d+$/.test(retryHeader)
+        ? Math.max(1, Number.parseInt(retryHeader, 10))
+        : undefined;
+    const headerRequestId = response.headers.get("x-request-id") ?? undefined;
 
     try {
       const data = (await response.json()) as Partial<ErrorEnvelope>;
@@ -38,7 +40,7 @@ export class ApiError extends Error {
           code: data.error.code,
           message: data.error.message ?? response.statusText,
           fields: Array.isArray(data.error.fields) ? data.error.fields : [],
-          requestId: data.error.requestId,
+          requestId: data.error.requestId ?? headerRequestId,
           retryAfterSecs,
         });
       }
@@ -50,6 +52,7 @@ export class ApiError extends Error {
       status: response.status,
       code: "HTTP_ERROR",
       message: response.statusText || "Request failed",
+      requestId: headerRequestId,
       retryAfterSecs,
     });
   }

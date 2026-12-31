@@ -10,7 +10,7 @@ export interface ErrorEnvelope {
   error: {
     code: string;
     message: string;
-    fields: FieldError[];
+    fields?: FieldError[];
     requestId?: string;
   };
 }

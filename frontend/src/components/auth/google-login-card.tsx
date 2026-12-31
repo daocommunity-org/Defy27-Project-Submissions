@@ -26,6 +26,14 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Sign-in could not be completed or your login session expired. Please try again.",
 };
 
+function resolveOAuthError(errorParam: string | null): string | null {
+  if (!errorParam) return null;
+  if (Object.hasOwn(ERROR_MESSAGES, errorParam)) {
+    return ERROR_MESSAGES[errorParam];
+  }
+  return ERROR_MESSAGES.LOGIN_FAILED;
+}
+
 function GoogleMark() {
   return (
     <svg
@@ -41,11 +49,10 @@ function GoogleMark() {
 export function GoogleLoginCard() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const errorParam = searchParams.get("error");
-  const errorMessage = errorParam ? ERROR_MESSAGES[errorParam] ?? ERROR_MESSAGES.LOGIN_FAILED : null;
+  const errorMessage = resolveOAuthError(searchParams.get("error"));
 
   const [checkingSession, setCheckingSession] = useState(true);
-  const [backendOffline, setBackendOffline] = useState(false);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -58,10 +65,18 @@ export function GoogleLoginCard() {
       })
       .catch((err: unknown) => {
         if (!active) return;
-        if (!(err instanceof ApiError) || err.status !== 401) {
-          if (!(err instanceof ApiError)) {
-            setBackendOffline(true);
+        if (err instanceof ApiError) {
+          if (err.status !== 401) {
+            setStatusNotice(
+              err.status === 429 && err.retryAfterSecs
+                ? `${err.message} Retry in ${err.retryAfterSecs}s.`
+                : err.message,
+            );
           }
+        } else {
+          setStatusNotice(
+            "Unable to reach the authentication service. Please check your connection and try again.",
+          );
         }
         setCheckingSession(false);
       });
@@ -80,7 +95,7 @@ export function GoogleLoginCard() {
           <Skeleton className="h-4 w-64 bg-muted" />
         </CardHeader>
         <CardContent className="space-y-4">
-          <Skeleton className="h-10 w-full bg-muted" />
+          <Skeleton className="h-11 w-full bg-muted" />
           <Skeleton className="h-px w-full bg-border" />
           <Skeleton className="h-4 w-full bg-muted" />
         </CardContent>
@@ -114,16 +129,13 @@ export function GoogleLoginCard() {
           </div>
         )}
 
-        {backendOffline && !errorMessage && (
+        {statusNotice && !errorMessage && (
           <div
             role="alert"
             className="flex items-start gap-2.5 rounded-md border border-border bg-muted p-3 text-sm text-muted-foreground"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-            <span>
-              Unable to reach the API server. Confirm the backend is running on{" "}
-              <code className="text-foreground">localhost:3000</code>.
-            </span>
+            <span>{statusNotice}</span>
           </div>
         )}
 

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LogOut, ShieldCheck, Terminal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -17,6 +18,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getMe, logout, logoutAll } from "@/lib/api/auth";
 import { ApiError } from "@/lib/api/error";
+import { cn } from "@/lib/utils";
 import type { MeResponse } from "@/types/api/auth";
 import {
   roleDashboardPath,
@@ -42,11 +44,12 @@ export function SessionPortalShell({
 }: SessionPortalShellProps) {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse | null>(null);
-  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<"logout" | "logout-all" | null>(
     null,
   );
   const [actionError, setActionError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -58,6 +61,7 @@ export function SessionPortalShell({
           router.replace(roleDashboardPath(session.role));
           return;
         }
+        setActionError(null);
         setMe(session);
       })
       .catch((err: unknown) => {
@@ -76,7 +80,7 @@ export function SessionPortalShell({
     return () => {
       active = false;
     };
-  }, [expectedRole, router]);
+  }, [expectedRole, router, reloadNonce]);
 
   async function handleSignOut(allDevices: boolean) {
     setBusyAction(allDevices ? "logout-all" : "logout");
@@ -151,8 +155,8 @@ export function SessionPortalShell({
         )}
 
         {actionError && !me && (
-          <Card className="max-w-xl border-destructive bg-card">
-            <CardHeader>
+          <Card role="alert" className="max-w-xl border-destructive bg-card">
+            <CardHeader className="space-y-2">
               <CardTitle className="text-base text-destructive">
                 Session Error
               </CardTitle>
@@ -160,13 +164,31 @@ export function SessionPortalShell({
                 {actionError}
               </CardDescription>
             </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setActionError(null);
+                  setReloadNonce((n) => n + 1);
+                }}
+              >
+                Retry
+              </Button>
+              <Link
+                href="/login"
+                className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+              >
+                Back to sign in
+              </Link>
+            </CardContent>
           </Card>
         )}
 
         {me && (
           <Card className="max-w-xl border-border bg-card">
             <CardHeader className="space-y-1">
-              <div className="flex items-center gap-2 text-xs font-mono text-success">
+              <div className="flex items-center gap-2 font-mono text-xs text-success">
                 <ShieldCheck className="size-3.5" aria-hidden="true" />
                 <span>Authenticated Session Active</span>
               </div>
@@ -181,13 +203,13 @@ export function SessionPortalShell({
 
             <CardContent className="space-y-5">
               <div className="flex items-center gap-4 rounded-md border border-border bg-muted p-4">
-                {me.user.avatarUrl && !avatarFailed ? (
+                {me.user.avatarUrl && failedAvatarUrl !== me.user.avatarUrl ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={me.user.avatarUrl}
                     alt={me.user.displayName}
                     referrerPolicy="no-referrer"
-                    onError={() => setAvatarFailed(true)}
+                    onError={() => setFailedAvatarUrl(me.user.avatarUrl)}
                     className="size-12 shrink-0 rounded-full border border-border object-cover"
                   />
                 ) : (
@@ -237,16 +259,10 @@ export function SessionPortalShell({
 
               <Separator className="bg-border" />
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busyAction !== null}
-                  onClick={() => handleSignOut(false)}
-                  className="border-border bg-background text-foreground hover:bg-muted"
-                >
-                  {busyAction === "logout" ? "Signing out..." : "Sign out"}
-                </Button>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  Revoke sessions across all browsers and devices
+                </span>
                 <Button
                   variant="destructive"
                   size="sm"
