@@ -14,10 +14,11 @@ use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::middleware::auth::require_csrf_middleware;
 use crate::middleware::http::{MAX_BULK_IMPORT_BODY_BYTES, MAX_JSON_BODY_BYTES};
+use crate::middleware::rate_limit::{rate_limit_auth_read, rate_limit_auth_write};
 use crate::middleware::rbac::{require_admin_middleware, require_oc_or_admin_middleware};
 use crate::state::AppState;
 
-/// Composes `/api/v1/admin/access` routes with role, CSRF, and body-size middleware:
+/// Composes `/api/v1/admin/access` routes with role, CSRF, rate-limit, and body-size middleware:
 /// - `GET /`: `OC` or `ADMIN`.
 /// - `POST /`, `PATCH /{id}/email`, `POST /{id}/revoke`, `POST /{id}/restore`: `OC` or `ADMIN` + CSRF + `64 KiB` limit.
 /// - `POST /import`: `OC` or `ADMIN` + CSRF + `512 KiB` limit.
@@ -25,6 +26,7 @@ use crate::state::AppState;
 pub fn router(state: &AppState) -> Router<AppState> {
     let staff_reads = Router::new()
         .merge(list::router())
+        .route_layer(from_fn_with_state(state.clone(), rate_limit_auth_read))
         .route_layer(from_fn_with_state(
             state.clone(),
             require_oc_or_admin_middleware,
@@ -35,6 +37,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
         .merge(update_email::router())
         .merge(revoke::router())
         .merge(restore::router())
+        .route_layer(from_fn_with_state(state.clone(), rate_limit_auth_write))
         .route_layer(from_fn_with_state(state.clone(), require_csrf_middleware))
         .route_layer(from_fn_with_state(
             state.clone(),
@@ -44,6 +47,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
 
     let import_writes = Router::new()
         .merge(import::router())
+        .route_layer(from_fn_with_state(state.clone(), rate_limit_auth_write))
         .route_layer(from_fn_with_state(state.clone(), require_csrf_middleware))
         .route_layer(from_fn_with_state(
             state.clone(),
@@ -53,6 +57,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
 
     let admin_writes = Router::new()
         .merge(update_role::router())
+        .route_layer(from_fn_with_state(state.clone(), rate_limit_auth_write))
         .route_layer(from_fn_with_state(state.clone(), require_csrf_middleware))
         .route_layer(from_fn_with_state(state.clone(), require_admin_middleware))
         .layer(RequestBodyLimitLayer::new(MAX_JSON_BODY_BYTES));

@@ -13,16 +13,18 @@ use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::middleware::auth::require_csrf_middleware;
 use crate::middleware::http::{MAX_EMPTY_POST_BODY_BYTES, MAX_JSON_BODY_BYTES};
+use crate::middleware::rate_limit::rate_limit_auth_write;
 use crate::middleware::rbac::require_admin_middleware;
 use crate::state::AppState;
 
-/// Composes root `ADMIN`-only `/api/v1/admin/tracks` routes with CSRF and tight body limits.
+/// Composes root `ADMIN`-only `/api/v1/admin/tracks` routes with CSRF, `AuthWrite` rate limit, and tight body limits.
 pub fn router(state: &AppState) -> Router<AppState> {
     let json_writes = Router::new()
         .merge(create_track::router())
         .merge(update_track::router())
         .merge(create_prize::router())
         .merge(update_prize::router())
+        .route_layer(from_fn_with_state(state.clone(), rate_limit_auth_write))
         .route_layer(from_fn_with_state(state.clone(), require_csrf_middleware))
         .route_layer(from_fn_with_state(state.clone(), require_admin_middleware))
         .layer(RequestBodyLimitLayer::new(MAX_JSON_BODY_BYTES));
@@ -30,6 +32,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
     let empty_writes = Router::new()
         .merge(delete_track::router())
         .merge(delete_prize::router())
+        .route_layer(from_fn_with_state(state.clone(), rate_limit_auth_write))
         .route_layer(from_fn_with_state(state.clone(), require_csrf_middleware))
         .route_layer(from_fn_with_state(state.clone(), require_admin_middleware))
         .layer(RequestBodyLimitLayer::new(MAX_EMPTY_POST_BODY_BYTES));

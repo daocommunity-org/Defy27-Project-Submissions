@@ -10,4 +10,5 @@ Shared version-agnostic utilities across the entire crate.
 - [`storage/`](./storage/README.md) — S3/R2-compatible object storage client and strict magic-byte media validation.
 - [`teams/`](./teams/README.md) — Cryptographically random team join-code generator.
 - [`projects/`](./projects/README.md) — Stable lowercase kebab-case project slug generator.
+- [`rate_limit/`](./rate_limit/README.md) — Bounded-memory, venue-safe in-memory token-bucket rate limiter.
 - [`validation/`](./validation/README.md) — Reusable URL, YouTube, Drive, tag-list, pagination, and role/sponsor validators.

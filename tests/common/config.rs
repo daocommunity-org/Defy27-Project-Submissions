@@ -34,5 +34,7 @@ pub fn test_config_with_env(app_env: AppEnv) -> Config {
             .map(|v| v.eq_ignore_ascii_case("true") || v == "1")
             .unwrap_or(false),
         media_images_webp_only: false,
+        rate_limit_enabled: true,
+        max_in_flight_requests: 256,
     }
 }

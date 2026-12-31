@@ -4,6 +4,7 @@ pub mod auth;
 pub mod csv;
 pub mod db;
 pub mod projects;
+pub mod rate_limit;
 pub mod serde;
 pub mod storage;
 pub mod teams;
