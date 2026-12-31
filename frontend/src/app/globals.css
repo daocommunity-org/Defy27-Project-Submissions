@@ -140,6 +140,20 @@
     color: inherit;
     text-decoration: none;
   }
+  /* Navbar link defaults inside @layer base so Tailwind utilities (e.g. text-primary-foreground) can override them */
+  .sm-panel-item,
+  .sm-socials-link,
+  nav a,
+  .navbar-container a {
+    color: var(--foreground);
+    transition: color 0.18s ease;
+  }
+  .sm-panel-item:hover,
+  .sm-socials-link:hover,
+  nav a:hover,
+  .navbar-container a:hover {
+    color: var(--primary);
+  }
 }
 
 /* Custom Scrollbar Styles */
@@ -182,20 +196,4 @@
 
 .navbar-container > * {
   pointer-events: auto;
-}
-
-/* Navbar link colors: default foreground, on hover primary */
-.sm-panel-item,
-.sm-socials-link,
-nav a,
-.navbar-container a {
-  color: var(--foreground);
-  transition: color 0.18s ease;
-}
-
-.sm-panel-item:hover,
-.sm-socials-link:hover,
-nav a:hover,
-.navbar-container a:hover {
-  color: var(--primary);
 }
