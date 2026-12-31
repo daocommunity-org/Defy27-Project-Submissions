@@ -236,8 +236,8 @@ impl Config {
             );
         }
 
-        if config.max_in_flight_requests == 0 {
-            panic!("MAX_IN_FLIGHT_REQUESTS must be at least 1");
+        if !(1..=65_536).contains(&config.max_in_flight_requests) {
+            panic!("MAX_IN_FLIGHT_REQUESTS must be between 1 and 65536");
         }
 
         config

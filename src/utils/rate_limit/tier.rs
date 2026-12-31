@@ -19,8 +19,10 @@ pub enum RateLimitTier {
     MediaUpload,
     /// CSV export endpoints (`10` burst, `20/min` sustained per user).
     CsvExport,
-    /// Google OAuth start/callback (`200` burst, `600/min` sustained globally).
-    OAuthGlobal,
+    /// Google OAuth start (`150` burst, `400/min` sustained globally; isolated from callbacks).
+    OAuthStartGlobal,
+    /// Google OAuth callback (`200` burst, `600/min` sustained globally so in-flight logins complete).
+    OAuthCallbackGlobal,
     /// Public read endpoints (`500` burst, `3,000/min` sustained globally).
     PublicGlobal,
 }
@@ -49,7 +51,11 @@ impl RateLimitTier {
                 burst: 10,
                 refill_per_sec: 1.0 / 3.0,
             },
-            Self::OAuthGlobal => RateLimitPolicy {
+            Self::OAuthStartGlobal => RateLimitPolicy {
+                burst: 150,
+                refill_per_sec: 400.0 / 60.0,
+            },
+            Self::OAuthCallbackGlobal => RateLimitPolicy {
                 burst: 200,
                 refill_per_sec: 10.0,
             },

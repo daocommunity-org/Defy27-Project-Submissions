@@ -105,7 +105,7 @@ async fn token_bucket_refills_and_recovers_after_burst() {
         RateLimitTier::AuthRead,
         RateLimitPolicy {
             burst: 2,
-            refill_per_sec: 4.0,
+            refill_per_sec: 2.0,
         },
     );
     let state = AppState::new(db.clone(), test_config_with_env(AppEnv::Development))
@@ -140,7 +140,7 @@ async fn token_bucket_refills_and_recovers_after_burst() {
             .contains("AuthRead")
     );
 
-    sleep(Duration::from_millis(320)).await;
+    sleep(Duration::from_millis(600)).await;
 
     let req4 = Request::builder()
         .method(Method::GET)
@@ -346,6 +346,7 @@ async fn load_shedding_returns_503_with_retry_after_and_skips_health_and_exposes
     let (status, headers, body) = send(app.clone(), req).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(headers.get(header::RETRY_AFTER).unwrap(), "1");
+    assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-store");
     let expose = headers
         .get(header::ACCESS_CONTROL_EXPOSE_HEADERS)
         .unwrap()
@@ -370,7 +371,7 @@ async fn load_shedding_returns_503_with_retry_after_and_skips_health_and_exposes
     assert_eq!(json["error"]["message"], "Service temporarily unavailable");
     assert!(json["error"]["requestId"].is_string());
 
-    // Health probes remain 200 OK even when saturated.
+    // Health probes remain 200 OK even when saturated (GET/HEAD only; POST /health is shed).
     for uri in ["/health", "/api/v1/health"] {
         let req = Request::builder()
             .method(Method::GET)
@@ -380,4 +381,187 @@ async fn load_shedding_returns_503_with_retry_after_and_skips_health_and_exposes
         let (status, _, _) = send(app.clone(), req).await;
         assert_eq!(status, StatusCode::OK);
     }
+
+    let post_health = Request::builder()
+        .method(Method::POST)
+        .uri("/health")
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, _) = send(app, post_health).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
+async fn load_shed_semaphore_releases_permit_after_request() {
+    let (db, _) = setup_test_db().await;
+    let state = AppState::new(db, test_config_with_env(AppEnv::Production)).with_max_in_flight(1);
+    let held_permit = state
+        .in_flight_semaphore
+        .clone()
+        .try_acquire_owned()
+        .expect("single permit should be available");
+    let app = create_router(state);
+
+    // Saturated while permit is held -> 503.
+    let req1 = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/tracks")
+        .body(Body::empty())
+        .unwrap();
+    let (status1, _, _) = send(app.clone(), req1).await;
+    assert_eq!(status1, StatusCode::SERVICE_UNAVAILABLE);
+
+    // Once released, requests succeed normally again.
+    drop(held_permit);
+    let req2 = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/tracks")
+        .body(Body::empty())
+        .unwrap();
+    let (status2, _, _) = send(app, req2).await;
+    assert_eq!(status2, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn oauth_start_flood_does_not_block_oauth_callback() {
+    let (db, _) = setup_test_db().await;
+
+    let mut overrides = HashMap::new();
+    overrides.insert(
+        RateLimitTier::OAuthStartGlobal,
+        RateLimitPolicy {
+            burst: 1,
+            refill_per_sec: 0.001,
+        },
+    );
+    overrides.insert(
+        RateLimitTier::OAuthCallbackGlobal,
+        RateLimitPolicy {
+            burst: 2,
+            refill_per_sec: 0.001,
+        },
+    );
+    let state = AppState::new(db, test_config_with_env(AppEnv::Production))
+        .with_rate_limiter(RateLimiter::with_overrides(true, overrides));
+    let app = create_router(state);
+
+    // First start allowed (503 unconfigured OAuth, not 429), second start rate-limited.
+    let s1 = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/auth/google/start")
+        .body(Body::empty())
+        .unwrap();
+    assert_ne!(send(app.clone(), s1).await.0, StatusCode::TOO_MANY_REQUESTS);
+
+    let s2 = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/auth/google/start")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(app.clone(), s2).await.0, StatusCode::TOO_MANY_REQUESTS);
+
+    // Callback uses its own isolated bucket and is NOT blocked by the start flood.
+    let cb = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/auth/google/callback?code=fake&state=fake")
+        .body(Body::empty())
+        .unwrap();
+    assert_ne!(send(app, cb).await.0, StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[test]
+#[should_panic(expected = "invalid refill_per_sec")]
+fn rate_limiter_rejects_nan_refill_rate() {
+    let mut overrides = HashMap::new();
+    overrides.insert(
+        RateLimitTier::AuthRead,
+        RateLimitPolicy {
+            burst: 1,
+            refill_per_sec: f64::NAN,
+        },
+    );
+    let _ = RateLimiter::with_overrides(true, overrides);
+}
+
+#[tokio::test]
+async fn team_join_csv_export_and_unauth_401_wiring() {
+    let (db, _) = setup_test_db().await;
+    let participant = TestUserSession::create(&db, PlatformRole::Participant).await;
+    let sponsor = TestUserSession::create(&db, PlatformRole::Sponsor).await;
+
+    let mut overrides = HashMap::new();
+    overrides.insert(
+        RateLimitTier::TeamJoin,
+        RateLimitPolicy {
+            burst: 1,
+            refill_per_sec: 0.001,
+        },
+    );
+    overrides.insert(
+        RateLimitTier::CsvExport,
+        RateLimitPolicy {
+            burst: 1,
+            refill_per_sec: 0.001,
+        },
+    );
+    let state = AppState::new(db.clone(), test_config_with_env(AppEnv::Production))
+        .with_rate_limiter(RateLimiter::with_overrides(true, overrides));
+    let app = create_router(state);
+
+    // Unauthenticated requests get 401 and never consume a user's bucket.
+    let unauth = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/sponsor/projects/export")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(app.clone(), unauth).await.0, StatusCode::UNAUTHORIZED);
+
+    // Sponsor CSV export allows 1, then returns 429 on 2nd.
+    let exp1 = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/sponsor/projects/export")
+        .header(header::COOKIE, cookie_header(&sponsor.session_token))
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(app.clone(), exp1).await.0, StatusCode::OK);
+
+    let exp2 = Request::builder()
+        .method(Method::GET)
+        .uri("/api/v1/sponsor/projects/export")
+        .header(header::COOKIE, cookie_header(&sponsor.session_token))
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(
+        send(app.clone(), exp2).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+
+    // Team join uses its own TeamJoin bucket (1st hits validation/event/404, 2nd returns 429).
+    let join1 = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/teams/join")
+        .header(header::COOKIE, cookie_header(&participant.session_token))
+        .header(header::ORIGIN, "http://localhost:5173")
+        .header("x-csrf-token", &participant.csrf_token)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"joinCode":"ABCDEF"}"#))
+        .unwrap();
+    assert_ne!(
+        send(app.clone(), join1).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+
+    let join2 = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/teams/join")
+        .header(header::COOKIE, cookie_header(&participant.session_token))
+        .header(header::ORIGIN, "http://localhost:5173")
+        .header("x-csrf-token", &participant.csrf_token)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"joinCode":"ABCDEF"}"#))
+        .unwrap();
+    assert_eq!(send(app, join2).await.0, StatusCode::TOO_MANY_REQUESTS);
+
+    participant.cleanup(&db).await;
+    sponsor.cleanup(&db).await;
 }
