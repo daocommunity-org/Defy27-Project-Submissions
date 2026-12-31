@@ -2,7 +2,8 @@
 /target
 backend/target/
 .env
-backend/.env
+backend/.env*
+!backend/.env.example
 
 # Next.js / Frontend
 frontend/node_modules/
