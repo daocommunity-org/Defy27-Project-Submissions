@@ -207,9 +207,10 @@ src/
 - **Slight-to-Medium Retro Craft**:
   - Crisp `rounded-sm` (`4px` via `--radius: 0.25rem`) control/surface geometry, square `size-2 bg-primary` brand mark, bracketed `Ubuntu Mono` `tabular-nums` indices (`[01]`, `[02]`, `[03]`), quiet token-driven `.bg-retro-grid` texture on editorial panels, and flat 0-blur hard offset on primary CTAs (`shadow-[3px_3px_0_0_var(--accent)]` with tactile `active:translate-x-[1px] active:translate-y-[1px]`).
   - Keep retro strictly restrained so readability stays sharp: **NO** CRT scanlines over text, **NO** glitch effects, **NO** pixel fonts, **NO** fuzzy neon glows.
-- **Loading & Disabled States**:
-  - Always use shape-matched `<Skeleton>` loaders (`rounded-sm`) for every async region — never plain `"Loading..."` text placeholders.
+- **Loading, Error & Disabled States**:
+  - Always use shape-matched `<Skeleton>` loaders (`rounded-sm`, via `loading.tsx` and inline query pending states) for every async region — never blank screens or plain `"Loading..."` text placeholders.
   - Every in-flight button/action MUST be `disabled` (`disabled:cursor-not-allowed disabled:opacity-50`) with `aria-busy="true"`, a 16px `Loader2` (`animate-spin`, stroke 1.5) icon, and a stable label (never `"Signing out..."` / `"Saving..."` text-only loaders). Prevent double-clicks during OAuth redirects and mutations.
+  - **Proper error pages & states**: maintain branded `src/app/not-found.tsx` (`404`) and `src/app/error.tsx` (error boundary with `reset` recovery), plus clean inline `role="alert"` error states with clear retry/navigation actions and user-facing copy only (never raw stack traces or backend internals).
 - **HTTP Layer (`axios` + Interceptors)**:
   - Use the single configured Axios instance (`src/lib/api/axios.ts`) with `baseURL`, `withCredentials: true`, and `headers: { Accept: "application/json" }`.
   - **Request interceptor**: attaches `X-CSRF-Token` on unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) via singleflight `getCsrfToken()` and removes `Content-Type` for `FormData` uploads so the browser sets the multipart boundary.
