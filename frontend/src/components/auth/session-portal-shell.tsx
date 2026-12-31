@@ -79,9 +79,9 @@ export function SessionPortalShell({
           </div>
 
           <nav aria-label="Portal navigation" className="space-y-1">
-            <div className="flex h-9 items-center gap-2.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-foreground">
+            <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-card px-3 text-sm font-medium text-foreground">
               <LayoutGrid
-                className="size-4 shrink-0 text-primary"
+                className="size-4 shrink-0 text-foreground"
                 strokeWidth={1.5}
                 aria-hidden="true"
               />
@@ -122,8 +122,8 @@ export function SessionPortalShell({
           ) : (
             <div className="flex items-center gap-2.5 px-1">
               <Skeleton className="size-8 shrink-0 rounded-full bg-card" />
-              <div className="flex-1 space-y-1.5">
-                <Skeleton className="h-3.5 w-24 bg-card" />
+              <div className="flex-1 space-y-1">
+                <Skeleton className="h-3 w-24 bg-card" />
                 <Skeleton className="h-3 w-32 bg-card" />
               </div>
             </div>
@@ -133,7 +133,7 @@ export function SessionPortalShell({
             type="button"
             disabled={busy || !authorizedMe}
             onClick={() => logoutMutation.mutate()}
-            className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+            className="flex h-9 w-full items-center gap-2 rounded-md px-3 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
           >
             <LogOut
               className="size-4 shrink-0"
@@ -176,16 +176,18 @@ export function SessionPortalShell({
           </Button>
         </header>
 
-        <div className="border-b border-border px-6 py-6 sm:px-10">
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">
-            {title}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {PORTAL_DESCRIPTIONS[expectedRole]}
-          </p>
+        <div className="border-b border-border">
+          <div className="mx-auto w-full max-w-6xl px-6 py-6 sm:px-10">
+            <h1 className="text-2xl font-medium tracking-tight text-foreground">
+              {title}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {PORTAL_DESCRIPTIONS[expectedRole]}
+            </p>
+          </div>
         </div>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8 sm:px-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 sm:px-10">
           {(isPending || (me && !authorizedMe)) && (
             <div className="space-y-4">
               <Skeleton className="h-5 w-32 bg-card" />

@@ -74,7 +74,7 @@ export function GoogleLoginCard() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-destructive/60 bg-card p-3.5 text-sm text-destructive"
+          className="flex items-start gap-2 rounded-lg border border-destructive/60 bg-card p-4 text-sm text-destructive"
         >
           <AlertCircle
             className="mt-0.5 size-4 shrink-0"
@@ -88,10 +88,10 @@ export function GoogleLoginCard() {
       {statusNotice && !errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2.5 rounded-lg border border-border bg-card p-3.5 text-sm text-muted-foreground"
+          className="flex items-start gap-2 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground"
         >
           <AlertCircle
-            className="mt-0.5 size-4 shrink-0 text-warning"
+            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
             strokeWidth={1.5}
             aria-hidden="true"
           />

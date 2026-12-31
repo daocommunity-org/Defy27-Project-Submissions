@@ -35,7 +35,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </h1>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
             Register your team, document your project, and publish your work to
-            the hackathon showcase.
+            the hackathon showcase
           </p>
 
           <ol className="mt-10 border-t border-border">
@@ -76,7 +76,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
 
         <p className="text-center text-xs text-muted-foreground lg:text-left">
-          Need access? Contact the Defy &apos;27 team.
+          Need access? Contact the Defy &apos;27 team
         </p>
       </main>
     </div>
