@@ -19,6 +19,7 @@
 ### 2. Implement (Libraries First & Strict Modular Architecture)
 - **Use established crates & predefined idioms first**: Maximize `tokio`, `tower`, `tower-http`, `axum`, `subtle`, and `openidconnect` primitives (`ServiceBuilder`, `CorsLayer`, `RequestBodyLimitLayer`, `TimeoutLayer`, `SetRequestIdLayer`/`PropagateRequestIdLayer`, `SetResponseHeaderLayer`, `axum::middleware::from_fn_with_state`, `FromRequest`/`FromRequestParts`, `subtle::ConstantTimeEq`) instead of hand-rolling infrastructure or crypto plumbing.
 - **Layer flow**: `routes -> handlers -> services -> repositories -> models` (with `config`, `state`, `dto`, `errors`, `middleware`, `utils`).
+- **Principle of Least Knowledge (Law of Demeter)**: Every module, handler, service, hook, and component must only talk to its immediate collaborator and receive only the minimal data it needs — never reach through nested internals (`a.b.c.d`) or bypass layers (backend: handlers call services, never repositories/SQL directly; frontend: components call hooks/domain helpers, never Axios/API internals or raw DTO plumbing directly; UI receives only user-facing fields, never internal backend state).
 - **One item / one function per file** (even 10 lines) inside `<module>/mod.rs` folders.
   - Keep `mod.rs` lean: **only** `pub mod` and `pub use` re-exports — zero logic, structs, enums, or DB queries (except router composition `router(...)` in `routes/**/mod.rs`).
 - **Thin handlers**: Extract HTTP inputs (`State`, `AuthContext`, `ValidatedJson<T>`, `ValidatedQuery<T>`, `ValidatedPath<T>`, `CookieJar`), call `services::v1::*`, return `AppResult<impl IntoResponse>`. Enforce cross-cutting auth/RBAC/CSRF/error rules in Tower/Axum middleware.
@@ -232,7 +233,7 @@ src/
     - `(oc)/` — `/oc/*` with OC console `layout.tsx`
     - `(admin)/` — `/admin/*` with root Admin console `layout.tsx`
 - **SOLID & Modular Structure (`frontend/src/`)**:
-  - Single responsibility per file/hook/component, strict TypeScript (no `any`), zero duplicated UI shells/skeletons:
+  - Single responsibility per file/hook/component, Principle of Least Knowledge (components talk only to hooks/props, never directly to `apiClient` or internal cache keys), strict TypeScript (no `any`), zero duplicated UI shells/skeletons:
   - `app/` — lean RSC layouts & pages organized by route groups.
   - `components/ui/` — `shadcn/ui` primitives only.
   - `components/providers/` — client providers (`QueryProvider`).
