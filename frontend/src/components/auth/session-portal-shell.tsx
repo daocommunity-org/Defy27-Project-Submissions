@@ -3,18 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, ShieldCheck, Terminal } from "lucide-react";
+import { LayoutGrid, LogOut } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout, useLogoutAll } from "@/hooks/mutations/use-logout";
 import { useMe } from "@/hooks/queries/use-me";
@@ -29,6 +20,13 @@ interface SessionPortalShellProps {
   expectedRole: PlatformRole;
   title: string;
 }
+
+const PORTAL_DESCRIPTIONS: Record<PlatformRole, string> = {
+  ADMIN: "Manage event configuration, tracks, sponsors, and project reviews",
+  OC: "Coordinate teams, sponsors, and participant access across the event",
+  SPONSOR: "Review submitted projects and manage your track evaluations",
+  PARTICIPANT: "Manage your team and submit your project before the deadline",
+};
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -61,179 +59,245 @@ export function SessionPortalShell({
   const actionError =
     logoutMutation.error?.message ?? logoutAllMutation.error?.message ?? null;
   const authorizedMe = me && me.role === expectedRole ? me : null;
+  const portalName = roleLabel(expectedRole);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1.5 font-mono text-xs font-bold tracking-wider text-primary uppercase">
-              <Terminal className="size-3.5" aria-hidden="true" />
+    <div className="flex min-h-screen bg-background text-foreground">
+      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-sidebar-border bg-sidebar p-4 md:flex">
+        <div className="space-y-6">
+          <div className="flex items-center justify-between px-2">
+            <div className="flex items-center gap-2.5">
+              <span
+                className="size-2 rounded-full bg-primary"
+                aria-hidden="true"
+              />
+              <span className="text-sm font-medium text-sidebar-foreground">
+                Defy &apos;27
+              </span>
+            </div>
+            <span className="text-xs text-muted-foreground">{portalName}</span>
+          </div>
+
+          <nav aria-label="Portal navigation" className="space-y-1">
+            <div className="flex h-9 items-center gap-2.5 rounded-md border border-border bg-card px-2.5 text-sm font-medium text-foreground">
+              <LayoutGrid
+                className="size-4 shrink-0 text-primary"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <span>Overview</span>
+            </div>
+          </nav>
+        </div>
+
+        <div className="space-y-3 border-t border-sidebar-border pt-4">
+          {authorizedMe ? (
+            <div className="flex items-center gap-2.5 px-1">
+              {authorizedMe.user.avatarUrl &&
+              failedAvatarUrl !== authorizedMe.user.avatarUrl ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={authorizedMe.user.avatarUrl}
+                  alt={authorizedMe.user.displayName}
+                  referrerPolicy="no-referrer"
+                  onError={() =>
+                    setFailedAvatarUrl(authorizedMe.user.avatarUrl)
+                  }
+                  className="size-8 shrink-0 rounded-full border border-border object-cover"
+                />
+              ) : (
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-xs font-medium text-primary">
+                  {getInitials(authorizedMe.user.displayName)}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-foreground">
+                  {authorizedMe.user.displayName}
+                </p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {authorizedMe.user.email}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 px-1">
+              <Skeleton className="size-8 shrink-0 rounded-full bg-card" />
+              <div className="flex-1 space-y-1.5">
+                <Skeleton className="h-3.5 w-24 bg-card" />
+                <Skeleton className="h-3 w-32 bg-card" />
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={busy || !authorizedMe}
+            onClick={() => logoutMutation.mutate()}
+            className="flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+          >
+            <LogOut
+              className="size-4 shrink-0"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <span>
+              {logoutMutation.isPending ? "Signing out..." : "Sign out"}
+            </span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 items-center justify-between border-b border-border bg-card px-4 md:hidden">
+          <div className="flex items-center gap-2">
+            <span
+              className="size-2 rounded-full bg-primary"
+              aria-hidden="true"
+            />
+            <span className="text-sm font-medium text-foreground">
               Defy &apos;27
             </span>
-            <Separator orientation="vertical" className="h-4 bg-border" />
-            <span className="text-sm font-medium text-foreground">{title}</span>
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy || !authorizedMe}
+            onClick={() => logoutMutation.mutate()}
+            className="text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <LogOut
+              className="size-4"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
+            <span>
+              {logoutMutation.isPending ? "Signing out..." : "Sign out"}
+            </span>
+          </Button>
+        </header>
 
-          <div className="flex items-center gap-2">
-            {authorizedMe && (
-              <Badge
-                variant="outline"
-                className="border-primary/40 font-mono text-xs text-primary"
-              >
-                {roleLabel(authorizedMe.role)}
-              </Badge>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || !authorizedMe}
-              onClick={() => logoutMutation.mutate()}
-              className="border-border bg-background text-foreground hover:bg-muted"
-            >
-              <LogOut className="size-3.5" aria-hidden="true" />
-              <span>
-                {logoutMutation.isPending ? "Signing out..." : "Sign out"}
-              </span>
-            </Button>
-          </div>
+        <div className="border-b border-border px-6 py-6 sm:px-10">
+          <h1 className="text-2xl font-medium tracking-tight text-foreground">
+            {title}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {PORTAL_DESCRIPTIONS[expectedRole]}
+          </p>
         </div>
-      </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        {(isPending || (me && !authorizedMe)) && (
-          <Card className="max-w-xl border-border bg-card">
-            <CardHeader className="space-y-3">
-              <Skeleton className="h-6 w-44 bg-muted" />
-              <Skeleton className="h-4 w-72 bg-muted" />
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <Skeleton className="h-14 w-full bg-muted" />
-              <Skeleton className="h-10 w-40 bg-muted" />
-            </CardContent>
-          </Card>
-        )}
-
-        {!isPending && !me && error && error.status !== 401 && (
-          <Card role="alert" className="max-w-xl border-destructive bg-card">
-            <CardHeader className="space-y-2">
-              <CardTitle className="text-base text-destructive">
-                Session Error
-              </CardTitle>
-              <CardDescription className="text-muted-foreground">
-                {error.message}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Retry
-              </Button>
-              <Link
-                href="/login"
-                className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
-              >
-                Back to sign in
-              </Link>
-            </CardContent>
-          </Card>
-        )}
-
-        {authorizedMe && (
-          <Card className="max-w-xl border-border bg-card">
-            <CardHeader className="space-y-1">
-              <div className="flex items-center gap-2 font-mono text-xs text-success">
-                <ShieldCheck className="size-3.5" aria-hidden="true" />
-                <span>Authenticated Session Active</span>
-              </div>
-              <CardTitle className="text-xl font-bold text-foreground">
-                {title}
-              </CardTitle>
-              <CardDescription className="text-muted-foreground">
-                Signed in via Google OIDC with HttpOnly session cookies and CSRF
-                protection.
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-5">
-              <div className="flex items-center gap-4 rounded-md border border-border bg-muted p-4">
-                {authorizedMe.user.avatarUrl &&
-                failedAvatarUrl !== authorizedMe.user.avatarUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={authorizedMe.user.avatarUrl}
-                    alt={authorizedMe.user.displayName}
-                    referrerPolicy="no-referrer"
-                    onError={() =>
-                      setFailedAvatarUrl(authorizedMe.user.avatarUrl)
-                    }
-                    className="size-12 shrink-0 rounded-full border border-border object-cover"
-                  />
-                ) : (
-                  <div className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-sm font-bold text-primary">
-                    {getInitials(authorizedMe.user.displayName)}
-                  </div>
-                )}
-
-                <div className="min-w-0 space-y-0.5">
-                  <p className="truncate text-base font-medium text-foreground">
-                    {authorizedMe.user.displayName}
-                  </p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">
-                    {authorizedMe.user.email}
-                  </p>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-8 sm:px-10">
+          {(isPending || (me && !authorizedMe)) && (
+            <div className="space-y-4">
+              <Skeleton className="h-5 w-32 bg-card" />
+              <div className="border-t border-border">
+                <div className="flex justify-between border-b border-border py-4">
+                  <Skeleton className="h-4 w-20 bg-card" />
+                  <Skeleton className="h-4 w-44 bg-card" />
+                </div>
+                <div className="flex justify-between border-b border-border py-4">
+                  <Skeleton className="h-4 w-20 bg-card" />
+                  <Skeleton className="h-4 w-56 bg-card" />
                 </div>
               </div>
+            </div>
+          )}
 
-              <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-                <div className="rounded-md border border-border bg-background p-3">
-                  <dt className="text-muted-foreground">Role</dt>
-                  <dd className="mt-1 font-mono font-bold text-primary">
-                    {authorizedMe.role}
-                  </dd>
-                </div>
-                <div className="rounded-md border border-border bg-background p-3">
-                  <dt className="text-muted-foreground">User ID</dt>
-                  <dd className="mt-1 truncate font-mono text-foreground">
-                    {authorizedMe.user.id}
-                  </dd>
-                </div>
-                {authorizedMe.sponsorId && (
-                  <div className="rounded-md border border-border bg-background p-3 sm:col-span-2">
-                    <dt className="text-muted-foreground">Sponsor Org ID</dt>
-                    <dd className="mt-1 truncate font-mono text-foreground">
-                      {authorizedMe.sponsorId}
+          {!isPending && !me && error && error.status !== 401 && (
+            <div
+              role="alert"
+              className="max-w-lg space-y-4 rounded-lg border border-destructive/60 bg-card p-5"
+            >
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-destructive">
+                  Unable to load your workspace
+                </p>
+                <p className="text-sm text-muted-foreground">{error.message}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => refetch()}
+                >
+                  Retry
+                </Button>
+                <Link
+                  href="/login"
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "sm" }),
+                  )}
+                >
+                  Back to sign in
+                </Link>
+              </div>
+            </div>
+          )}
+
+          {authorizedMe && (
+            <div className="space-y-10">
+              <section aria-labelledby="account-heading">
+                <h2
+                  id="account-heading"
+                  className="text-sm font-medium text-foreground"
+                >
+                  Account
+                </h2>
+                <dl className="mt-3 border-t border-border">
+                  <div className="flex flex-col gap-1 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <dt className="text-sm text-muted-foreground">Name</dt>
+                    <dd className="text-sm text-foreground">
+                      {authorizedMe.user.displayName}
                     </dd>
                   </div>
+                  <div className="flex flex-col gap-1 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <dt className="text-sm text-muted-foreground">Email</dt>
+                    <dd className="text-sm text-foreground">
+                      {authorizedMe.user.email}
+                    </dd>
+                  </div>
+                  <div className="flex flex-col gap-1 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <dt className="text-sm text-muted-foreground">Portal</dt>
+                    <dd className="text-sm text-foreground">{portalName}</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section aria-labelledby="sessions-heading">
+                <div className="flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="space-y-1">
+                    <h2
+                      id="sessions-heading"
+                      className="text-sm font-medium text-foreground"
+                    >
+                      Active sessions
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      Sign out of Defy &apos;27 across all browsers and devices
+                    </p>
+                  </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => logoutAllMutation.mutate()}
+                    className="shrink-0 border-border bg-card text-foreground transition-colors hover:border-destructive/60 hover:text-destructive"
+                  >
+                    {logoutAllMutation.isPending
+                      ? "Signing out..."
+                      : "Sign out all devices"}
+                  </Button>
+                </div>
+
+                {actionError && (
+                  <p role="alert" className="mt-3 text-sm text-destructive">
+                    {actionError}
+                  </p>
                 )}
-              </dl>
-
-              {actionError && (
-                <p role="alert" className="text-xs text-destructive">
-                  {actionError}
-                </p>
-              )}
-
-              <Separator className="bg-border" />
-
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  Revoke sessions across all browsers and devices
-                </span>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => logoutAllMutation.mutate()}
-                >
-                  {logoutAllMutation.isPending
-                    ? "Signing out all..."
-                    : "Sign out all devices"}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </main>
+              </section>
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   );
 }

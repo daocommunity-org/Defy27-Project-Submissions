@@ -195,12 +195,15 @@ src/
   - ALL colors MUST come from `frontend/src/app/globals.css` semantic tokens (`bg-background`, `bg-card`, `bg-popover`, `bg-muted`, `bg-secondary`, `bg-accent`, `bg-primary`, `bg-destructive`, `text-foreground`, `text-muted-foreground`, `text-primary`, `text-primary-foreground`, `text-destructive`, `border-border`, `ring-ring`, `text-info`/`text-success`/`text-warning`/`text-error`).
   - **NEVER** hardcode hex/rgb/hsl colors in components or use arbitrary Tailwind palette colors (`bg-purple-*`, `bg-indigo-*`, `bg-slate-*`, `bg-zinc-*`, `from-*-*`).
 - **Typography**:
-  - **Ubuntu** (`--font-ubuntu` via `next/font/google`, weights `300`, `400`, `500`, `700`) is the sole UI font across the entire website.
-  - **Ubuntu Mono** (`--font-ubuntu-mono`, weights `400`, `700`) is used for join codes, contract addresses, slugs, and code snippets.
-- **Anti-AI-Slop UI Discipline**:
-  - Clean, sharp, high-contrast dark terminal aesthetic on `#000000` canvas / `#0a0a0a` surfaces / `#222222` 1px borders.
-  - **NO** purple/indigo/rainbow gradients, **NO** gradient text, **NO** glowing blur blobs, **NO** glassmorphism clutter, **NO** emoji labels or decorative sparkle icons (use `lucide-react` cleanly), **NO** pulsing animations on static badges, **NO** generic "SaaS marketing" filler copy.
-  - Use `#39ff14` (`--primary`) with discipline: primary CTA buttons (`bg-primary text-primary-foreground`), active nav/tab states, focus rings, and key status highlights — never smeared across large backgrounds or paragraphs.
+  - **Ubuntu** (`--font-ubuntu` via `next/font/google`, weights `300`, `400`, `500`, `700`) is the sole UI font across the entire website. Prefer weights `400` and `500` (`600` sparingly for rare emphasis; avoid heavy `700` slabs).
+  - **Ubuntu Mono** (`--font-ubuntu-mono`, weights `400`, `700`) is used for indices, join codes, contract addresses, slugs, and code snippets, always with `tabular-nums`.
+  - Sentence case everywhere — no `uppercase tracking-wider` labels.
+- **Anti-AI-Slop & `unslop` UI Discipline**:
+  - **Always read and apply the `unslop` skill** before designing or refining any page or layout.
+  - Use **ETHGlobal Showcase & Project Submissions** as the layout and component inspiration (asymmetric editorial splits, full-viewport app shells with 240px sidebars, crisp 1px hairlines, `tabular-nums` indices, generous breathing room — never generic floating boxy cards in an empty void), while keeping **100% Defy '27 `globals.css` color tokens** and **Ubuntu / Ubuntu Mono**.
+  - **User-facing copy only**: **NEVER** expose internal architecture, security mechanics, or backend enums in visible UI text (no `allowlist`, `OIDC`, `HttpOnly`, `CSRF`, raw database UUIDs, or `PARTICIPANT/SPONSOR/OC/ADMIN` enum lists). Keep copy concise, human, sentence-case, and free of trailing periods on headings, buttons, and short labels.
+  - **NO** purple/indigo/rainbow gradients, **NO** gradient text, **NO** glowing blur blobs, **NO** glassmorphism clutter, **NO** emoji labels or decorative sparkle icons (use `lucide-react` at 16px, stroke 1.5, taking text-role color), **NO** pulsing animations on static badges, **NO** `transition-all` (name `transition-colors` or `transition-[transform,opacity]`).
+  - Use `#39ff14` (`--primary`) with discipline: primary CTA buttons (`bg-primary text-primary-foreground`), subtle signature indicators, active highlights, and focus rings — never smeared across large backgrounds or paragraphs.
 - **HTTP Layer (`axios` + Interceptors)**:
   - Use the single configured Axios instance (`src/lib/api/axios.ts`) with `baseURL`, `withCredentials: true`, and `headers: { Accept: "application/json" }`.
   - **Request interceptor**: attaches `X-CSRF-Token` on unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) via singleflight `getCsrfToken()` and removes `Content-Type` for `FormData` uploads so the browser sets the multipart boundary.
