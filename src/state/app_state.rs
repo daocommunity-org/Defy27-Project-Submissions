@@ -5,10 +5,11 @@ use std::time::{Duration, Instant};
 
 use openidconnect::reqwest as oidc_reqwest;
 use sea_orm::DatabaseConnection;
-use tokio::sync::{Mutex, RwLock};
+use tokio::sync::{Mutex, RwLock, Semaphore};
 
 use crate::config::Config;
 use crate::utils::auth::google::{GoogleOidcClient, build_google_client, build_oidc_http_client};
+use crate::utils::rate_limit::RateLimiter;
 use crate::utils::storage::StorageClient;
 
 const OIDC_CACHE_TTL: Duration = Duration::from_secs(3600);
@@ -27,6 +28,10 @@ pub struct AppState {
     pub oidc_http_client: oidc_reqwest::Client,
     /// Optional S3-compatible object storage client (MinIO locally, Cloudflare R2 in production).
     pub storage: Option<StorageClient>,
+    /// Bounded-memory, venue-safe in-memory token-bucket rate limiter.
+    pub rate_limiter: RateLimiter,
+    /// Global in-flight HTTP request cap used for `503` load shedding.
+    pub in_flight_semaphore: Arc<Semaphore>,
     google_oidc_client: CachedOidcClient,
     oidc_refresh_lock: Arc<Mutex<()>>,
 }
@@ -36,14 +41,30 @@ impl AppState {
     pub fn new(db: DatabaseConnection, config: Config) -> Self {
         let oidc_http_client = build_oidc_http_client().expect("failed to build OIDC HTTP client");
         let storage = StorageClient::from_config(&config);
+        let rate_limiter = RateLimiter::new(config.rate_limit_enabled);
+        let in_flight_semaphore = Arc::new(Semaphore::new(config.max_in_flight_requests));
         Self {
             db,
             config,
             oidc_http_client,
             storage,
+            rate_limiter,
+            in_flight_semaphore,
             google_oidc_client: Arc::new(RwLock::new(None)),
             oidc_refresh_lock: Arc::new(Mutex::new(())),
         }
+    }
+
+    /// Replaces the [`RateLimiter`] instance (useful for deterministic integration tests).
+    pub fn with_rate_limiter(mut self, rate_limiter: RateLimiter) -> Self {
+        self.rate_limiter = rate_limiter;
+        self
+    }
+
+    /// Replaces the global in-flight concurrency semaphore (useful for load-shedding tests).
+    pub fn with_max_in_flight(mut self, max_in_flight: usize) -> Self {
+        self.in_flight_semaphore = Arc::new(Semaphore::new(max_in_flight));
+        self
     }
 
     /// Lazily discovers and caches the Google OIDC client with a 1-hour TTL.

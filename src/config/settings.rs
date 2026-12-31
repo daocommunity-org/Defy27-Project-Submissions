@@ -65,6 +65,12 @@ pub struct Config {
     /// When `true`, `POST /api/v1/media/images` accepts only verified WebP images (`MEDIA_IMAGES_WEBP_ONLY`).
     #[serde(default)]
     pub media_images_webp_only: bool,
+    /// Whether in-memory venue-safe rate limiting is enabled (`RATE_LIMIT_ENABLED`, defaults to `true`).
+    #[serde(default = "default_rate_limit_enabled")]
+    pub rate_limit_enabled: bool,
+    /// Maximum concurrent in-flight HTTP requests before load shedding with `503` (`MAX_IN_FLIGHT_REQUESTS`, defaults to `256`).
+    #[serde(default = "default_max_in_flight_requests")]
+    pub max_in_flight_requests: usize,
 }
 
 impl fmt::Debug for Config {
@@ -88,6 +94,8 @@ impl fmt::Debug for Config {
             .field("s3_public_base_url", &self.s3_public_base_url)
             .field("s3_force_path_style", &self.s3_force_path_style)
             .field("media_images_webp_only", &self.media_images_webp_only)
+            .field("rate_limit_enabled", &self.rate_limit_enabled)
+            .field("max_in_flight_requests", &self.max_in_flight_requests)
             .finish()
     }
 }
@@ -118,6 +126,14 @@ fn default_cookie_secure() -> bool {
 
 fn default_s3_region() -> String {
     "auto".to_string()
+}
+
+fn default_rate_limit_enabled() -> bool {
+    true
+}
+
+fn default_max_in_flight_requests() -> usize {
+    256
 }
 
 fn validate_optional_http_endpoint(raw: &str, name: &str, require_https: bool) {
@@ -218,6 +234,10 @@ impl Config {
             panic!(
                 "OAUTH_PKCE_KEY must be explicitly set (>= 32 chars) when COOKIE_SECURE=true or APP_ENV=production"
             );
+        }
+
+        if config.max_in_flight_requests == 0 {
+            panic!("MAX_IN_FLIGHT_REQUESTS must be at least 1");
         }
 
         config

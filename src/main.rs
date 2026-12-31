@@ -1,4 +1,5 @@
 use project_submission::config::Config;
+use project_submission::middleware::http::shutdown_signal;
 use project_submission::migrations::{Migrator, MigratorTrait};
 use project_submission::routes::create_router;
 use project_submission::state::AppState;
@@ -19,5 +20,8 @@ async fn main() {
     let listener = TcpListener::bind(&addr).await.unwrap();
 
     println!("Server listening on http://{}", addr);
-    axum::serve(listener, app).await.unwrap();
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .unwrap();
 }

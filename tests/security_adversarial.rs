@@ -76,6 +76,8 @@ fn config_debug_redacts_secrets() {
         s3_public_base_url: "https://media.example.com".to_string(),
         s3_force_path_style: false,
         media_images_webp_only: false,
+        rate_limit_enabled: true,
+        max_in_flight_requests: 256,
     };
 
     let dbg = format!("{cfg:?}");

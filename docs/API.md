@@ -673,6 +673,29 @@ All responses include `Cache-Control: no-store`.
 
 ---
 
+## Rate Limiting & Load Shedding
+
+Venue-Wi-Fi-safe, in-memory token-bucket rate limiting (`RATE_LIMIT_ENABLED=true` by default; no IP-based blocking):
+
+- **Authenticated routes** are keyed strictly by `user_id` so shared venue Wi-Fi NAT users never affect one another.
+- **Unauthenticated routes** use high global circuit-breakers to shed volumetric floods before exhausting PostgreSQL.
+- **Health probes** (`/health`, `/api/v1/health`) are never rate-limited or load-shed.
+- **Auth & CSRF run first**: invalid/forged requests return `401`/`403` before touching a user's token bucket.
+- **In-flight load shedding**: `MAX_IN_FLIGHT_REQUESTS` (default `256`) returns `503 SERVICE_UNAVAILABLE` with `Retry-After: 1` when saturated.
+- **Response headers** (CORS-exposed): `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After` (on `429`/`503`), plus `Content-Disposition` and `X-Export-Truncated` on CSV exports.
+
+| Tier | Key | Burst | Sustained | Applies To |
+| :--- | :--- | :---: | :---: | :--- |
+| `AuthRead` | `user_id` | `120` | `300/min` | Authenticated `GET` endpoints |
+| `AuthWrite` | `user_id` | `40` | `120/min` | Authenticated `POST`/`PATCH`/`DELETE` endpoints |
+| `TeamJoin` | `user_id` | `15` | `30/min` | `POST /api/v1/teams/join` |
+| `MediaUpload` | `user_id` | `15` | `30/min` | `POST /api/v1/media/{images,videos}` |
+| `CsvExport` | `user_id` | `10` | `20/min` | `/api/v1/admin/exports/*`, `/api/v1/sponsor/projects/export` |
+| `OAuthGlobal` | `global` | `200` | `600/min` | `/api/v1/auth/google/{start,callback}` |
+| `PublicGlobal` | `global` | `500` | `3,000/min` | Public read routes (`/event`, `/tracks*`, `/sponsors*`, `/showcase/*`, `/users/{id}`) |
+
+---
+
 ## Offline CLI
 
 ```bash

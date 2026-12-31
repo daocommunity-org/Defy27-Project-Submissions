@@ -14,6 +14,7 @@ use tower_http::timeout::TimeoutLayer;
 
 use crate::middleware::http::body_limits::MAX_GLOBAL_BODY_BYTES;
 use crate::middleware::http::error_response::format_error_response;
+use crate::middleware::http::load_shed::load_shed_middleware;
 use crate::middleware::http::sanitize_request_id::sanitize_request_id;
 use crate::state::AppState;
 
@@ -35,6 +36,12 @@ pub fn apply_http_layers_with_body_limit(
     let if_match = HeaderName::from_static("if-match");
     let idempotency_key = HeaderName::from_static("idempotency-key");
     let etag = HeaderName::from_static("etag");
+    let retry_after = HeaderName::from_static("retry-after");
+    let x_ratelimit_limit = HeaderName::from_static("x-ratelimit-limit");
+    let x_ratelimit_remaining = HeaderName::from_static("x-ratelimit-remaining");
+    let x_ratelimit_reset = HeaderName::from_static("x-ratelimit-reset");
+    let content_disposition = HeaderName::from_static("content-disposition");
+    let x_export_truncated = HeaderName::from_static("x-export-truncated");
 
     let trusted_origin = state.config.frontend_origin.trim_end_matches('/');
     let cors_origin = HeaderValue::from_str(trusted_origin)
@@ -57,7 +64,16 @@ pub fn apply_http_layers_with_body_limit(
             if_match,
             idempotency_key,
         ])
-        .expose_headers([x_request_id.clone(), etag]);
+        .expose_headers([
+            x_request_id.clone(),
+            etag,
+            retry_after,
+            x_ratelimit_limit,
+            x_ratelimit_remaining,
+            x_ratelimit_reset,
+            content_disposition,
+            x_export_truncated,
+        ]);
 
     let outer_layers = ServiceBuilder::new()
         .layer(from_fn(sanitize_request_id))
@@ -86,6 +102,7 @@ pub fn apply_http_layers_with_body_limit(
             StatusCode::REQUEST_TIMEOUT,
             Duration::from_secs(REQUEST_TIMEOUT_SECS),
         ))
+        .layer(from_fn_with_state(state.clone(), load_shed_middleware))
         .layer(from_fn_with_state(state, format_error_response))
         .layer(outer_layers)
 }
