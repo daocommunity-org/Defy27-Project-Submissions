@@ -1,6 +1,18 @@
+import axios from "axios";
+
 import type { CsrfResponse } from "@/types/api/auth";
-import { apiUrl } from "./config";
+import { API_BASE_URL } from "./config";
 import { ApiError } from "./error";
+
+// Dedicated bare Axios instance with NO interceptors to prevent recursion on /auth/csrf.
+const csrfClient = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  headers: {
+    Accept: "application/json",
+    "Cache-Control": "no-store",
+  },
+});
 
 let cachedCsrfToken: string | null = null;
 let inflightCsrf: Promise<string> | null = null;
@@ -18,27 +30,23 @@ function fetchFreshToken(): Promise<string> {
   }
 
   const requestGen = generation;
-  const request: Promise<string> = (async () => {
-    const response = await fetch(apiUrl("/api/v1/auth/csrf"), {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
+  const request: Promise<string> = csrfClient
+    .get<CsrfResponse>("/api/v1/auth/csrf")
+    .then((response) => {
+      const token = response.data.csrfToken;
+      if (requestGen === generation) {
+        cachedCsrfToken = token;
+      }
+      return token;
+    })
+    .catch((err: unknown) => {
+      throw ApiError.fromAxiosError(err);
+    })
+    .finally(() => {
+      if (inflightCsrf === request) {
+        inflightCsrf = null;
+      }
     });
-
-    if (!response.ok) {
-      throw await ApiError.fromResponse(response);
-    }
-
-    const data = (await response.json()) as CsrfResponse;
-    if (requestGen === generation) {
-      cachedCsrfToken = data.csrfToken;
-    }
-    return data.csrfToken;
-  })().finally(() => {
-    if (inflightCsrf === request) {
-      inflightCsrf = null;
-    }
-  });
 
   inflightCsrf = request;
   return request;

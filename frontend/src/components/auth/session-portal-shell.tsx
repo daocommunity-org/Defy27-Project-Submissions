@@ -16,10 +16,9 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getMe, logout, logoutAll } from "@/lib/api/auth";
-import { ApiError } from "@/lib/api/error";
+import { useLogout, useLogoutAll } from "@/hooks/mutations/use-logout";
+import { useMe } from "@/hooks/queries/use-me";
 import { cn } from "@/lib/utils";
-import type { MeResponse } from "@/types/api/auth";
 import {
   roleDashboardPath,
   roleLabel,
@@ -43,66 +42,25 @@ export function SessionPortalShell({
   title,
 }: SessionPortalShellProps) {
   const router = useRouter();
-  const [me, setMe] = useState<MeResponse | null>(null);
+  const { data: me, error, isPending, refetch } = useMe();
+  const logoutMutation = useLogout();
+  const logoutAllMutation = useLogoutAll();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
-  const [busyAction, setBusyAction] = useState<"logout" | "logout-all" | null>(
-    null,
-  );
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
-    let active = true;
-
-    getMe()
-      .then((session) => {
-        if (!active) return;
-        if (session.role !== expectedRole) {
-          router.replace(roleDashboardPath(session.role));
-          return;
-        }
-        setActionError(null);
-        setMe(session);
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        if (err instanceof ApiError && err.status === 401) {
-          router.replace("/login");
-          return;
-        }
-        setActionError(
-          err instanceof Error
-            ? err.message
-            : "Failed to verify active session.",
-        );
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [expectedRole, router, reloadNonce]);
-
-  async function handleSignOut(allDevices: boolean) {
-    setBusyAction(allDevices ? "logout-all" : "logout");
-    setActionError(null);
-    try {
-      if (allDevices) {
-        await logoutAll();
-      } else {
-        await logout();
-      }
+    if (error?.status === 401) {
       router.replace("/login");
-    } catch (err: unknown) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace("/login");
-        return;
-      }
-      setActionError(
-        err instanceof Error ? err.message : "Unable to sign out right now.",
-      );
-      setBusyAction(null);
+      return;
     }
-  }
+    if (me && me.role !== expectedRole) {
+      router.replace(roleDashboardPath(me.role));
+    }
+  }, [me, error, expectedRole, router]);
+
+  const busy = logoutMutation.isPending || logoutAllMutation.isPending;
+  const actionError =
+    logoutMutation.error?.message ?? logoutAllMutation.error?.message ?? null;
+  const authorizedMe = me && me.role === expectedRole ? me : null;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -118,30 +76,32 @@ export function SessionPortalShell({
           </div>
 
           <div className="flex items-center gap-2">
-            {me && (
+            {authorizedMe && (
               <Badge
                 variant="outline"
                 className="border-primary/40 font-mono text-xs text-primary"
               >
-                {roleLabel(me.role)}
+                {roleLabel(authorizedMe.role)}
               </Badge>
             )}
             <Button
               variant="outline"
               size="sm"
-              disabled={busyAction !== null || !me}
-              onClick={() => handleSignOut(false)}
+              disabled={busy || !authorizedMe}
+              onClick={() => logoutMutation.mutate()}
               className="border-border bg-background text-foreground hover:bg-muted"
             >
               <LogOut className="size-3.5" aria-hidden="true" />
-              <span>{busyAction === "logout" ? "Signing out..." : "Sign out"}</span>
+              <span>
+                {logoutMutation.isPending ? "Signing out..." : "Sign out"}
+              </span>
             </Button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        {!me && !actionError && (
+        {(isPending || (me && !authorizedMe)) && (
           <Card className="max-w-xl border-border bg-card">
             <CardHeader className="space-y-3">
               <Skeleton className="h-6 w-44 bg-muted" />
@@ -154,25 +114,18 @@ export function SessionPortalShell({
           </Card>
         )}
 
-        {actionError && !me && (
+        {!isPending && !me && error && error.status !== 401 && (
           <Card role="alert" className="max-w-xl border-destructive bg-card">
             <CardHeader className="space-y-2">
               <CardTitle className="text-base text-destructive">
                 Session Error
               </CardTitle>
               <CardDescription className="text-muted-foreground">
-                {actionError}
+                {error.message}
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setActionError(null);
-                  setReloadNonce((n) => n + 1);
-                }}
-              >
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
                 Retry
               </Button>
               <Link
@@ -185,7 +138,7 @@ export function SessionPortalShell({
           </Card>
         )}
 
-        {me && (
+        {authorizedMe && (
           <Card className="max-w-xl border-border bg-card">
             <CardHeader className="space-y-1">
               <div className="flex items-center gap-2 font-mono text-xs text-success">
@@ -203,27 +156,30 @@ export function SessionPortalShell({
 
             <CardContent className="space-y-5">
               <div className="flex items-center gap-4 rounded-md border border-border bg-muted p-4">
-                {me.user.avatarUrl && failedAvatarUrl !== me.user.avatarUrl ? (
+                {authorizedMe.user.avatarUrl &&
+                failedAvatarUrl !== authorizedMe.user.avatarUrl ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src={me.user.avatarUrl}
-                    alt={me.user.displayName}
+                    src={authorizedMe.user.avatarUrl}
+                    alt={authorizedMe.user.displayName}
                     referrerPolicy="no-referrer"
-                    onError={() => setFailedAvatarUrl(me.user.avatarUrl)}
+                    onError={() =>
+                      setFailedAvatarUrl(authorizedMe.user.avatarUrl)
+                    }
                     className="size-12 shrink-0 rounded-full border border-border object-cover"
                   />
                 ) : (
                   <div className="flex size-12 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-sm font-bold text-primary">
-                    {getInitials(me.user.displayName)}
+                    {getInitials(authorizedMe.user.displayName)}
                   </div>
                 )}
 
                 <div className="min-w-0 space-y-0.5">
                   <p className="truncate text-base font-medium text-foreground">
-                    {me.user.displayName}
+                    {authorizedMe.user.displayName}
                   </p>
                   <p className="truncate font-mono text-xs text-muted-foreground">
-                    {me.user.email}
+                    {authorizedMe.user.email}
                   </p>
                 </div>
               </div>
@@ -232,20 +188,20 @@ export function SessionPortalShell({
                 <div className="rounded-md border border-border bg-background p-3">
                   <dt className="text-muted-foreground">Role</dt>
                   <dd className="mt-1 font-mono font-bold text-primary">
-                    {me.role}
+                    {authorizedMe.role}
                   </dd>
                 </div>
                 <div className="rounded-md border border-border bg-background p-3">
                   <dt className="text-muted-foreground">User ID</dt>
                   <dd className="mt-1 truncate font-mono text-foreground">
-                    {me.user.id}
+                    {authorizedMe.user.id}
                   </dd>
                 </div>
-                {me.sponsorId && (
+                {authorizedMe.sponsorId && (
                   <div className="rounded-md border border-border bg-background p-3 sm:col-span-2">
                     <dt className="text-muted-foreground">Sponsor Org ID</dt>
                     <dd className="mt-1 truncate font-mono text-foreground">
-                      {me.sponsorId}
+                      {authorizedMe.sponsorId}
                     </dd>
                   </div>
                 )}
@@ -266,10 +222,10 @@ export function SessionPortalShell({
                 <Button
                   variant="destructive"
                   size="sm"
-                  disabled={busyAction !== null}
-                  onClick={() => handleSignOut(true)}
+                  disabled={busy}
+                  onClick={() => logoutAllMutation.mutate()}
                 >
-                  {busyAction === "logout-all"
+                  {logoutAllMutation.isPending
                     ? "Signing out all..."
                     : "Sign out all devices"}
                 </Button>

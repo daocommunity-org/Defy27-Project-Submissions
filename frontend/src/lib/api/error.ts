@@ -1,3 +1,5 @@
+import axios from "axios";
+
 import type { ErrorEnvelope, FieldError } from "@/types/api/common";
 
 export class ApiError extends Error {
@@ -24,28 +26,53 @@ export class ApiError extends Error {
     this.retryAfterSecs = params.retryAfterSecs;
   }
 
-  static async fromResponse(response: Response): Promise<ApiError> {
-    const retryHeader = response.headers.get("retry-after")?.trim();
+  static fromAxiosError(err: unknown): ApiError {
+    if (err instanceof ApiError) {
+      return err;
+    }
+
+    if (!axios.isAxiosError(err)) {
+      return new ApiError({
+        status: 0,
+        code: "UNKNOWN_ERROR",
+        message: err instanceof Error ? err.message : "Unexpected error",
+      });
+    }
+
+    const response = err.response;
+    if (!response) {
+      return new ApiError({
+        status: 0,
+        code: "NETWORK_ERROR",
+        message:
+          "Unable to reach the authentication service. Please check your connection and try again.",
+      });
+    }
+
+    const rawRetry = response.headers?.["retry-after"];
+    const retryHeader =
+      typeof rawRetry === "string" ? rawRetry.trim() : undefined;
     const retryAfterSecs =
       retryHeader && /^\d+$/.test(retryHeader)
         ? Math.max(1, Number.parseInt(retryHeader, 10))
         : undefined;
-    const headerRequestId = response.headers.get("x-request-id") ?? undefined;
 
-    try {
-      const data = (await response.json()) as Partial<ErrorEnvelope>;
-      if (data?.error && typeof data.error.code === "string") {
-        return new ApiError({
-          status: response.status,
-          code: data.error.code,
-          message: data.error.message ?? response.statusText,
-          fields: Array.isArray(data.error.fields) ? data.error.fields : [],
-          requestId: data.error.requestId ?? headerRequestId,
-          retryAfterSecs,
-        });
-      }
-    } catch {
-      // Non-JSON error response; fall through to generic envelope.
+    const rawReqId = response.headers?.["x-request-id"];
+    const headerRequestId =
+      typeof rawReqId === "string" && rawReqId.trim().length > 0
+        ? rawReqId
+        : undefined;
+
+    const data = response.data as Partial<ErrorEnvelope> | undefined;
+    if (data?.error && typeof data.error.code === "string") {
+      return new ApiError({
+        status: response.status,
+        code: data.error.code,
+        message: data.error.message ?? response.statusText ?? "Request failed",
+        fields: Array.isArray(data.error.fields) ? data.error.fields : [],
+        requestId: data.error.requestId ?? headerRequestId,
+        retryAfterSecs,
+      });
     }
 
     return new ApiError({

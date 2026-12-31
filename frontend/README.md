@@ -1,6 +1,6 @@
 # Defy '27 Frontend (`frontend/`)
 
-Next.js (App Router) + TypeScript + Tailwind CSS v4 + `shadcn/ui` frontend scaffold configured with the global Defy '27 dark neon-green palette and **Ubuntu** typography.
+Next.js (App Router) + TypeScript + Tailwind CSS v4 + `shadcn/ui` + Axios + TanStack Query frontend for the Defy '27 hackathon project submissions platform.
 
 ## Setup
 
@@ -13,6 +13,22 @@ npm run dev
 
 Runs on `http://localhost:5173` to match the backend's default `FRONTEND_ORIGIN`.
 
+## Structure
+
+- `src/app/(public)/` — Public routes (`/`)
+- `src/app/(auth)/` — Authentication routes (`/login`)
+- `src/app/(participant)/` — Participant portal (`/participant/*`)
+- `src/app/(sponsor)/` — Sponsor portal (`/sponsor/*`)
+- `src/app/(oc)/` — Organizer console (`/oc/*`)
+- `src/app/(admin)/` — Root Admin console (`/admin/*`)
+- `src/lib/api/` — Axios instance with CSRF + error interceptors (`axios.ts`), bare `csrfClient` (`csrf.ts`), `ApiError` (`error.ts`), domain API modules
+- `src/lib/query/` — Centralized TanStack Query key factory (`keys.ts`)
+- `src/hooks/queries/` & `src/hooks/mutations/` — TanStack Query hooks
+- `src/components/providers/` — Client providers (`QueryProvider`)
+- `src/components/auth/` — Google login & authenticated portal shell components
+- `src/components/ui/` — `shadcn/ui` primitives
+- `src/types/api/` — TypeScript DTOs matching `docs/API.md`
+
 ## Scripts
 
 - `npm run dev` — Start dev server on port `5173`
@@ -20,9 +36,11 @@ Runs on `http://localhost:5173` to match the backend's default `FRONTEND_ORIGIN`
 - `npm run typecheck` — Run `tsc --noEmit`
 - `npm run build` — Production build
 
-## Theme Rules
+## Engineering Rules
 
 See the **Frontend Guidelines** section in [`../AGENTS.md`](../AGENTS.md):
 
 - Use **only** semantic color tokens defined in [`src/app/globals.css`](./src/app/globals.css).
-- Use **Ubuntu** (`font-sans`) across the entire site and **Ubuntu Mono** (`font-mono`) for codes, addresses, and slugs.
+- Use **Ubuntu** (`font-sans`) across the entire site and **Ubuntu Mono** (`font-mono`) for codes, addresses, emails, IDs, and slugs.
+- Use **Axios + interceptors** (`src/lib/api/axios.ts`) and **TanStack Query** (`src/hooks/`) for all API calls.
+- Keep `layout.tsx` and `page.tsx` as **Server Components**; isolate `"use client"` to interactive leaf components.
