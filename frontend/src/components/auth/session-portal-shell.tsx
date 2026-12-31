@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { LayoutGrid, Loader2, LogOut } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -10,11 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout, useLogoutAll } from "@/hooks/mutations/use-logout";
 import { useMe } from "@/hooks/queries/use-me";
 import { cn } from "@/lib/utils";
-import {
-  roleDashboardPath,
-  roleLabel,
-  type PlatformRole,
-} from "@/types/api/common";
+import { roleLabel, type PlatformRole } from "@/types/api/common";
 
 interface SessionPortalShellProps {
   expectedRole: PlatformRole;
@@ -45,15 +41,22 @@ export function SessionPortalShell({
   const logoutAllMutation = useLogoutAll();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
+  const isStaffPortal = expectedRole === "ADMIN" || expectedRole === "OC";
+
   useEffect(() => {
-    if (error?.status === 401) {
+    if (error?.status === 401 && !isStaffPortal) {
       router.replace("/login");
-      return;
     }
-    if (me && me.role !== expectedRole) {
-      router.replace(roleDashboardPath(me.role));
-    }
-  }, [me, error, expectedRole, router]);
+  }, [error, isStaffPortal, router]);
+
+  // Conceal restricted portals: render the generic [404] page instead of "Access denied"
+  // or revealing staff routes exist.
+  if (me && me.role !== expectedRole) {
+    notFound();
+  }
+  if (error?.status === 401 && isStaffPortal) {
+    notFound();
+  }
 
   const busy = logoutMutation.isPending || logoutAllMutation.isPending;
   const actionError =
@@ -72,9 +75,13 @@ export function SessionPortalShell({
                 Defy &apos;27
               </span>
             </div>
-            <span className="font-mono text-xs text-muted-foreground">
-              {portalName}
-            </span>
+            {authorizedMe ? (
+              <span className="font-mono text-xs text-muted-foreground">
+                {portalName}
+              </span>
+            ) : (
+              <Skeleton className="h-3 w-16 rounded-sm bg-card" />
+            )}
           </div>
 
           <nav aria-label="Portal navigation" className="space-y-1">
@@ -192,12 +199,21 @@ export function SessionPortalShell({
 
         <div className="border-b border-border">
           <div className="mx-auto w-full max-w-6xl px-6 py-6 sm:px-10">
-            <h1 className="text-2xl font-medium tracking-tight text-foreground">
-              {title}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {PORTAL_DESCRIPTIONS[expectedRole]}
-            </p>
+            {authorizedMe ? (
+              <>
+                <h1 className="text-2xl font-medium tracking-tight text-foreground">
+                  {title}
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {PORTAL_DESCRIPTIONS[expectedRole]}
+                </p>
+              </>
+            ) : (
+              <div className="space-y-2" aria-busy="true">
+                <Skeleton className="h-8 w-44 rounded-sm bg-card" />
+                <Skeleton className="h-4 w-80 rounded-sm bg-card" />
+              </div>
+            )}
           </div>
         </div>
 
