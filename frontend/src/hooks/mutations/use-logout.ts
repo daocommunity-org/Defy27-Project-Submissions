@@ -8,16 +8,18 @@ function useSignOutMutation(mutationFn: () => Promise<void>) {
   const router = useRouter();
   const queryClient = useQueryClient();
 
+  async function clearAndRedirect() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    router.replace("/login");
+  }
+
   return useMutation<void, ApiError>({
     mutationFn,
-    onSuccess: () => {
-      queryClient.clear();
-      router.replace("/login");
-    },
-    onError: (err) => {
+    onSuccess: clearAndRedirect,
+    onError: async (err) => {
       if (err.status === 401) {
-        queryClient.clear();
-        router.replace("/login");
+        await clearAndRedirect();
       }
     },
   });
