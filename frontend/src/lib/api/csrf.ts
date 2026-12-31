@@ -5,12 +5,13 @@ import { API_BASE_URL } from "./config";
 import { ApiError } from "./error";
 
 // Dedicated bare Axios instance with NO interceptors to prevent recursion on /auth/csrf.
+// Do NOT add non-CORS-safelisted request headers like Cache-Control (backend sends it on the response).
 const csrfClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
+  timeout: 30_000,
   headers: {
     Accept: "application/json",
-    "Cache-Control": "no-store",
   },
 });
 
@@ -33,7 +34,14 @@ function fetchFreshToken(): Promise<string> {
   const request: Promise<string> = csrfClient
     .get<CsrfResponse>("/api/v1/auth/csrf")
     .then((response) => {
-      const token = response.data.csrfToken;
+      const token = response.data?.csrfToken;
+      if (typeof token !== "string" || token.length === 0) {
+        throw new ApiError({
+          status: response.status,
+          code: "INVALID_CSRF_RESPONSE",
+          message: "Server returned an invalid CSRF token response.",
+        });
+      }
       if (requestGen === generation) {
         cachedCsrfToken = token;
       }

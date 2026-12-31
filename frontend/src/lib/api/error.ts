@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { AxiosHeaders, type RawAxiosHeaders } from "axios";
 
 import type { ErrorEnvelope, FieldError } from "@/types/api/common";
 
@@ -45,11 +45,14 @@ export class ApiError extends Error {
         status: 0,
         code: "NETWORK_ERROR",
         message:
-          "Unable to reach the authentication service. Please check your connection and try again.",
+          "Unable to reach the API server. Please check your connection and try again.",
       });
     }
 
-    const rawRetry = response.headers?.["retry-after"];
+    const headers = AxiosHeaders.from(
+      response.headers as AxiosHeaders | RawAxiosHeaders | undefined,
+    );
+    const rawRetry = headers.get("retry-after");
     const retryHeader =
       typeof rawRetry === "string" ? rawRetry.trim() : undefined;
     const retryAfterSecs =
@@ -57,7 +60,7 @@ export class ApiError extends Error {
         ? Math.max(1, Number.parseInt(retryHeader, 10))
         : undefined;
 
-    const rawReqId = response.headers?.["x-request-id"];
+    const rawReqId = headers.get("x-request-id");
     const headerRequestId =
       typeof rawReqId === "string" && rawReqId.trim().length > 0
         ? rawReqId
@@ -68,7 +71,7 @@ export class ApiError extends Error {
       return new ApiError({
         status: response.status,
         code: data.error.code,
-        message: data.error.message ?? response.statusText ?? "Request failed",
+        message: data.error.message || response.statusText || "Request failed",
         fields: Array.isArray(data.error.fields) ? data.error.fields : [],
         requestId: data.error.requestId ?? headerRequestId,
         retryAfterSecs,

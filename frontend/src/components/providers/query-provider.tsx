@@ -5,7 +5,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { ApiError } from "@/lib/api/error";
 
-const NON_RETRYABLE_STATUSES = new Set([401, 403, 404, 422, 429]);
+function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError) {
+    if (error.status === 0) return false;
+    if (error.status >= 400 && error.status < 500 && error.status !== 408) {
+      return false;
+    }
+  }
+  return failureCount < 1;
+}
 
 function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -14,15 +22,7 @@ function makeQueryClient(): QueryClient {
         staleTime: 30_000,
         gcTime: 5 * 60_000,
         refetchOnWindowFocus: false,
-        retry: (failureCount, error) => {
-          if (
-            error instanceof ApiError &&
-            (error.status === 0 || NON_RETRYABLE_STATUSES.has(error.status))
-          ) {
-            return false;
-          }
-          return failureCount < 1;
-        },
+        retry: shouldRetry,
       },
       mutations: {
         retry: false,
