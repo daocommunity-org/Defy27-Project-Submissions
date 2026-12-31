@@ -1,5 +1,5 @@
 import { apiUrl } from "./config";
-import { clearCsrfToken, getCsrfToken } from "./csrf";
+import { getCsrfToken, refreshCsrfToken } from "./csrf";
 import { ApiError } from "./error";
 
 const UNSAFE_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
@@ -38,9 +38,10 @@ export async function apiFetch<T>(
     }
   }
 
-  if (isUnsafe && !headers.has("X-CSRF-Token")) {
-    const token = await getCsrfToken();
-    headers.set("X-CSRF-Token", token);
+  let usedCsrfToken: string | undefined;
+  if (isUnsafe) {
+    usedCsrfToken = headers.get("X-CSRF-Token") ?? (await getCsrfToken());
+    headers.set("X-CSRF-Token", usedCsrfToken);
   }
 
   const response = await fetch(apiUrl(path), {
@@ -64,9 +65,14 @@ export async function apiFetch<T>(
       error.status === 403 &&
       error.code === "CSRF_INVALID"
     ) {
-      clearCsrfToken();
-      await getCsrfToken(true);
-      return apiFetch<T>(path, { ...options, skipCsrfRetry: true });
+      const freshToken = await refreshCsrfToken(usedCsrfToken);
+      const retryHeaders = new Headers(extraHeaders);
+      retryHeaders.set("X-CSRF-Token", freshToken);
+      return apiFetch<T>(path, {
+        ...options,
+        headers: retryHeaders,
+        skipCsrfRetry: true,
+      });
     }
     throw error;
   }
