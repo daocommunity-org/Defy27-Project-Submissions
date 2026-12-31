@@ -691,7 +691,8 @@ Venue-Wi-Fi-safe, in-memory token-bucket rate limiting (`RATE_LIMIT_ENABLED=true
 | `TeamJoin` | `user_id` | `15` | `30/min` | `POST /api/v1/teams/join` |
 | `MediaUpload` | `user_id` | `15` | `30/min` | `POST /api/v1/media/{images,videos}` |
 | `CsvExport` | `user_id` | `10` | `20/min` | `/api/v1/admin/exports/*`, `/api/v1/sponsor/projects/export` |
-| `OAuthGlobal` | `global` | `200` | `600/min` | `/api/v1/auth/google/{start,callback}` |
+| `OAuthStartGlobal` | `global` | `150` | `400/min` | `GET /api/v1/auth/google/start` |
+| `OAuthCallbackGlobal` | `global` | `200` | `600/min` | `GET /api/v1/auth/google/callback` |
 | `PublicGlobal` | `global` | `500` | `3,000/min` | Public read routes (`/event`, `/tracks*`, `/sponsors*`, `/showcase/*`, `/users/{id}`) |
 
 ---

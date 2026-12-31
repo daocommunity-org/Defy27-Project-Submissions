@@ -29,6 +29,9 @@ Typed application configuration loaded from environment variables (and `.env` lo
 | `s3_secret_access_key` | `S3_SECRET_ACCESS_KEY` | `String` | `""` | S3/R2 secret access key (redacted in `Debug`) |
 | `s3_public_base_url` | `S3_PUBLIC_BASE_URL` | `String` | `""` | Public CDN/custom-domain base URL (required when `S3_FORCE_PATH_STYLE=false`, e.g. Cloudflare R2) |
 | `s3_force_path_style` | `S3_FORCE_PATH_STYLE` | `bool` | `false` | Forces path-style addressing (`true` for MinIO, `false` for R2) |
+| `media_images_webp_only` | `MEDIA_IMAGES_WEBP_ONLY` | `bool` | `false` | Restricts `POST /api/v1/media/images` to verified WebP uploads |
+| `rate_limit_enabled` | `RATE_LIMIT_ENABLED` | `bool` | `true` | Enables venue-safe in-memory rate limiting |
+| `max_in_flight_requests` | `MAX_IN_FLIGHT_REQUESTS` | `usize` | `256` | Global in-flight request cap (`1..=65536`) before `503` load shedding |
 
 ## `Config::from_env()`
 
@@ -39,3 +42,4 @@ Typed application configuration loaded from environment variables (and `.env` lo
   3. Parses and validates `FRONTEND_ORIGIN` via `openidconnect::url::Url` as a bare `http://` or `https://` origin (non-empty host, no userinfo, no subpath beyond `/`, no query/fragment, no whitespace/control chars).
   4. Panics if `APP_ENV=production` and `COOKIE_SECURE=false`.
   5. Panics if `(COOKIE_SECURE=true || APP_ENV=production)` while `OAUTH_PKCE_KEY` (trimmed) is empty, shorter than 32 chars, or still the insecure development default.
+  6. Panics if `MAX_IN_FLIGHT_REQUESTS` is outside `1..=65536`.
