@@ -78,7 +78,7 @@ Every collection/list endpoint is paginated via query parameters and returns `{ 
 
 ## Input & Request Body Limits
 
-### Request Body Size Limits (`src/middleware/http/body_limits.rs`)
+### Request Body Size Limits (`backend/src/middleware/http/body_limits.rs`)
 
 Requests exceeding the limit via `Content-Length` on standard routes (or exceeding the outer `52 MiB` ceiling) are rejected upfront with `413 PAYLOAD_TOO_LARGE` before auth/CSRF. On `/api/v1/media/images`, `Content-Length` between `6 MiB` and `52 MiB` hits auth/CSRF (`401`/`403`) before the `6 MiB` route limit. Chunked/streaming bodies (no `Content-Length`) are rejected with `413 PAYLOAD_TOO_LARGE` when consumed by `ValidatedJson<T>` or `extract_multipart_file` on authenticated write routes; body-less `POST` routes (`logout`, `logout-all`) never consume the request body and drop unread chunked bodies without buffering.
 
@@ -700,6 +700,8 @@ Venue-Wi-Fi-safe, in-memory token-bucket rate limiting (`RATE_LIMIT_ENABLED=true
 ## Offline CLI
 
 ```bash
+cd backend
+
 # Seed singleton root ADMIN (idempotent for same email)
 cargo run --bin bootstrap_admin -- --email admin@example.com
 
