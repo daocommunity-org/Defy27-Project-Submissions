@@ -1,3 +1,7 @@
+import type { ListAccessParams } from "@/lib/api/admin/access";
+import type { ListAdminProjectsParams } from "@/lib/api/admin/projects";
+import type { ListSponsorsParams } from "@/lib/api/admin/sponsors";
+import type { ListAdminTeamsParams } from "@/lib/api/admin/teams";
 import type { TrackKind } from "@/types/api/tracks";
 
 export const queryKeys = {
@@ -25,5 +29,33 @@ export const queryKeys = {
   projects: {
     all: ["projects"] as const,
     me: () => [...queryKeys.projects.all, "me"] as const,
+  },
+  admin: {
+    all: ["admin"] as const,
+    stats: () => [...queryKeys.admin.all, "stats"] as const,
+    sponsors: {
+      all: () => [...queryKeys.admin.all, "sponsors"] as const,
+      list: (params: ListSponsorsParams) =>
+        [...queryKeys.admin.sponsors.all(), "list", params] as const,
+    },
+    access: {
+      all: () => [...queryKeys.admin.all, "access"] as const,
+      list: (params: ListAccessParams) =>
+        [...queryKeys.admin.access.all(), "list", params] as const,
+    },
+    teams: {
+      all: () => [...queryKeys.admin.all, "teams"] as const,
+      list: (params: ListAdminTeamsParams) =>
+        [...queryKeys.admin.teams.all(), "list", params] as const,
+      detail: (teamId: string) =>
+        [...queryKeys.admin.teams.all(), "detail", teamId] as const,
+    },
+    projects: {
+      all: () => [...queryKeys.admin.all, "projects"] as const,
+      list: (params: ListAdminProjectsParams) =>
+        [...queryKeys.admin.projects.all(), "list", params] as const,
+      detail: (projectId: string) =>
+        [...queryKeys.admin.projects.all(), "detail", projectId] as const,
+    },
   },
 } as const;
