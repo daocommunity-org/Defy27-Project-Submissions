@@ -12,7 +12,7 @@ interface ErrorPageProps {
 
 export default function ErrorPage({ reset }: ErrorPageProps) {
   return (
-    <main className="bg-retro-grid flex min-h-screen flex-col justify-between bg-background px-6 py-10 text-foreground sm:px-12">
+    <main className="flex min-h-screen flex-col justify-between bg-background px-6 py-10 text-foreground sm:px-12">
       <div className="flex items-center gap-2">
         <span className="size-2 bg-primary" aria-hidden="true" />
         <span className="text-base font-medium text-foreground">

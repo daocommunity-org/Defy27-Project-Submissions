@@ -58,7 +58,7 @@ export function ProjectView() {
         description="Draft your submission step by step and submit before the deadline"
       />
 
-      <main className="mx-auto w-full max-w-6xl space-y-8 px-6 py-8 sm:px-10">
+      <main className="w-full space-y-8 px-6 py-8 sm:px-8">
         {isLoading && (
           <div
             className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]"

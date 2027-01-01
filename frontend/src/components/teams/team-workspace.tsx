@@ -236,7 +236,7 @@ export function TeamWorkspace({
           )}
         </section>
 
-        <section className="flex flex-col justify-between space-y-4 bg-retro-grid py-6 lg:py-0 lg:pb-6 lg:pl-8">
+        <section className="flex flex-col justify-between space-y-4 py-6 lg:py-0 lg:pb-6 lg:pl-8">
           <div className="space-y-2">
             <p className="font-mono text-xs text-muted-foreground tabular-nums">
               Invite code

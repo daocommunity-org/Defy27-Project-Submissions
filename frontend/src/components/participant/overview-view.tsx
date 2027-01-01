@@ -147,7 +147,7 @@ export function OverviewView() {
         }
       />
 
-      <main className="mx-auto w-full max-w-6xl px-6 sm:px-10">
+      <main className="w-full px-6 sm:px-8">
         {hasError && (
           <div
             role="alert"
@@ -185,7 +185,7 @@ export function OverviewView() {
 
         <section
           aria-labelledby="deadline-heading"
-          className="border-b border-border bg-retro-grid py-7"
+          className="border-b border-border py-7"
         >
           <h2 id="deadline-heading" className="sr-only">
             Event deadline
@@ -489,7 +489,7 @@ export function OverviewView() {
                 v{event.rulesVersion}
               </span>
             </div>
-            <div className="max-w-3xl whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+            <div className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
               {event.rulesMarkdown}
             </div>
           </section>

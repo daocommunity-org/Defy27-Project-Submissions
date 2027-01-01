@@ -35,7 +35,7 @@ export function TeamView() {
         description="Build your squad, manage your roster, and share your invite code"
       />
 
-      <main className="mx-auto w-full max-w-6xl space-y-8 px-6 py-8 sm:px-10">
+      <main className="w-full space-y-8 px-6 py-8 sm:px-8">
         {isLoading && (
           <div
             className="grid gap-6 md:grid-cols-2"

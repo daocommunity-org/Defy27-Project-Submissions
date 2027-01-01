@@ -381,7 +381,7 @@ export function ProjectWizard({
           })}
         </nav>
 
-        <div className="min-w-0 max-w-3xl space-y-8">
+        <div className="min-w-0 space-y-8">
           {activeStep === "basics" && (
             <BasicsStep
               draft={draft}
