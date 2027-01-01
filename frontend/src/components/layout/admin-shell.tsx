@@ -48,7 +48,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   // Strict staff concealment: never reveal admin console existence to unauthenticated or non-ADMIN users.
-  if (error?.status === 401 || (me && me.role !== "ADMIN")) {
+  if (
+    error?.status === 401 ||
+    error?.status === 403 ||
+    (me && me.role !== "ADMIN")
+  ) {
     notFound();
   }
 

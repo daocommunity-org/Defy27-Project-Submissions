@@ -21,6 +21,9 @@ export function useCreateAdminSponsor() {
         queryKey: queryKeys.admin.sponsors.all(),
       });
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracks.all });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.projects.all(),
+      });
     },
   });
 }
@@ -39,6 +42,9 @@ export function useUpdateAdminSponsor() {
         queryKey: queryKeys.admin.sponsors.all(),
       });
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracks.all });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.projects.all(),
+      });
     },
   });
 }

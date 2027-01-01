@@ -36,9 +36,11 @@ interface SponsorModalProps {
 function SponsorModalForm({
   editing,
   onClose,
+  onBusyChange,
 }: {
   editing: SponsorDto | null;
   onClose: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const createMutation = useCreateAdminSponsor();
   const updateMutation = useUpdateAdminSponsor();
@@ -64,6 +66,7 @@ function SponsorModalForm({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || (editing && !isDirty)) return;
+    onBusyChange(true);
     try {
       if (editing) {
         await updateMutation.mutateAsync({
@@ -86,6 +89,8 @@ function SponsorModalForm({
       onClose();
     } catch {
       // Kept open with inline error
+    } finally {
+      onBusyChange(false);
     }
   };
 
@@ -160,9 +165,15 @@ function SponsorModalForm({
           rows={3}
           maxLength={2000}
           value={description}
+          aria-invalid={Boolean(fieldError("description"))}
           placeholder="Brief overview of the sponsor organization"
           onChange={(e) => setDescription(e.target.value)}
         />
+        {fieldError("description") && (
+          <p role="alert" className="text-xs text-destructive">
+            {fieldError("description")}
+          </p>
+        )}
       </div>
 
       {activeError && (
@@ -195,11 +206,12 @@ function SponsorModalForm({
 }
 
 function SponsorModal({ open, editing, onClose }: SponsorModalProps) {
+  const [busy, setBusy] = useState(false);
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) onClose();
+        if (!next && !busy) onClose();
       }}
     >
       <DialogContent className="sm:max-w-lg">
@@ -207,6 +219,7 @@ function SponsorModal({ open, editing, onClose }: SponsorModalProps) {
           key={editing?.id ?? "new-sponsor"}
           editing={editing}
           onClose={onClose}
+          onBusyChange={setBusy}
         />
       </DialogContent>
     </Dialog>

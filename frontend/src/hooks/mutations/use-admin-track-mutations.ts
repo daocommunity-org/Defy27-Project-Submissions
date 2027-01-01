@@ -25,6 +25,9 @@ export function useCreateAdminTrack() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracks.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.projects.all(),
+      });
     },
   });
 }
@@ -40,6 +43,9 @@ export function useUpdateAdminTrack() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracks.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.projects.all(),
+      });
     },
   });
 }
@@ -51,6 +57,9 @@ export function useDeleteAdminTrack() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracks.all });
       void queryClient.invalidateQueries({ queryKey: queryKeys.admin.stats() });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.projects.all(),
+      });
     },
   });
 }
@@ -66,6 +75,9 @@ export function useCreateAdminTrackPrize() {
       createAdminTrackPrize(trackId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracks.all });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.projects.all(),
+      });
     },
   });
 }
@@ -81,6 +93,9 @@ export function useUpdateAdminTrackPrize() {
       updateAdminTrackPrize(trackId, prizeId, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracks.all });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.projects.all(),
+      });
     },
   });
 }
@@ -92,6 +107,9 @@ export function useDeleteAdminTrackPrize() {
       deleteAdminTrackPrize(trackId, prizeId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tracks.all });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.admin.projects.all(),
+      });
     },
   });
 }

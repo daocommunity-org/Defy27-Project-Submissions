@@ -90,6 +90,12 @@ export function AdminOverviewView() {
           </div>
         )}
 
+        {(exportTeams.data?.truncated || exportProjects.data?.truncated) && (
+          <div className="border-b border-warning/60 py-3 text-xs text-warning">
+            Export was truncated at the server row limit
+          </div>
+        )}
+
         {statsQuery.isPending && (
           <div className="space-y-8 py-8" aria-busy="true" aria-label="Loading metrics">
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -174,7 +180,8 @@ export function AdminOverviewView() {
                   {stats.projects.totalAwards}
                 </p>
                 <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
-                  Across {stats.projects.byTrack.length} tracks
+                  Across {stats.projects.byTrack.length}{" "}
+                  {stats.projects.byTrack.length === 1 ? "track" : "tracks"}
                 </p>
               </div>
             </section>
@@ -288,7 +295,29 @@ export function AdminOverviewView() {
                       />
                     </Link>
                   </div>
-                  {event ? (
+                  {eventQuery.isPending ? (
+                    <div className="space-y-2 border-t border-border pt-3">
+                      <Skeleton className="h-8 w-full rounded-sm bg-card" />
+                      <Skeleton className="h-8 w-full rounded-sm bg-card" />
+                      <Skeleton className="h-8 w-full rounded-sm bg-card" />
+                    </div>
+                  ) : eventQuery.error ? (
+                    <div
+                      role="alert"
+                      className="flex items-center justify-between gap-3 border-t border-destructive/60 py-4 text-xs text-destructive"
+                    >
+                      <span>{eventQuery.error.message}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={eventQuery.isFetching}
+                        onClick={() => void eventQuery.refetch()}
+                      >
+                        Retry
+                      </Button>
+                    </div>
+                  ) : event ? (
                     <dl className="border-t border-border">
                       <div className="flex items-center justify-between border-b border-border py-3 text-sm">
                         <dt className="text-muted-foreground">Status</dt>
