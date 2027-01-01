@@ -152,13 +152,13 @@ function AddAccessForm({
               </option>
             ))}
           </select>
-            {sponsors.length === 0 && (
-              <p className="text-xs text-warning">
-                {canAssignOc
-                  ? "Create a sponsor organization first on the Sponsors page."
-                  : "Ask an admin to create a sponsor organization first."}
-              </p>
-            )}
+          {sponsors.length === 0 && (
+            <p className="text-xs text-warning">
+              {canAssignOc
+                ? "Create a sponsor organization first on the Sponsors page."
+                : "A sponsor organization must be created first."}
+            </p>
+          )}
         </div>
       )}
 

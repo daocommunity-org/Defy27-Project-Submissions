@@ -19,7 +19,7 @@ export function AdminProjectsView({
   basePath = "/admin",
   index = "07",
 }: {
-  basePath?: string;
+  basePath?: "/admin" | "/oc";
   index?: string;
 }) {
   const [search, setSearch] = useState("");

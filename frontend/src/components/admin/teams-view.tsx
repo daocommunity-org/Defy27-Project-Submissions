@@ -18,7 +18,7 @@ export function AdminTeamsView({
   basePath = "/admin",
   index = "06",
 }: {
-  basePath?: string;
+  basePath?: "/admin" | "/oc";
   index?: string;
 }) {
   const [search, setSearch] = useState("");
