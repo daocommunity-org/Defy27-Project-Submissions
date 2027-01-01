@@ -30,11 +30,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           className="inline-flex w-fit items-center gap-2.5 text-base font-medium text-foreground transition-colors hover:text-primary"
         >
           <Image
-            src="/defy27-log.png"
-            alt="Defy '27"
+            src="/logo.png"
+            alt=""
             width={28}
             height={28}
-            priority
+            preload
             className="size-7 object-contain"
           />
           <span>Defy &apos;27</span>
@@ -82,11 +82,11 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           className="inline-flex w-fit items-center gap-2.5 text-base font-medium text-foreground transition-colors hover:text-primary lg:hidden"
         >
           <Image
-            src="/defy27-log.png"
-            alt="Defy '27"
+            src="/logo.png"
+            alt=""
             width={28}
             height={28}
-            priority
+            preload
             className="size-7 object-contain"
           />
           <span>Defy &apos;27</span>

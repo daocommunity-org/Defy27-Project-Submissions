@@ -71,11 +71,11 @@ export function GoogleLoginCard() {
     <div className="w-full space-y-6">
       <div className="space-y-2">
         <Image
-          src="/defy27-log.png"
+          src="/logo.png"
           alt="Defy '27"
           width={40}
           height={40}
-          priority
+          preload
           className="mb-3 size-10 object-contain"
         />
         <h2 className="text-2xl font-medium tracking-tight text-foreground">
