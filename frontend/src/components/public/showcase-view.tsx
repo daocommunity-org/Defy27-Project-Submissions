@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Loader2, Lock, Search, Trophy, X } from "lucide-react";
+import { Loader2, Search, Trophy, X } from "lucide-react";
 
 import { DirectorySkeleton } from "./directory-skeleton";
 import { ProjectCoverFallback } from "./project-cover-fallback";
@@ -196,34 +196,32 @@ export function ShowcaseView() {
         )}
 
         {showLocked && (
-          <section className="glass-surface public-panel max-w-2xl space-y-5">
-            <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-              <Lock className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>Showcase locked</span>
-            </div>
-            <h2 className="text-2xl font-medium text-foreground">
-              Projects will appear here after judging
-            </h2>
-            {event ? (
-              <div className="space-y-1">
+          <section className="max-w-xl space-y-6 pt-2">
+            <div className="space-y-2">
+              <h2 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+                Projects will be visible after submissions end
+              </h2>
+              {event ? (
                 <p className="text-sm text-muted-foreground">
-                  Public showcase opens on{" "}
+                  Opens on{" "}
                   <span className="font-mono text-foreground tabular-nums">
                     {formatEventDate(event.showcaseReleaseAt, event.timezone)}
                   </span>
                 </p>
-                {remainingMs !== null && !lockedByApi && (
-                  <p className="font-mono text-2xl font-medium text-primary tabular-nums">
-                    {formatCountdown(remainingMs)}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                The showcase release schedule has not been published yet.
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  The showcase release schedule has not been published yet.
+                </p>
+              )}
+            </div>
+
+            {event && remainingMs !== null && !lockedByApi && (
+              <p className="font-mono text-3xl font-medium text-primary tabular-nums sm:text-4xl">
+                {formatCountdown(remainingMs)}
               </p>
             )}
-            <div className="flex flex-wrap gap-3 pt-2">
+
+            <div className="flex flex-wrap gap-3 pt-1">
               <Link href="/tracks" className="public-action action-lime">
                 <span>Browse tracks</span>
               </Link>

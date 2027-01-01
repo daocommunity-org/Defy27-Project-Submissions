@@ -236,17 +236,14 @@
   position: absolute;
   top: 0;
   inset-inline: 0;
-  height: clamp(26rem, 34vw, 33rem);
+  height: clamp(26rem, 36vw, 36rem);
   z-index: -1;
-  background: var(--scene) 58% 50% / min(100%, 105rem) auto no-repeat;
-  mask-image: linear-gradient(
-    transparent,
-    black 20%,
-    black 63%,
-    transparent 99%
-  );
+  background:
+    linear-gradient(180deg, var(--background) 0%, transparent 18%, transparent 62%, var(--background) 100%),
+    linear-gradient(90deg, var(--background) 0%, color-mix(in srgb, var(--background) 85%, transparent) 22%, transparent 55%, transparent 86%, var(--background) 100%),
+    var(--scene) 68% 50% / cover no-repeat;
   mix-blend-mode: screen;
-  opacity: 0.82;
+  opacity: 0.85;
 }
 .public-site[data-section="users"]::before {
   opacity: 0.36;
