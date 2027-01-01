@@ -190,11 +190,11 @@
   --reflection: inset 0 1px 0 color-mix(in srgb, var(--foreground) 12%, transparent);
   --gutter: clamp(1.25rem, 6vw, 7rem);
   --measure: 86rem;
-  font-family: var(--font-public), var(--font-ubuntu), sans-serif;
+  font-family: var(--font-ubuntu), sans-serif;
   font-weight: 500;
   color: var(--foreground);
   background-color: var(--background);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .defy-theme :is(a, summary, button, select, [data-slot="select-trigger"]) {
@@ -455,14 +455,8 @@ a.action-white:hover {
 .public-site [data-slot="pagination"] {
   border-top: none;
 }
-.public-site [data-slot="pagination"] svg {
-  display: none;
-}
 .public-site a[target="_blank"].bg-card {
   background-color: var(--card);
-}
-.public-site a[target="_blank"].bg-card svg {
-  display: none;
 }
 .public-site .panel-grid article a:focus-visible {
   outline-offset: 5px;

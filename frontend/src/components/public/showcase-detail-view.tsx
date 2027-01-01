@@ -420,6 +420,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                             href={safeGithub}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={`${member.displayName} on GitHub`}
                             className="text-muted-foreground transition-colors hover:text-primary"
                           >
                             GitHub
@@ -430,6 +431,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                             href={safeLinkedin}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={`${member.displayName} on LinkedIn`}
                             className="text-muted-foreground transition-colors hover:text-primary"
                           >
                             LinkedIn

@@ -39,9 +39,14 @@ export function SimpleSelect({
   className,
   contentClassName,
 }: SimpleSelectProps) {
+  const matchedValue =
+    value !== "" && options.some((option) => option.value === value)
+      ? value
+      : null;
+
   return (
     <Select
-      value={value === "" ? null : value}
+      value={matchedValue}
       items={options}
       disabled={disabled}
       required={required}

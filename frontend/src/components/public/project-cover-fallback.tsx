@@ -12,10 +12,15 @@ export function ProjectCoverFallback({
     (value, letter) => (value * 31 + letter.charCodeAt(0)) % 997,
     0,
   );
-  const palette = ["#deff66", "#ecebd0", "#92ddac", "#b3cb89"];
+  const palette = [
+    "var(--secondary)",
+    "var(--accent)",
+    "var(--card)",
+    "color-mix(in srgb, var(--primary) 18%, var(--background))",
+  ];
   return (
     <div
-      className="relative isolate flex aspect-video flex-col justify-end overflow-hidden rounded-[1.25rem] p-6 text-background"
+      className="relative isolate flex aspect-video flex-col justify-end overflow-hidden rounded-[1.25rem] border border-foreground/15 p-6 text-primary/30"
       style={{ backgroundColor: palette[seed % palette.length] }}
     >
       <svg
