@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -17,12 +17,19 @@ import { useUploadImage } from "@/hooks/mutations/use-upload-image";
 import { safeExternalUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
+const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 interface ImageUploadFieldProps {
   id: string;
   label: string;
   hint?: string;
   value: string;
   onChange: (url: string) => void;
+  /** When provided, picking a file stages it locally instead of uploading immediately. */
+  onFileSelect?: (file: File | null) => void;
+  /** Locally staged file preview when using deferred upload (`onFileSelect`). */
+  stagedFile?: File | null;
   disabled?: boolean;
   error?: string;
   previewAspect?: "square" | "wide";
@@ -34,6 +41,8 @@ export function ImageUploadField({
   hint,
   value,
   onChange,
+  onFileSelect,
+  stagedFile = null,
   disabled = false,
   error,
   previewAspect = "wide",
@@ -42,11 +51,41 @@ export function ImageUploadField({
   const uploadMutation = useUploadImage();
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const safePreview = safeExternalUrl(value);
+
+  const objectUrl = useMemo(
+    () => (stagedFile ? URL.createObjectURL(stagedFile) : null),
+    [stagedFile],
+  );
+
+  useEffect(() => {
+    if (!objectUrl) return;
+    return () => {
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [objectUrl]);
+
+  const safePreview = objectUrl ?? safeExternalUrl(value);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setLocalError(null);
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setLocalError("Only PNG, JPEG, or WebP images are supported");
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setLocalError("Image must be 5 MB or smaller");
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+
+    if (onFileSelect) {
+      onFileSelect(file);
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+
     try {
       const result = await uploadMutation.mutateAsync(file);
       onChange(result.url);
@@ -91,7 +130,7 @@ export function ImageUploadField({
           disabled={disabled || uploading}
           aria-label={safePreview ? `Replace ${label}` : `Upload ${label}`}
           className={cn(
-            "relative shrink-0 overflow-hidden rounded-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+            "relative shrink-0 overflow-hidden rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
             previewAspect === "square" ? "size-16" : "h-20 w-36",
             safePreview
               ? "border-border bg-card hover:border-foreground/40"
@@ -136,7 +175,7 @@ export function ImageUploadField({
               <span>{safePreview ? "Replace" : "Upload image"}</span>
             </Button>
 
-            {value && !disabled && (
+            {(value || stagedFile) && !disabled && (
               <Button
                 type="button"
                 variant="outline"
@@ -189,6 +228,7 @@ export function ImageUploadField({
               variant="destructive"
               onClick={() => {
                 setLocalError(null);
+                if (onFileSelect) onFileSelect(null);
                 onChange("");
                 setConfirmRemove(false);
               }}

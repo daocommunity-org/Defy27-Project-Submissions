@@ -3,11 +3,23 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Clock, Loader2 } from "lucide-react";
+import {
+  Check,
+  Clock,
+  Loader2,
+  Pencil,
+  ImageIcon,
+  Video,
+  CodeXml,
+  FileText,
+  Users,
+  ChevronDown,
+  Crown,
+} from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { OverviewLoading } from "@/components/layout/overview-loading";
+import { Button } from "@/components/ui/button";
+import { getInitials } from "@/lib/url";
 import { useEvent } from "@/hooks/queries/use-event";
 import { useMyProject } from "@/hooks/queries/use-my-project";
 import { useMyTeam } from "@/hooks/queries/use-my-team";
@@ -18,7 +30,7 @@ import {
   describeMissingField,
   TOTAL_CORE_REQUIRED_ITEMS,
 } from "@/lib/projects/completion-labels";
-import { cn } from "@/lib/utils";
+
 import type { EventSettingsDto } from "@/types/api/event";
 
 function useServerCountdown(
@@ -63,7 +75,9 @@ function useServerCountdown(
       lastPhaseRef.current !== derivedPhase &&
       derivedPhase !== event.phase
     ) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.event.detail() });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.event.detail(),
+      });
     }
     lastPhaseRef.current = derivedPhase;
   }, [derivedPhase, event, queryClient]);
@@ -127,374 +141,310 @@ export function OverviewView() {
     (completedCore / TOTAL_CORE_REQUIRED_ITEMS) * 100,
   );
 
+  const draft = project?.status === "DRAFT";
+  const missing = project?.completion.missingFields ?? [];
+  const pending = isLoading || (Boolean(team) && projectQuery.isPending);
+  const title = project
+    ? project.name?.trim() || "Untitled project"
+    : team
+      ? team.name
+      : "Find your team";
+  const open = event?.submissionsOpen;
+  const action =
+    !open && !project
+      ? team
+        ? "View project setup"
+        : "View team setup"
+      : !team
+        ? "Create or join a team"
+        : !project
+          ? "Start a project"
+          : !open || project.status === "DISQUALIFIED"
+            ? "View project"
+            : draft
+              ? project.completion.readyToSubmit
+                ? "Review draft"
+                : "Continue draft"
+              : "Edit submission";
   return (
-    <div>
-      <PageHeader
-        index="01"
-        title="Overview"
-        description="Track your team status, submission deadline, and readiness checklist"
-        actions={
-          <Link
-            href={team ? "/participant/project" : "/participant/team"}
-            className={cn(
-              buttonVariants({ size: "sm" }),
-              "shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]",
-            )}
-          >
-            <span>{team ? "Open project" : "Set up team"}</span>
-            <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
-          </Link>
-        }
-      />
-
-      <main className="w-full px-6 sm:px-8">
-        {hasError && (
-          <div
-            role="alert"
-            className="flex flex-col gap-3 border-b border-destructive/60 py-4 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <p className="text-sm text-destructive">{hasError.message}</p>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={
-                eventQuery.isFetching ||
-                teamQuery.isFetching ||
-                projectQuery.isFetching
-              }
-              aria-busy={
-                eventQuery.isFetching ||
-                teamQuery.isFetching ||
-                projectQuery.isFetching
-              }
-              onClick={retryAll}
-            >
-              {(eventQuery.isFetching ||
-                teamQuery.isFetching ||
-                projectQuery.isFetching) && (
-                <Loader2
-                  className="size-4 animate-spin"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              )}
-              <span>Retry</span>
-            </Button>
-          </div>
-        )}
-
-        <section
-          aria-labelledby="deadline-heading"
-          className="border-b border-border py-7"
+    <main>
+      {hasError && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 border-b border-destructive/60 py-4 sm:flex-row sm:items-center sm:justify-between"
         >
-          <h2 id="deadline-heading" className="sr-only">
-            Event deadline
-          </h2>
-          {isLoading ? (
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-2">
-                <Skeleton className="h-3 w-28 rounded-sm bg-card" />
-                <Skeleton className="h-8 w-52 rounded-sm bg-card" />
-              </div>
-              <div className="space-y-2 sm:text-right">
-                <Skeleton className="h-3 w-24 rounded-sm bg-card sm:ml-auto" />
-                <Skeleton className="h-4 w-44 rounded-sm bg-card" />
-              </div>
-            </div>
-          ) : event ? (
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Clock className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                  <span>{countdown?.phaseLabel ?? "Event schedule"}</span>
-                  <span className="font-mono text-muted-foreground">·</span>
-                  <span>{countdown?.label ?? "Deadline"}</span>
-                </div>
-                <p className="font-mono text-3xl font-medium tracking-tight text-foreground tabular-nums">
-                  {countdown?.value ?? formatEventDate(event.endAt, event.timezone)}
-                </p>
-              </div>
-              <dl className="grid grid-cols-2 gap-8 text-sm sm:text-right">
-                <div>
-                  <dt className="text-xs text-muted-foreground">Deadline</dt>
-                  <dd className="mt-1 font-mono text-xs text-foreground tabular-nums">
-                    {formatEventDate(event.endAt, event.timezone)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Team size</dt>
-                  <dd className="mt-1 font-mono text-xs text-foreground tabular-nums">
-                    {event.minTeamSize}–{event.maxTeamSize} builders
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              The event schedule has not been published yet
-            </p>
-          )}
-        </section>
-
-        <section className="grid divide-y divide-border border-b border-border md:grid-cols-2 md:divide-x md:divide-y-0">
-          <article className="flex flex-col justify-between py-7 md:pr-8">
-            {teamQuery.isPending ? (
-              <div className="space-y-4">
-                <Skeleton className="h-3 w-16 rounded-sm bg-card" />
-                <Skeleton className="h-6 w-40 rounded-sm bg-card" />
-                <Skeleton className="h-4 w-56 rounded-sm bg-card" />
-                <Skeleton className="h-9 w-32 rounded-sm bg-card" />
-              </div>
-            ) : team ? (
-              <div className="flex h-full flex-col justify-between gap-6">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                      [01] Team
-                    </span>
-                    <span
-                      className={cn(
-                        "font-mono text-xs tabular-nums",
-                        team.meetsMinSize ? "text-primary" : "text-warning",
-                      )}
-                    >
-                      {team.memberCount}/{team.maxTeamSize} members
-                    </span>
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-medium text-foreground">
-                      {team.name}
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {team.meetsMinSize
-                        ? "Your team meets the size requirement for submission"
-                        : `Add at least ${Math.max(1, team.minTeamSize - team.memberCount)} more member${team.minTeamSize - team.memberCount === 1 ? "" : "s"} before submitting`}
-                    </p>
-                  </div>
-                </div>
-                <div>
-                  <Link
-                    href="/participant/team"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-primary"
-                  >
-                    <span>Manage team</span>
-                    <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <div className="flex h-full flex-col justify-between gap-6">
-                <div className="space-y-3">
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    [01] Team
-                  </span>
-                  <div>
-                    <h2 className="text-xl font-medium text-foreground">
-                      No team yet
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Create a new team or join an existing one with an invite code to start your project
-                    </p>
-                  </div>
-                </div>
-                <div>
-                  <Link
-                    href="/participant/team"
-                    className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                  >
-                    <span>Create or join team</span>
-                    <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
+          <p className="text-sm text-destructive">{hasError.message}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={
+              eventQuery.isFetching ||
+              teamQuery.isFetching ||
+              projectQuery.isFetching
+            }
+            aria-busy={
+              eventQuery.isFetching ||
+              teamQuery.isFetching ||
+              projectQuery.isFetching
+            }
+            onClick={retryAll}
+          >
+            {(eventQuery.isFetching ||
+              teamQuery.isFetching ||
+              projectQuery.isFetching) && (
+              <Loader2
+                className="size-4 animate-spin"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
             )}
-          </article>
-
-          <article className="flex flex-col justify-between py-7 md:pl-8">
-            {teamQuery.isPending || (team && projectQuery.isPending) ? (
-              <div className="space-y-4">
-                <Skeleton className="h-3 w-20 rounded-sm bg-card" />
-                <Skeleton className="h-6 w-44 rounded-sm bg-card" />
-                <Skeleton className="h-2 w-full rounded-sm bg-card" />
-                <Skeleton className="h-9 w-36 rounded-sm bg-card" />
+            <span>Retry</span>
+          </Button>
+        </div>
+      )}
+      {!hasError &&
+        (pending ? (
+          <OverviewLoading />
+        ) : (
+          <>
+            <header className="vista">
+              <div className="vista-status">
+                <span className="size-2 rounded-full bg-current" />
+                {project
+                  ? draft
+                    ? "Project draft"
+                    : project.status === "SUBMITTED"
+                      ? "Submitted"
+                      : "Removed"
+                  : "Team workspace"}
               </div>
-            ) : project ? (
-              <div className="flex h-full flex-col justify-between gap-6">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                      [02] Project
-                    </span>
-                    <span
-                      className={cn(
-                        "font-mono text-xs",
-                        project.status === "SUBMITTED"
-                          ? "text-primary"
-                          : project.status === "DISQUALIFIED"
-                            ? "text-destructive"
-                            : "text-muted-foreground",
-                      )}
-                    >
-                      {project.status === "SUBMITTED"
-                        ? "Submitted"
-                        : project.status === "DISQUALIFIED"
-                          ? "Removed"
-                          : "Draft"}
-                    </span>
+              <h1 className={title.length > 22 ? "long-title" : undefined}>
+                {title}
+              </h1>
+              <p>
+                {!team
+                  ? "Create a team or join one with an invite code"
+                  : !project
+                    ? "Start a shared draft for your team"
+                    : project.status === "DISQUALIFIED"
+                      ? "This project has been removed from consideration"
+                      : !open
+                        ? "Your project is read-only"
+                        : !draft
+                          ? "You can still edit your submission until the deadline"
+                          : project.tagline?.trim() ||
+                            "Finish your project details and review your submission"}
+              </p>
+              <div className="vista-actions">
+                <Link
+                  className="public-action action-lime"
+                  href={
+                    !team
+                      ? "/participant/team"
+                      : draft && project.completion.readyToSubmit && open
+                        ? "/participant/project?step=review"
+                        : "/participant/project"
+                  }
+                >
+                  {action}
+                </Link>
+                {countdown && (
+                  <div className="flex items-center gap-3 text-sm">
+                    <Clock
+                      className="size-4 text-muted-foreground"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <span className="block text-xs text-muted-foreground">
+                        {countdown.label}
+                      </span>
+                      <span className="font-medium tabular-nums">
+                        {countdown.value}
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-xl font-medium text-foreground">
-                      {project.name?.trim() || "Untitled project"}
-                    </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {project.status === "SUBMITTED"
-                        ? event?.submissionsOpen
-                          ? "Submitted — you can still refine details until the deadline"
-                          : "Your submission is locked in for review"
-                        : project.completion.readyToSubmit
-                          ? "Every required field is complete and ready to submit"
-                          : `${completedCore} of ${TOTAL_CORE_REQUIRED_ITEMS} core requirements complete`}
-                    </p>
-                  </div>
-                  {project.status === "DRAFT" && (
-                    <div className="space-y-2 pt-1">
+                )}
+              </div>
+            </header>
+            <div className="overview-columns">
+              <section>
+                {draft ? (
+                  <>
+                    <div className="flex items-center gap-5">
                       <div
-                        className="h-1 w-full overflow-hidden rounded-sm bg-card"
+                        className="completion-dial"
                         role="progressbar"
+                        aria-label="Core requirements"
                         aria-valuenow={progressPct}
                         aria-valuemin={0}
                         aria-valuemax={100}
                       >
-                        <div
-                          className="h-full origin-left bg-primary transition-[transform] duration-200"
-                          style={{ transform: `scaleX(${progressPct / 100})` }}
-                        />
+                        <svg viewBox="0 0 80 80" aria-hidden="true">
+                          {Array.from(
+                            { length: TOTAL_CORE_REQUIRED_ITEMS },
+                            (_, i) => (
+                              <circle
+                                key={i}
+                                cx="40"
+                                cy="40"
+                                r="35"
+                                pathLength={TOTAL_CORE_REQUIRED_ITEMS}
+                                strokeDasharray={`0.86 ${TOTAL_CORE_REQUIRED_ITEMS - 0.86}`}
+                                transform={`rotate(${-88 + (i * 360) / TOTAL_CORE_REQUIRED_ITEMS} 40 40)`}
+                                className={
+                                  i < completedCore
+                                    ? "text-primary"
+                                    : "text-foreground/15"
+                                }
+                              />
+                            ),
+                          )}
+                        </svg>
+                        <span>{progressPct}%</span>
                       </div>
-                      {project.completion.missingFields.length > 0 && (
-                        <p className="text-xs text-muted-foreground">
-                          Next up:{" "}
-                          {describeMissingField(project.completion.missingFields[0]).label}
+                      <div>
+                        <h2>Submission checklist</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {completedCore} of {TOTAL_CORE_REQUIRED_ITEMS} core
+                          requirements complete
                         </p>
-                      )}
+                      </div>
                     </div>
-                  )}
-                </div>
-                <div>
-                  <Link
-                    href="/participant/project"
-                    className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-primary"
-                  >
-                    <span>
-                      {project.status === "SUBMITTED"
-                        ? event?.submissionsOpen
-                          ? "Edit submission"
-                          : "View submission"
-                        : "Continue draft"}
-                    </span>
-                    <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <div className="flex h-full flex-col justify-between gap-6">
-                <div className="space-y-3">
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    [02] Project
-                  </span>
-                  <div>
-                    <h2 className="text-xl font-medium text-foreground">
-                      {team ? "Ready to start your draft" : "Start after joining a team"}
+                    {missing.length === 0 ? (
+                      <p className="mt-6 flex items-center gap-2 text-primary">
+                        <Check
+                          className="size-4"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                        All required fields are complete
+                      </p>
+                    ) : (
+                      <ul className="tasks">
+                        {missing.map((field) => {
+                          const info = describeMissingField(field);
+                          const Icon =
+                            field === "demoVideoUrl"
+                              ? Video
+                              : info.step === "media"
+                                ? ImageIcon
+                                : info.step === "track" || info.step === "tech"
+                                  ? CodeXml
+                                  : FileText;
+                          return (
+                            <li key={field}>
+                              <Link
+                                href={`/participant/project?step=${info.step}`}
+                              >
+                                <Icon aria-hidden="true" />
+                                <span>{info.label}</span>
+                                {open && <Pencil aria-hidden="true" />}
+                              </Link>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h2>
+                      {project ? "Submission details" : "Team requirements"}
                     </h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {team
-                        ? "Save progress step by step and submit once your team is ready"
-                        : "Projects belong to a team, so create or join one first"}
+                    <p className="mt-3 text-muted-foreground">
+                      {project
+                        ? project.tagline
+                        : event
+                          ? `Teams need ${event.minTeamSize}–${event.maxTeamSize} members to submit a project`
+                          : "The event schedule has not been published yet"}
                     </p>
-                  </div>
-                </div>
-                <div>
-                  {team ? (
-                    <Link
-                      href="/participant/project"
-                      className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                    >
-                      <span>Start project draft</span>
-                      <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                    </Link>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">
-                      Waiting for team setup
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-          </article>
-        </section>
-
-        {project && project.status === "DRAFT" && (
-          <section aria-labelledby="checklist-heading" className="space-y-3 py-8">
-            <div className="flex items-center justify-between">
-              <h2
-                id="checklist-heading"
-                className="text-sm font-medium text-foreground"
-              >
-                Submission checklist
-              </h2>
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {project.completion.missingFields.length === 0
-                  ? "Ready"
-                  : `${project.completion.missingFields.length} remaining`}
-              </span>
-            </div>
-            <div className="border-t border-border">
-              {project.completion.missingFields.length === 0 ? (
-                <div className="flex items-center gap-2 border-b border-border py-4 text-sm text-primary">
-                  <Check className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                  <span>All required fields are filled out</span>
-                </div>
-              ) : (
-                project.completion.missingFields.slice(0, 6).map((field) => {
-                  const info = describeMissingField(field);
-                  return (
-                    <div
-                      key={field}
-                      className="flex items-center justify-between border-b border-border py-3 text-sm"
-                    >
-                      <span className="text-foreground">{info.label}</span>
+                    {!team && (
+                      <div className="mt-6 flex flex-wrap items-center gap-3 text-sm">
+                        <Users
+                          aria-hidden="true"
+                          strokeWidth={1.5}
+                          className="size-4 text-primary"
+                        />
+                        Already have a code?{" "}
+                        <Link
+                          className="text-primary hover:underline"
+                          href="/participant/team"
+                        >
+                          Join a team
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                )}
+                {event?.rulesMarkdown?.trim() && (
+                  <details className="group mt-8">
+                    <summary className="flex cursor-pointer list-none items-center gap-3 font-medium">
+                      Event rules
+                      <ChevronDown
+                        aria-hidden="true"
+                        strokeWidth={1.5}
+                        className="size-4 transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+                    <p className="mt-4 whitespace-pre-wrap text-sm text-muted-foreground">
+                      {event.rulesMarkdown}
+                    </p>
+                  </details>
+                )}
+              </section>
+              <aside className="space-y-10">
+                {team && (
+                  <section>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h2>{team.name}</h2>
                       <Link
-                        href={`/participant/project?step=${info.step}`}
-                        className="font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
+                        className="text-sm font-medium text-primary hover:underline"
+                        href="/participant/team"
                       >
-                        Go
+                        Manage team
                       </Link>
                     </div>
-                  );
-                })
-              )}
+                    <p className="mt-2 text-sm text-muted-foreground tabular-nums">
+                      {team.memberCount} of {team.maxTeamSize} members
+                      {!team.meetsMinSize &&
+                        ` · ${team.minTeamSize - team.memberCount} more needed`}
+                    </p>
+                    <ul className="mt-5 space-y-4">
+                      {team.members.map((m) => (
+                        <li
+                          key={m.userId}
+                          className="flex items-center gap-3 text-sm font-medium"
+                        >
+                          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary font-medium text-primary">
+                            {getInitials(m.displayName)}
+                          </span>
+                          <span className="truncate">{m.displayName}</span>
+                          {m.isLeader && (
+                            <Crown
+                              className="size-4 shrink-0 text-primary"
+                              strokeWidth={1.5}
+                              aria-label="Team leader"
+                            />
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+                {event && (
+                  <section>
+                    <h2>Deadline</h2>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {formatEventDate(event.endAt, event.timezone)} (
+                      {event.timezone})
+                    </p>
+                  </section>
+                )}
+              </aside>
             </div>
-          </section>
-        )}
-
-        {event?.rulesMarkdown?.trim() && (
-          <section aria-labelledby="rules-heading" className="space-y-3 border-t border-border py-8">
-            <div className="flex items-baseline justify-between gap-4">
-              <h2
-                id="rules-heading"
-                className="text-sm font-medium text-foreground"
-              >
-                Event rules
-              </h2>
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                v{event.rulesVersion}
-              </span>
-            </div>
-            <div className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-              {event.rulesMarkdown}
-            </div>
-          </section>
-        )}
-      </main>
-    </div>
+          </>
+        ))}
+    </main>
   );
 }

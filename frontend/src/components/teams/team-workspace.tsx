@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import {
   Check,
   Copy,
+  Crown,
   ExternalLink,
   Loader2,
   RefreshCw,
@@ -141,51 +142,239 @@ export function TeamWorkspace({
       {(isLocked || hasSubmittedProject) && (
         <div
           className={cn(
-            "rounded-sm border bg-card px-4 py-3 text-sm",
+            "rounded-xl border bg-card px-4 py-3 text-sm",
             isLocked
-              ? "border-warning/60 text-warning"
+              ? "border-warning/50 text-warning"
               : "border-border text-muted-foreground",
           )}
         >
           {isLocked
             ? "Submissions are closed, so your team roster is read-only"
-            : "Your project is submitted — disbanding or shrinking below the minimum team size is blocked"}
+            : "Your project is submitted. Disbanding or shrinking below the minimum team size is blocked"}
         </div>
       )}
-
-      <div className="grid divide-y divide-border border-b border-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-        <section className="space-y-4 pb-6 lg:col-span-2 lg:pr-8">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                Team name
-              </p>
-              <h2 className="text-xl font-medium text-foreground">
-                {team.name}
-              </h2>
-            </div>
-            <div className="text-right">
-              <p
-                className={cn(
-                  "font-mono text-sm font-medium tabular-nums",
-                  team.meetsMinSize ? "text-primary" : "text-warning",
-                )}
-              >
-                {team.memberCount}/{team.maxTeamSize} members
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Minimum {team.minTeamSize} required to submit
-              </p>
-            </div>
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/50 bg-card px-4 py-3 text-sm text-destructive"
+        >
+          {actionError}
+        </div>
+      )}
+      <div className="overview-columns">
+        <section aria-labelledby="roster-heading" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2
+              id="roster-heading"
+              className="text-sm font-medium text-foreground"
+            >
+              Team members
+            </h2>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {team.members.length} total
+            </span>
           </div>
 
+          <div className="space-y-1">
+            {team.members.map((member) => {
+              const safeGithub = safeExternalUrl(member.githubUrl);
+              const safeLinkedin = safeExternalUrl(member.linkedinUrl);
+              const safeAvatar = safeExternalUrl(member.avatarUrl);
+              const isSelf = member.userId === currentUserId;
+              const showAvatar =
+                Boolean(safeAvatar) && !failedAvatars[member.userId];
+
+              return (
+                <div
+                  key={member.userId}
+                  className="flex flex-col gap-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {showAvatar && safeAvatar ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={safeAvatar}
+                        alt={member.displayName}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedAvatars((prev) => ({
+                            ...prev,
+                            [member.userId]: true,
+                          }))
+                        }
+                        className="size-10 shrink-0 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary font-mono text-xs font-medium text-primary">
+                        {getInitials(member.displayName)}
+                      </div>
+                    )}
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {member.displayName}
+                        </p>
+                        {member.isLeader && (
+                          <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                            <Crown
+                              className="size-3.5"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                            Leader
+                          </span>
+                        )}
+                        {isSelf && (
+                          <span className="text-xs text-muted-foreground">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {member.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {safeGithub && (
+                      <a
+                        href={safeGithub}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-10 items-center gap-1 rounded-full bg-foreground/5 px-4 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <span>GitHub</span>
+                        <ExternalLink
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      </a>
+                    )}
+                    {safeLinkedin && (
+                      <a
+                        href={safeLinkedin}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-10 items-center gap-1 rounded-full bg-foreground/5 px-4 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        <span>LinkedIn</span>
+                        <ExternalLink
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      </a>
+                    )}
+
+                    {isLeader && !isSelf && !isLocked && (
+                      <>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={anyBusy}
+                          onClick={() =>
+                            setConfirmAction({ kind: "transfer", member })
+                          }
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          <UserRoundCheck
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                          <span>Make leader</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={anyBusy || sizeGuardActive}
+                          onClick={() =>
+                            setConfirmAction({ kind: "remove", member })
+                          }
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <UserMinus
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                          <span>Remove</span>
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+        <aside className="min-w-0 space-y-10">
+          <section className="flex flex-col items-start gap-4">
+            <div className="space-y-2">
+              <p className="text-base font-medium">Invite code</p>
+              {isLeader && team.joinCode ? (
+                <p className="font-mono text-2xl font-medium text-primary tabular-nums">
+                  {team.joinCode}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Only the team leader can view and rotate the invite code
+                </p>
+              )}
+            </div>
+
+            {isLeader && team.joinCode && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void copyJoinCode()}
+                >
+                  {copied ? (
+                    <Check
+                      className="size-4 text-primary"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Copy
+                      className="size-4"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{copied ? "Copied" : "Copy"}</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isLocked || anyBusy}
+                  onClick={() => setConfirmAction({ kind: "rotate" })}
+                >
+                  <RefreshCw
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                  <span>Rotate</span>
+                </Button>
+              </div>
+            )}
+          </section>
           {isLeader && (
-            <form
-              onSubmit={handleRename}
-              className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-end"
-            >
+            <form onSubmit={handleRename} className="flex flex-col gap-4">
               <div className="flex-1 space-y-1.5">
-                <Label htmlFor="rename-team-input" className="text-xs text-muted-foreground">
+                <Label
+                  htmlFor="rename-team-input"
+                  className="text-base font-medium"
+                >
                   Rename team
                 </Label>
                 <Input
@@ -228,206 +417,19 @@ export function TeamWorkspace({
                 </Button>
                 {nameSaved && (
                   <span className="inline-flex items-center gap-1 text-xs text-primary">
-                    <Check className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+                    <Check
+                      className="size-3.5"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
                     <span>Saved</span>
                   </span>
                 )}
               </div>
             </form>
           )}
-        </section>
-
-        <section className="flex flex-col justify-between space-y-4 py-6 lg:py-0 lg:pb-6 lg:pl-8">
-          <div className="space-y-2">
-            <p className="font-mono text-xs text-muted-foreground tabular-nums">
-              Invite code
-            </p>
-            {isLeader && team.joinCode ? (
-              <p className="font-mono text-2xl font-medium text-primary tabular-nums">
-                {team.joinCode}
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Only the team leader can view and rotate the invite code
-              </p>
-            )}
-          </div>
-
-          {isLeader && team.joinCode && (
-            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void copyJoinCode()}
-              >
-                {copied ? (
-                  <Check className="size-4 text-primary" strokeWidth={1.5} aria-hidden="true" />
-                ) : (
-                  <Copy className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                )}
-                <span>{copied ? "Copied" : "Copy"}</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={isLocked || anyBusy}
-                onClick={() => setConfirmAction({ kind: "rotate" })}
-              >
-                <RefreshCw className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                <span>Rotate</span>
-              </Button>
-            </div>
-          )}
-        </section>
+        </aside>
       </div>
-
-      {actionError && (
-        <div
-          role="alert"
-          className="rounded-sm border border-destructive/60 bg-card px-4 py-3 text-sm text-destructive"
-        >
-          {actionError}
-        </div>
-      )}
-
-      <section aria-labelledby="roster-heading" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 id="roster-heading" className="text-sm font-medium text-foreground">
-            Roster
-          </h2>
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {team.members.length} total
-          </span>
-        </div>
-
-        <div className="border-t border-border">
-          {team.members.map((member) => {
-            const safeGithub = safeExternalUrl(member.githubUrl);
-            const safeLinkedin = safeExternalUrl(member.linkedinUrl);
-            const safeAvatar = safeExternalUrl(member.avatarUrl);
-            const isSelf = member.userId === currentUserId;
-            const showAvatar =
-              Boolean(safeAvatar) && !failedAvatars[member.userId];
-
-            return (
-              <div
-                key={member.userId}
-                className="flex flex-col gap-4 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  {showAvatar && safeAvatar ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={safeAvatar}
-                      alt={member.displayName}
-                      referrerPolicy="no-referrer"
-                      onError={() =>
-                        setFailedAvatars((prev) => ({
-                          ...prev,
-                          [member.userId]: true,
-                        }))
-                      }
-                      className="size-9 shrink-0 rounded-sm border border-border object-cover"
-                    />
-                  ) : (
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-border bg-card font-mono text-xs font-medium text-primary">
-                      {getInitials(member.displayName)}
-                    </div>
-                  )}
-
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {member.displayName}
-                      </p>
-                      {member.isLeader && (
-                        <span className="rounded-sm border border-primary/40 bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-primary">
-                          Leader
-                        </span>
-                      )}
-                      {isSelf && (
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          You
-                        </span>
-                      )}
-                    </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {member.email}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {safeGithub && (
-                    <a
-                      href={safeGithub}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-sm border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      <span>GitHub</span>
-                      <ExternalLink className="size-3" strokeWidth={1.5} aria-hidden="true" />
-                    </a>
-                  )}
-                  {safeLinkedin && (
-                    <a
-                      href={safeLinkedin}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-8 items-center gap-1 rounded-sm border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      <span>LinkedIn</span>
-                      <ExternalLink className="size-3" strokeWidth={1.5} aria-hidden="true" />
-                    </a>
-                  )}
-
-                  {isLeader && !isSelf && !isLocked && (
-                    <>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={anyBusy}
-                        onClick={() =>
-                          setConfirmAction({ kind: "transfer", member })
-                        }
-                        className="text-muted-foreground hover:text-foreground"
-                      >
-                        <UserRoundCheck
-                          className="size-4"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
-                        <span>Make leader</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={anyBusy || sizeGuardActive}
-                        onClick={() =>
-                          setConfirmAction({ kind: "remove", member })
-                        }
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <UserMinus
-                          className="size-4"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
-                        <span>Remove</span>
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
       <section className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
         <div className="space-y-1">
           <h2 className="text-sm font-medium text-foreground">
@@ -476,7 +478,6 @@ export function TeamWorkspace({
           )}
         </div>
       </section>
-
       <Dialog
         open={confirmAction !== null}
         onOpenChange={(open) => {

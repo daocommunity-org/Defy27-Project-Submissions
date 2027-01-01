@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
 
+import { SignOutDialog } from "@/components/auth/sign-out-dialog";
 import { PageHeader } from "@/components/layout/page-header";
 import { ImageUploadField } from "@/components/projects/image-upload-field";
 import { Button } from "@/components/ui/button";
@@ -19,18 +20,21 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout, useLogoutAll } from "@/hooks/mutations/use-logout";
 import { useUpdateMyProfile } from "@/hooks/mutations/use-update-my-profile";
+import { useUploadImage } from "@/hooks/mutations/use-upload-image";
 import { useMyProfile } from "@/hooks/queries/use-my-profile";
 import { nullableTrim, safeExternalUrl } from "@/lib/url";
 import type { MyProfileDto } from "@/types/api/users";
 
 function ProfileForm({ profile }: { profile: MyProfileDto }) {
   const updateMutation = useUpdateMyProfile();
+  const uploadImageMutation = useUploadImage();
   const [displayNameOverride, setDisplayNameOverride] = useState<string | null>(
     null,
   );
   const [avatarUrlOverride, setAvatarUrlOverride] = useState<string | null>(
     null,
   );
+  const [stagedAvatarFile, setStagedAvatarFile] = useState<File | null>(null);
   const [githubUrlOverride, setGithubUrlOverride] = useState<string | null>(
     null,
   );
@@ -47,9 +51,13 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
 
   const isDirty =
     displayName.trim() !== profile.displayName ||
+    stagedAvatarFile !== null ||
     nullableTrim(avatarUrl) !== profile.avatarUrl ||
     nullableTrim(githubUrl) !== profile.githubUrl ||
     nullableTrim(linkedinUrl) !== profile.linkedinUrl;
+
+  const isSaving = updateMutation.isPending || uploadImageMutation.isPending;
+  const saveError = uploadImageMutation.error ?? updateMutation.error;
 
   const fieldError = (path: string) =>
     updateMutation.error?.fields.find((f) => f.path === path)?.message;
@@ -58,20 +66,30 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
     e.preventDefault();
     if (!isDirty || !displayName.trim()) return;
     updateMutation.reset();
+    uploadImageMutation.reset();
     setSavedNotice(false);
     setConfirmSave(true);
   };
 
   const confirmProfileSave = async () => {
     try {
+      let nextAvatarUrl = nullableTrim(avatarUrl);
+      if (stagedAvatarFile) {
+        const uploaded = await uploadImageMutation.mutateAsync(stagedAvatarFile);
+        nextAvatarUrl = uploaded.url;
+        // Persist uploaded URL locally so a retry after a PATCH error does not re-upload.
+        setAvatarUrlOverride(uploaded.url);
+        setStagedAvatarFile(null);
+      }
       await updateMutation.mutateAsync({
         displayName: displayName.trim(),
-        avatarUrl: nullableTrim(avatarUrl),
+        avatarUrl: nextAvatarUrl,
         githubUrl: nullableTrim(githubUrl),
         linkedinUrl: nullableTrim(linkedinUrl),
       });
       setDisplayNameOverride(null);
       setAvatarUrlOverride(null);
+      setStagedAvatarFile(null);
       setGithubUrlOverride(null);
       setLinkedinUrlOverride(null);
       setSavedNotice(true);
@@ -82,14 +100,16 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="pane space-y-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
         <div>
           <h2 className="text-sm font-medium text-foreground">
-            Builder details
+            {profile.sponsor ? "Contact details" : "Builder details"}
           </h2>
           <p className="text-xs text-muted-foreground">
-            Shown to your teammates and on your submission
+            {profile.sponsor
+              ? "Manage your public name and links"
+              : "Shown to your teammates and on your submission"}
           </p>
         </div>
         <span className="font-mono text-xs text-muted-foreground">
@@ -101,8 +121,15 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
         id="profile-avatar-url"
         label="Avatar"
         value={avatarUrl}
+        stagedFile={stagedAvatarFile}
+        onFileSelect={(file) => {
+          setSavedNotice(false);
+          uploadImageMutation.reset();
+          setStagedAvatarFile(file);
+        }}
         onChange={(url) => {
           setSavedNotice(false);
+          setStagedAvatarFile(null);
           setAvatarUrlOverride(url);
         }}
         previewAspect="square"
@@ -174,20 +201,19 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
         </div>
       </div>
 
-      {updateMutation.error && !confirmSave && (
+      {saveError && !confirmSave && (
         <p role="alert" className="text-sm text-destructive">
-          {updateMutation.error.message}
+          {saveError.message}
         </p>
       )}
 
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
         <Button
           type="submit"
-          disabled={!isDirty || updateMutation.isPending || !displayName.trim()}
-          aria-busy={updateMutation.isPending}
-          className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
+          disabled={!isDirty || isSaving || !displayName.trim()}
+          aria-busy={isSaving}
         >
-          {updateMutation.isPending && (
+          {isSaving && (
             <Loader2
               className="size-4 animate-spin"
               strokeWidth={1.5}
@@ -207,37 +233,38 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
       <Dialog
         open={confirmSave}
         onOpenChange={(open) => {
-          if (!open && !updateMutation.isPending) setConfirmSave(false);
+          if (!open && !isSaving) setConfirmSave(false);
         }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Save profile changes?</DialogTitle>
             <DialogDescription>
-              Your updated profile details will be visible to teammates and across your submission.
+              Your updated profile details will be visible to teammates and
+              across your submission.
             </DialogDescription>
           </DialogHeader>
-          {updateMutation.error && (
+          {saveError && (
             <p role="alert" className="text-xs text-destructive">
-              {updateMutation.error.message}
+              {saveError.message}
             </p>
           )}
           <DialogFooter>
             <Button
               type="button"
               variant="ghost"
-              disabled={updateMutation.isPending}
+              disabled={isSaving}
               onClick={() => setConfirmSave(false)}
             >
               Cancel
             </Button>
             <Button
               type="button"
-              disabled={updateMutation.isPending}
-              aria-busy={updateMutation.isPending}
+              disabled={isSaving}
+              aria-busy={isSaving}
               onClick={() => void confirmProfileSave()}
             >
-              {updateMutation.isPending && (
+              {isSaving && (
                 <Loader2
                   className="size-4 animate-spin"
                   strokeWidth={1.5}
@@ -253,10 +280,17 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
   );
 }
 
-export function ProfileView({ index = "04" }: { index?: string }) {
-  const { data: profile, error, isPending, isFetching, refetch } = useMyProfile();
+export function ProfileView({ index }: { index?: string }) {
+  const {
+    data: profile,
+    error,
+    isPending,
+    isFetching,
+    refetch,
+  } = useMyProfile();
   const logoutMutation = useLogout();
   const logoutAllMutation = useLogoutAll();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
   const [failedOrgLogoUrl, setFailedOrgLogoUrl] = useState<string | null>(null);
 
@@ -278,11 +312,11 @@ export function ProfileView({ index = "04" }: { index?: string }) {
             aria-label="Loading profile"
           >
             <div className="space-y-6">
-              <Skeleton className="h-20 w-full rounded-sm bg-card" />
-              <Skeleton className="h-10 w-full rounded-sm bg-card" />
-              <Skeleton className="h-10 w-full rounded-sm bg-card" />
+              <Skeleton className="h-20 w-full rounded-xl" />
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <Skeleton className="h-10 w-full rounded-xl" />
             </div>
-            <Skeleton className="h-36 w-full rounded-sm bg-card" />
+            <Skeleton className="h-36 w-full rounded-xl" />
           </div>
         )}
 
@@ -314,116 +348,130 @@ export function ProfileView({ index = "04" }: { index?: string }) {
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
             <ProfileForm key={profile.id} profile={profile} />
 
-            <div className="space-y-4 lg:border-l lg:border-border lg:pl-10">
-              {profile.sponsor && (() => {
-                const safeOrgWebsite = safeExternalUrl(profile.sponsor.websiteUrl);
-                const safeOrgLogo = safeExternalUrl(profile.sponsor.logoUrl);
-                return (
-                  <section
-                    aria-labelledby="sponsor-org-heading"
-                    className="space-y-3 border-b border-border pb-6"
-                  >
-                    <div className="space-y-1">
-                      <h2
-                        id="sponsor-org-heading"
-                        className="text-sm font-medium text-foreground"
-                      >
-                        Sponsor organization
-                      </h2>
-                      <p className="text-xs text-muted-foreground">
-                        Managed by event organizers
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {safeOrgLogo && failedOrgLogoUrl !== safeOrgLogo && (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={safeOrgLogo}
-                          alt={profile.sponsor.name}
-                          referrerPolicy="no-referrer"
-                          onError={() => setFailedOrgLogoUrl(safeOrgLogo)}
-                          className="size-10 shrink-0 rounded-lg object-cover"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">
-                          {profile.sponsor.name}
+            <div className="profile-side space-y-4 lg:border-l lg:border-border lg:pl-10">
+              {profile.sponsor &&
+                (() => {
+                  const safeOrgWebsite = safeExternalUrl(
+                    profile.sponsor.websiteUrl,
+                  );
+                  const safeOrgLogo = safeExternalUrl(profile.sponsor.logoUrl);
+                  return (
+                    <section
+                      aria-labelledby="sponsor-org-heading"
+                      className="pane space-y-3 border-b border-border pb-6"
+                    >
+                      <div className="space-y-1">
+                        <h2
+                          id="sponsor-org-heading"
+                          className="text-sm font-medium text-foreground"
+                        >
+                          Sponsor organization
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                          Managed by event organizers
                         </p>
-                        {safeOrgWebsite && (
-                          <a
-                            href={safeOrgWebsite}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                          >
-                            <span>Website</span>
-                            <ExternalLink
-                              className="size-3"
-                              strokeWidth={1.5}
-                              aria-hidden="true"
-                            />
-                          </a>
-                        )}
                       </div>
-                    </div>
-                  </section>
-                );
-              })()}
+                      <div className="flex items-center gap-3">
+                        {safeOrgLogo && failedOrgLogoUrl !== safeOrgLogo && (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={safeOrgLogo}
+                            alt={profile.sponsor.name}
+                            referrerPolicy="no-referrer"
+                            onError={() => setFailedOrgLogoUrl(safeOrgLogo)}
+                            className="size-10 shrink-0 rounded-lg object-cover"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {profile.sponsor.name}
+                          </p>
+                          {safeOrgWebsite && (
+                            <a
+                              href={safeOrgWebsite}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                            >
+                              <span>Website</span>
+                              <ExternalLink
+                                className="size-3.5"
+                                strokeWidth={1.5}
+                                aria-hidden="true"
+                              />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    </section>
+                  );
+                })()}
 
               <section
                 aria-labelledby="sessions-heading"
-                className="space-y-4 border-t border-border pt-8 lg:border-t-0 lg:pt-0"
+                className="pane space-y-4 border-t border-border pt-8 lg:border-t-0 lg:pt-0"
               >
                 <div className="space-y-1 border-b border-border pb-4">
-                <h2
-                  id="sessions-heading"
-                  className="text-sm font-medium text-foreground"
-                >
-                  Active sessions
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Sign out of this browser or revoke every signed-in device
-                </p>
-              </div>
-              <div className="flex flex-col gap-2.5">
-                <Button
-                  variant="outline"
-                  disabled={sessionBusy}
-                  aria-busy={logoutMutation.isPending}
-                  onClick={() => logoutMutation.mutate()}
-                  className="w-full"
-                >
-                  {logoutMutation.isPending && (
-                    <Loader2
-                      className="size-4 animate-spin"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>Sign out</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={sessionBusy}
-                  onClick={() => {
-                    logoutAllMutation.reset();
-                    setConfirmLogoutAll(true);
-                  }}
-                  className="w-full border-border text-foreground hover:border-destructive/60 hover:text-destructive"
-                >
-                  <span>Sign out all devices</span>
-                </Button>
-              </div>
-              {logoutMutation.error && (
-                <p role="alert" className="text-xs text-destructive">
-                  {logoutMutation.error.message}
-                </p>
-              )}
+                  <h2
+                    id="sessions-heading"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Active sessions
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Sign out of this browser or revoke every signed-in device
+                  </p>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <Button
+                    variant="outline"
+                    disabled={sessionBusy}
+                    aria-busy={logoutMutation.isPending}
+                    onClick={() => {
+                      logoutMutation.reset();
+                      setConfirmSignOut(true);
+                    }}
+                    className="w-full"
+                  >
+                    {logoutMutation.isPending && (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>Sign out</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={sessionBusy}
+                    onClick={() => {
+                      logoutAllMutation.reset();
+                      setConfirmLogoutAll(true);
+                    }}
+                    className="w-full border-border text-foreground hover:border-destructive/60 hover:text-destructive"
+                  >
+                    <span>Sign out all devices</span>
+                  </Button>
+                </div>
+                {logoutMutation.error && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {logoutMutation.error.message}
+                  </p>
+                )}
               </section>
             </div>
           </div>
         )}
       </main>
+
+      <SignOutDialog
+        open={confirmSignOut}
+        onOpenChange={setConfirmSignOut}
+        isPending={logoutMutation.isPending}
+        error={logoutMutation.error?.message}
+        onConfirm={() => logoutMutation.mutate()}
+      />
 
       <Dialog
         open={confirmLogoutAll}
@@ -437,7 +485,8 @@ export function ProfileView({ index = "04" }: { index?: string }) {
           <DialogHeader>
             <DialogTitle>Sign out all devices?</DialogTitle>
             <DialogDescription>
-              This revokes every active session across all browsers and devices, including this one. You will need to sign in again.
+              This revokes every active session across all browsers and devices,
+              including this one. You will need to sign in again.
             </DialogDescription>
           </DialogHeader>
           {logoutAllMutation.error && (

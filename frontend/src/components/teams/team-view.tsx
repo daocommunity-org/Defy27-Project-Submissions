@@ -30,9 +30,12 @@ export function TeamView() {
   return (
     <div>
       <PageHeader
-        index="02"
-        title="Team"
-        description="Build your squad, manage your roster, and share your invite code"
+        title={teamQuery.data?.name || "Your team"}
+        description={
+          teamQuery.data
+            ? `${teamQuery.data.memberCount} of ${teamQuery.data.maxTeamSize} members. At least ${teamQuery.data.minTeamSize} required to submit`
+            : "Start a new team or use an invite code"
+        }
       />
 
       <main className="w-full space-y-8 px-6 py-8 sm:px-8">
@@ -42,15 +45,21 @@ export function TeamView() {
             aria-busy="true"
             aria-label="Loading team"
           >
-            <Skeleton className="h-48 w-full rounded-sm bg-card" />
-            <Skeleton className="h-48 w-full rounded-sm bg-card" />
+            {[0, 1].map((index) => (
+              <div key={index} className="pane space-y-5">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-7 w-48" />
+                <Skeleton className="h-11 w-full" />
+                <Skeleton className="h-10 w-32" />
+              </div>
+            ))}
           </div>
         )}
 
         {!isLoading && error && (
           <div
             role="alert"
-            className="flex flex-col gap-3 rounded-sm border border-destructive/60 bg-card p-6 sm:flex-row sm:items-center sm:justify-between"
+            className="glass-surface flex flex-col gap-3 rounded-2xl border-destructive/40 p-6 sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="text-sm text-destructive">{error.message}</p>
             <Button

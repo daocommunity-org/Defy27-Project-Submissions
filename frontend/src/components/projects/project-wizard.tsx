@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
+  ChevronLeft,
   Check,
   Loader2,
   RefreshCw,
@@ -173,7 +172,7 @@ export function ProjectWizard({
     const ok = await onReloadLatest();
     if (!ok) {
       setReloadError(
-        "Unable to reload the latest version. Your unsaved edits are still here — please try again.",
+        "Unable to reload the latest version. Your unsaved edits are still here, please try again.",
       );
       return;
     }
@@ -213,11 +212,11 @@ export function ProjectWizard({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span
             className={cn(
-              "font-mono font-medium",
+              "rounded-full bg-foreground/10 px-3 py-1 font-medium",
               project.status === "SUBMITTED"
                 ? "text-primary"
                 : project.status === "DISQUALIFIED"
@@ -231,21 +230,23 @@ export function ProjectWizard({
                 ? "Removed"
                 : "Draft"}
           </span>
-          <span className="text-border">|</span>
-          <span className="font-mono text-muted-foreground tabular-nums">
+
+          <span className="text-muted-foreground tabular-nums">
             Version {expectedRevision}
           </span>
           {!readOnly && isDirty && (
             <>
-              <span className="text-border">|</span>
               <span className="text-warning">Unsaved changes</span>
             </>
           )}
           {!readOnly && !isDirty && savedNotice && (
             <>
-              <span className="text-border">|</span>
               <span className="inline-flex items-center gap-1 text-primary">
-                <Check className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+                <Check
+                  className="size-3.5"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>Saved</span>
               </span>
             </>
@@ -257,7 +258,9 @@ export function ProjectWizard({
             type="button"
             variant="outline"
             size="sm"
-            disabled={updateMutation.isPending || submitMutation.isPending || !isDirty}
+            disabled={
+              updateMutation.isPending || submitMutation.isPending || !isDirty
+            }
             aria-busy={updateMutation.isPending}
             onClick={() => void handleSaveDraft()}
           >
@@ -276,13 +279,14 @@ export function ProjectWizard({
       </div>
 
       {project.status === "SUBMITTED" && submissionsOpen && (
-        <div className="rounded-sm border border-primary/40 bg-secondary/30 px-4 py-3 text-sm text-foreground">
-          Submitted — you can keep updating details until the deadline as long as every required field stays complete
+        <div className="rounded-xl border border-primary/40 bg-secondary/30 px-4 py-3 text-sm text-foreground">
+          Submitted. You can keep updating details until the deadline as long as
+          every required field stays complete
         </div>
       )}
 
       {readOnly && (
-        <div className="rounded-sm border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
           {project.status === "SUBMITTED"
             ? "Your submission is locked and cannot be edited"
             : project.status === "DISQUALIFIED"
@@ -294,7 +298,7 @@ export function ProjectWizard({
       {hasConflict && (
         <div
           role="alert"
-          className="space-y-2 rounded-sm border border-warning/60 bg-card p-4"
+          className="space-y-2 rounded-xl border border-warning/50 bg-card p-4"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-2.5 text-sm text-warning">
@@ -304,7 +308,8 @@ export function ProjectWizard({
                 aria-hidden="true"
               />
               <span>
-                A teammate saved a newer version of this project. Reload to get their latest changes before saving again.
+                A teammate saved a newer version of this project. Reload to get
+                their latest changes before saving again.
               </span>
             </div>
             <Button
@@ -313,7 +318,11 @@ export function ProjectWizard({
               size="sm"
               onClick={() => void handleReloadAfterConflict()}
             >
-              <RefreshCw className="size-4" strokeWidth={1.5} aria-hidden="true" />
+              <RefreshCw
+                className="size-4"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
               <span>Reload latest</span>
             </Button>
           </div>
@@ -326,14 +335,17 @@ export function ProjectWizard({
       {updateMutation.error && !hasConflict && (
         <div
           role="alert"
-          className="rounded-sm border border-destructive/60 bg-card px-4 py-3 text-sm text-destructive"
+          className="rounded-xl border border-destructive/50 bg-card px-4 py-3 text-sm text-destructive"
         >
           {updateMutation.error.message}
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10">
-        <nav aria-label="Submission steps" className="space-y-0.5 lg:border-r lg:border-border lg:pr-6">
+      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-20">
+        <nav aria-label="Submission steps" className="steps">
+          <p className="hidden px-3 pb-3 text-sm text-muted-foreground lg:block">
+            Step {currentIdx + 1} of {STEPS.length}
+          </p>
           {STEPS.map((step) => {
             const active = activeStep === step.id;
             const hasMissing =
@@ -346,23 +358,24 @@ export function ProjectWizard({
                 key={step.id}
                 type="button"
                 aria-current={active ? "step" : undefined}
+                disabled={updateMutation.isPending || submitMutation.isPending}
                 onClick={() => setActiveStep(step.id)}
                 className={cn(
-                  "flex h-9 w-full items-center justify-between rounded-sm px-2.5 text-left text-[13px] transition-colors",
+                  "flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-sm transition-colors",
                   active
                     ? "bg-card font-medium text-foreground"
                     : "text-muted-foreground hover:bg-card/50 hover:text-foreground",
                 )}
               >
                 <span className="flex items-center gap-2.5 truncate">
-                  <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
                     {step.index}
                   </span>
                   <span className="truncate">{step.label}</span>
                 </span>
                 {hasMissing && (
                   <span
-                    className="size-1.5 shrink-0 bg-warning"
+                    className="size-1.5 shrink-0 rounded-full bg-warning"
                     aria-label="Incomplete"
                   />
                 )}
@@ -381,7 +394,7 @@ export function ProjectWizard({
           })}
         </nav>
 
-        <div className="min-w-0 space-y-8">
+        <div className="editor-sheet min-w-0 space-y-8">
           {activeStep === "basics" && (
             <BasicsStep
               draft={draft}
@@ -439,16 +452,19 @@ export function ProjectWizard({
             />
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
             <div>
               {prevStep && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
+                  disabled={
+                    updateMutation.isPending || submitMutation.isPending
+                  }
                   onClick={() => setActiveStep(prevStep.id)}
                 >
-                  <ArrowLeft
+                  <ChevronLeft
                     className="size-4"
                     strokeWidth={1.5}
                     aria-hidden="true"
@@ -461,7 +477,7 @@ export function ProjectWizard({
               {!readOnly && nextStep && (
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="default"
                   size="sm"
                   disabled={updateMutation.isPending}
                   aria-busy={updateMutation.isPending}
@@ -480,12 +496,7 @@ export function ProjectWizard({
                       aria-hidden="true"
                     />
                   )}
-                  <span>{isDirty ? "Save & continue" : nextStep.label}</span>
-                  <ArrowRight
-                    className="size-4"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
+                  <span>{isDirty ? "Save & continue" : "Continue"}</span>
                 </Button>
               )}
               {readOnly && nextStep && (
@@ -493,14 +504,12 @@ export function ProjectWizard({
                   type="button"
                   variant="outline"
                   size="sm"
+                  disabled={
+                    updateMutation.isPending || submitMutation.isPending
+                  }
                   onClick={() => setActiveStep(nextStep.id)}
                 >
                   <span>{nextStep.label}</span>
-                  <ArrowRight
-                    className="size-4"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
                 </Button>
               )}
             </div>
