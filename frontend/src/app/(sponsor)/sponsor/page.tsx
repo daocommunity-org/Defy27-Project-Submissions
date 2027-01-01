@@ -1,5 +1,5 @@
-import { SessionPortalShell } from "@/components/auth/session-portal-shell";
+import { SponsorOverviewView } from "@/components/sponsor/overview-view";
 
 export default function SponsorPage() {
-  return <SessionPortalShell expectedRole="SPONSOR" title="Sponsor Portal" />;
+  return <SponsorOverviewView />;
 }

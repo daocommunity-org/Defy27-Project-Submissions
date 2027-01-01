@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { SponsorShell } from "@/components/layout/sponsor-shell";
+
 export default function SponsorLayout({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+  return <SponsorShell>{children}</SponsorShell>;
 }
