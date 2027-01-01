@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { notFound, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowRight,
   Download,
@@ -26,37 +26,66 @@ import { safeExternalUrl } from "@/lib/url";
 
 type ScopeFilter = "ALL" | "APPLIED" | "NOT_APPLIED";
 
-function parseInitialScope(value: string | null): ScopeFilter {
-  if (value === "true") return "APPLIED";
-  if (value === "false") return "NOT_APPLIED";
+function parseScopeFilter(value: string | null): ScopeFilter {
+  if (value === "true" || value === "APPLIED") return "APPLIED";
+  if (value === "false" || value === "NOT_APPLIED") return "NOT_APPLIED";
   return "ALL";
 }
 
+function useDebouncedValue(value: string, delayMs: number): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delayMs);
+    return () => window.clearTimeout(timer);
+  }, [value, delayMs]);
+  return debounced;
+}
+
 export function SponsorProjectsView() {
+  const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const initialTrackId = searchParams.get("trackId") ?? "";
-  const initialScope = parseInitialScope(searchParams.get("appliedToUs"));
+
+  // URL-backed filters stay synced on client-side navigation and page refresh.
+  const urlTrackId = searchParams.get("trackId")?.trim() ?? "";
+  const scopeFilter = parseScopeFilter(searchParams.get("appliedToUs"));
+  const mainTrackId = searchParams.get("mainTrackId")?.trim() ?? "";
 
   const [search, setSearch] = useState("");
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>(initialScope);
-  const [trackId, setTrackId] = useState(initialTrackId);
-  const [mainTrackId, setMainTrackId] = useState("");
   const [chain, setChain] = useState("");
   const [page, setPage] = useState(1);
+  const [failedLogos, setFailedLogos] = useState<Set<string>>(() => new Set());
+
+  const debouncedSearch = useDebouncedValue(search, 250);
+  const debouncedChain = useDebouncedValue(chain, 250);
 
   const statsQuery = useSponsorStats();
   const mainTracksQuery = useTracks("MAIN");
   const exportMutation = useDownloadSponsorProjectsCsv();
 
+  const ownTracks = statsQuery.data?.tracks ?? [];
+  const mainTracks = mainTracksQuery.data?.items ?? [];
+
+  // Only pass trackId once verified against this sponsor's own tracks (prevents hidden filters & 400/403 loops).
+  const isTrackVerified = Boolean(
+    urlTrackId &&
+      statsQuery.data &&
+      ownTracks.some((track) => track.trackId === urlTrackId),
+  );
+  const hasInvalidUrlTrack = Boolean(
+    urlTrackId && statsQuery.data && !isTrackVerified,
+  );
+  const effectiveTrackId = isTrackVerified ? urlTrackId : undefined;
+
   const appliedToUs =
     scopeFilter === "ALL" ? undefined : scopeFilter === "APPLIED";
 
   const activeFilters = {
-    q: search.trim() || undefined,
+    q: debouncedSearch.trim() || undefined,
     appliedToUs,
-    trackId: trackId || undefined,
+    trackId: effectiveTrackId,
     mainTrackId: mainTrackId || undefined,
-    chain: chain.trim() || undefined,
+    chain: debouncedChain.trim() || undefined,
   };
 
   const projectsQuery = useSponsorProjects({
@@ -65,24 +94,76 @@ export function SponsorProjectsView() {
     limit: 25,
   });
 
+  useEffect(() => {
+    if (
+      projectsQuery.error?.status === 401 ||
+      statsQuery.error?.status === 401 ||
+      exportMutation.error?.status === 401
+    ) {
+      router.replace("/login");
+    }
+  }, [
+    projectsQuery.error?.status,
+    statsQuery.error?.status,
+    exportMutation.error?.status,
+    router,
+  ]);
+
+  if (
+    projectsQuery.error?.status === 403 ||
+    statsQuery.error?.status === 403 ||
+    exportMutation.error?.status === 403
+  ) {
+    notFound();
+  }
+
+  const updateUrlParams = (patch: {
+    trackId?: string;
+    appliedToUs?: ScopeFilter;
+    mainTrackId?: string;
+  }) => {
+    const next = new URLSearchParams(searchParams.toString());
+    if ("trackId" in patch) {
+      if (patch.trackId) next.set("trackId", patch.trackId);
+      else next.delete("trackId");
+    }
+    if ("appliedToUs" in patch) {
+      if (patch.appliedToUs === "APPLIED") next.set("appliedToUs", "true");
+      else if (patch.appliedToUs === "NOT_APPLIED")
+        next.set("appliedToUs", "false");
+      else next.delete("appliedToUs");
+    }
+    if ("mainTrackId" in patch) {
+      if (patch.mainTrackId) next.set("mainTrackId", patch.mainTrackId);
+      else next.delete("mainTrackId");
+    }
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    setPage(1);
+  };
+
   const hasActiveFilters = Boolean(
     search.trim() ||
       scopeFilter !== "ALL" ||
-      trackId ||
+      urlTrackId ||
       mainTrackId ||
       chain.trim(),
   );
 
-  const ownTracks = statsQuery.data?.tracks ?? [];
-  const mainTracks = mainTracksQuery.data?.items ?? [];
-
   const clearFilters = () => {
     setSearch("");
-    setScopeFilter("ALL");
-    setTrackId("");
-    setMainTrackId("");
     setChain("");
     setPage(1);
+    router.replace(pathname, { scroll: false });
+  };
+
+  const markLogoFailed = (url: string) => {
+    setFailedLogos((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
   };
 
   return (
@@ -95,7 +176,7 @@ export function SponsorProjectsView() {
           <Button
             type="button"
             variant="outline"
-            disabled={exportMutation.isPending}
+            disabled={exportMutation.isPending || hasInvalidUrlTrack}
             aria-busy={exportMutation.isPending}
             onClick={() => exportMutation.mutate(activeFilters)}
           >
@@ -140,10 +221,9 @@ export function SponsorProjectsView() {
           <select
             aria-label="Filter by sponsor application status"
             value={scopeFilter}
-            onChange={(e) => {
-              setScopeFilter(e.target.value as ScopeFilter);
-              setPage(1);
-            }}
+            onChange={(e) =>
+              updateUrlParams({ appliedToUs: parseScopeFilter(e.target.value) })
+            }
             className={SELECT_CLASS}
           >
             <option value="ALL">All submitted</option>
@@ -153,11 +233,8 @@ export function SponsorProjectsView() {
 
           <select
             aria-label="Filter by your sponsor track"
-            value={trackId}
-            onChange={(e) => {
-              setTrackId(e.target.value);
-              setPage(1);
-            }}
+            value={effectiveTrackId ?? ""}
+            onChange={(e) => updateUrlParams({ trackId: e.target.value })}
             className={SELECT_CLASS}
           >
             <option value="">All your tracks</option>
@@ -171,10 +248,7 @@ export function SponsorProjectsView() {
           <select
             aria-label="Filter by main track"
             value={mainTrackId}
-            onChange={(e) => {
-              setMainTrackId(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => updateUrlParams({ mainTrackId: e.target.value })}
             className={SELECT_CLASS}
           >
             <option value="">All main tracks</option>
@@ -210,6 +284,18 @@ export function SponsorProjectsView() {
             </Button>
           )}
         </div>
+
+        {hasInvalidUrlTrack && (
+          <p role="alert" className="text-xs text-warning">
+            The track in the URL does not belong to your organization and was ignored
+          </p>
+        )}
+
+        {(statsQuery.error || mainTracksQuery.error) && (
+          <p role="alert" className="text-xs text-destructive">
+            {statsQuery.error?.message ?? mainTracksQuery.error?.message}
+          </p>
+        )}
 
         {exportMutation.error && (
           <p role="alert" className="text-sm text-destructive">
@@ -283,12 +369,13 @@ export function SponsorProjectsView() {
                         <tr key={project.id}>
                           <td className="py-3 pr-4">
                             <div className="flex items-center gap-3">
-                              {safeLogo && (
+                              {safeLogo && !failedLogos.has(safeLogo) && (
                                 /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
                                   src={safeLogo}
                                   alt={project.name ?? "Project logo"}
                                   referrerPolicy="no-referrer"
+                                  onError={() => markLogoFailed(safeLogo)}
                                   className="size-8 shrink-0 rounded-sm border border-border object-cover"
                                 />
                               )}

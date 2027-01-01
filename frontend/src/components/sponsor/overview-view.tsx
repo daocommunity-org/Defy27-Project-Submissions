@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { notFound, useRouter } from "next/navigation";
 import { ArrowRight, Download, ExternalLink, Loader2 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -10,35 +12,39 @@ import { useDownloadSponsorProjectsCsv } from "@/hooks/mutations/use-sponsor-exp
 import { useEvent } from "@/hooks/queries/use-event";
 import { useMyProfile } from "@/hooks/queries/use-my-profile";
 import { useSponsorStats } from "@/hooks/queries/use-sponsor-stats";
+import { formatEventDate } from "@/lib/event-format";
 import { safeExternalUrl } from "@/lib/url";
 
-function formatTimestamp(iso: string | null | undefined, tz?: string): string {
-  if (!iso) return "—";
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
-  try {
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: tz,
-    }).format(date);
-  } catch {
-    return date.toLocaleString("en-US", {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
-}
-
 export function SponsorOverviewView() {
+  const router = useRouter();
   const statsQuery = useSponsorStats();
   const profileQuery = useMyProfile();
   const eventQuery = useEvent();
   const exportMutation = useDownloadSponsorProjectsCsv();
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (
+      statsQuery.error?.status === 401 ||
+      profileQuery.error?.status === 401 ||
+      exportMutation.error?.status === 401
+    ) {
+      router.replace("/login");
+    }
+  }, [
+    statsQuery.error?.status,
+    profileQuery.error?.status,
+    exportMutation.error?.status,
+    router,
+  ]);
+
+  if (
+    statsQuery.error?.status === 403 ||
+    profileQuery.error?.status === 403 ||
+    exportMutation.error?.status === 403
+  ) {
+    notFound();
+  }
 
   const stats = statsQuery.data;
   const sponsor = profileQuery.data?.sponsor ?? null;
@@ -96,7 +102,11 @@ export function SponsorOverviewView() {
         )}
 
         {statsQuery.isPending && (
-          <div className="space-y-8" aria-busy="true" aria-label="Loading sponsor overview">
+          <div
+            className="space-y-8"
+            aria-busy="true"
+            aria-label="Loading sponsor overview"
+          >
             <div className="grid gap-6 border-b border-border pb-8 sm:grid-cols-3">
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-20 w-full rounded-sm bg-card" />
@@ -277,15 +287,23 @@ export function SponsorOverviewView() {
                   </h2>
                   {profileQuery.isPending ? (
                     <Skeleton className="h-16 w-full rounded-sm bg-card" />
+                  ) : profileQuery.error ? (
+                    <p
+                      role="alert"
+                      className="border-t border-border pt-4 text-xs text-destructive"
+                    >
+                      {profileQuery.error.message}
+                    </p>
                   ) : sponsor ? (
                     <div className="space-y-3 border-t border-border pt-4">
                       <div className="flex items-center gap-3">
-                        {safeOrgLogo && (
+                        {safeOrgLogo && failedLogoUrl !== safeOrgLogo && (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
                             src={safeOrgLogo}
                             alt={sponsor.name}
                             referrerPolicy="no-referrer"
+                            onError={() => setFailedLogoUrl(safeOrgLogo)}
                             className="size-10 shrink-0 rounded-sm border border-border object-cover"
                           />
                         )}
@@ -324,6 +342,13 @@ export function SponsorOverviewView() {
                   </h2>
                   {eventQuery.isPending ? (
                     <Skeleton className="h-24 w-full rounded-sm bg-card" />
+                  ) : eventQuery.error ? (
+                    <p
+                      role="alert"
+                      className="border-t border-border pt-4 text-xs text-destructive"
+                    >
+                      {eventQuery.error.message}
+                    </p>
                   ) : event ? (
                     <dl className="divide-y divide-border border-t border-border text-xs">
                       <div className="flex items-center justify-between gap-4 py-2.5">
@@ -339,19 +364,19 @@ export function SponsorOverviewView() {
                       <div className="flex items-center justify-between gap-4 py-2.5">
                         <dt className="text-muted-foreground">Opens</dt>
                         <dd className="font-mono text-foreground tabular-nums">
-                          {formatTimestamp(event.startAt, event.timezone)}
+                          {formatEventDate(event.startAt, event.timezone)}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between gap-4 py-2.5">
                         <dt className="text-muted-foreground">Deadline</dt>
                         <dd className="font-mono text-foreground tabular-nums">
-                          {formatTimestamp(event.endAt, event.timezone)}
+                          {formatEventDate(event.endAt, event.timezone)}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between gap-4 py-2.5">
                         <dt className="text-muted-foreground">Showcase</dt>
                         <dd className="font-mono text-foreground tabular-nums">
-                          {formatTimestamp(
+                          {formatEventDate(
                             event.showcaseReleaseAt,
                             event.timezone,
                           )}

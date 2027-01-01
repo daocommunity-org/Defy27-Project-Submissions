@@ -50,11 +50,7 @@ export function SponsorShell({ children }: { children: ReactNode }) {
   }
 
   // Neutral pre-auth canvas until SPONSOR role is verified (no sidebar, nav, or Sign out flash).
-  if (
-    isPending ||
-    error?.status === 401 ||
-    (me && me.role !== "SPONSOR")
-  ) {
+  if (isPending || error?.status === 401) {
     return (
       <div
         className="flex min-h-screen w-full flex-col gap-8 bg-background px-6 py-8 sm:px-8"

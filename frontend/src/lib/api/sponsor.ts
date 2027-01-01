@@ -1,5 +1,9 @@
 import { apiClient } from "@/lib/api/axios";
-import { downloadCsv, type CsvExportResult } from "@/lib/api/csv-download";
+import {
+  cleanQueryParams,
+  downloadCsv,
+  type CsvExportResult,
+} from "@/lib/api/csv-download";
 import type {
   ListSponsorProjectsResponse,
   SponsorProjectDetailDto,
@@ -21,23 +25,6 @@ export type ExportSponsorProjectsParams = Omit<
   "page" | "limit"
 >;
 
-function buildProjectParams(
-  params?: ListSponsorProjectsParams,
-): Record<string, string | boolean | number> | undefined {
-  if (!params) return undefined;
-  const query: Record<string, string | boolean | number> = {};
-  if (typeof params.appliedToUs === "boolean") {
-    query.appliedToUs = params.appliedToUs;
-  }
-  if (params.trackId?.trim()) query.trackId = params.trackId.trim();
-  if (params.mainTrackId?.trim()) query.mainTrackId = params.mainTrackId.trim();
-  if (params.chain?.trim()) query.chain = params.chain.trim();
-  if (params.q?.trim()) query.q = params.q.trim();
-  if (params.page !== undefined) query.page = params.page;
-  if (params.limit !== undefined) query.limit = params.limit;
-  return Object.keys(query).length > 0 ? query : undefined;
-}
-
 export async function getSponsorStats(): Promise<SponsorStatsResponse> {
   const { data } = await apiClient.get<SponsorStatsResponse>(
     "/api/v1/sponsor/stats",
@@ -50,7 +37,11 @@ export async function listSponsorProjects(
 ): Promise<ListSponsorProjectsResponse> {
   const { data } = await apiClient.get<ListSponsorProjectsResponse>(
     "/api/v1/sponsor/projects",
-    { params: buildProjectParams(params) },
+    {
+      params: cleanQueryParams(
+        params as Record<string, string | boolean | number | undefined>,
+      ),
+    },
   );
   return data;
 }
