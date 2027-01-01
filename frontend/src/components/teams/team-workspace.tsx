@@ -151,8 +151,8 @@ export function TeamWorkspace({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <section className="space-y-4 rounded-sm border border-border bg-card p-6 lg:col-span-2">
+      <div className="grid divide-y divide-border border-b border-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+        <section className="space-y-4 pb-6 lg:col-span-2 lg:pr-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
               <p className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -236,7 +236,7 @@ export function TeamWorkspace({
           )}
         </section>
 
-        <section className="flex flex-col justify-between space-y-4 rounded-sm border border-border bg-card bg-retro-grid p-6">
+        <section className="flex flex-col justify-between space-y-4 bg-retro-grid py-6 lg:py-0 lg:pb-6 lg:pl-8">
           <div className="space-y-2">
             <p className="font-mono text-xs text-muted-foreground tabular-nums">
               Invite code

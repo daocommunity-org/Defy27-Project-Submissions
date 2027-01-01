@@ -61,8 +61,8 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col justify-between border-r border-sidebar-border bg-sidebar p-4 md:flex">
-        <div className="space-y-6">
+      <aside className="sticky top-0 hidden h-screen w-52 shrink-0 flex-col justify-between border-r border-sidebar-border bg-sidebar px-3 py-4 md:flex">
+        <div className="space-y-5">
           <div className="flex items-center justify-between px-2">
             <Link
               href={authorizedMe ? "/participant" : "/login"}
@@ -72,7 +72,7 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
               <span>Defy &apos;27</span>
             </Link>
             {authorizedMe ? (
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                 Builder
               </span>
             ) : (
@@ -80,7 +80,7 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
             )}
           </div>
 
-          <nav aria-label="Workspace navigation" className="space-y-1">
+          <nav aria-label="Workspace navigation" className="space-y-0.5">
             {authorizedMe
               ? PARTICIPANT_NAV.map((item) => {
                   const Icon = item.icon;
@@ -91,13 +91,13 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
                       href={item.href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex h-9 items-center justify-between rounded-sm border px-3 text-sm transition-colors",
+                        "flex h-8 items-center justify-between rounded-sm px-2.5 text-[13px] transition-colors",
                         active
-                          ? "border-border bg-card font-medium text-foreground"
-                          : "border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                          ? "bg-card font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-card/50 hover:text-foreground",
                       )}
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex items-center gap-2">
                         <Icon
                           className={cn(
                             "size-4 shrink-0",
@@ -122,19 +122,19 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
               : [0, 1, 2, 3].map((row) => (
                   <div
                     key={row}
-                    className="flex h-9 items-center gap-2.5 px-3"
+                    className="flex h-8 items-center gap-2 px-2.5"
                     aria-hidden="true"
                   >
                     <Skeleton className="size-4 rounded-sm bg-card" />
-                    <Skeleton className="h-3 w-20 rounded-sm bg-card" />
+                    <Skeleton className="h-3 w-18 rounded-sm bg-card" />
                   </div>
                 ))}
           </nav>
         </div>
 
-        <div className="space-y-3 border-t border-sidebar-border pt-4">
+        <div className="space-y-2 border-t border-sidebar-border pt-3">
           {authorizedMe ? (
-            <div className="flex items-center gap-2.5 px-1">
+            <div className="flex items-center gap-2 px-1.5">
               {safeAvatarUrl && failedAvatarUrl !== safeAvatarUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -142,32 +142,32 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
                   alt={authorizedMe.user.displayName}
                   referrerPolicy="no-referrer"
                   onError={() => setFailedAvatarUrl(safeAvatarUrl)}
-                  className="size-8 shrink-0 rounded-sm border border-border object-cover"
+                  className="size-7 shrink-0 rounded-sm border border-border object-cover"
                 />
               ) : (
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-border bg-secondary font-mono text-xs font-medium text-primary">
+                <div className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-border bg-secondary font-mono text-[11px] font-medium text-primary">
                   {getInitials(authorizedMe.user.displayName)}
                 </div>
               )}
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">
+                <p className="truncate text-xs font-medium text-foreground">
                   {authorizedMe.user.displayName}
                 </p>
-                <p className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-[11px] text-muted-foreground">
                   {authorizedMe.user.email}
                 </p>
               </div>
             </div>
           ) : (
             <div
-              className="flex items-center gap-2.5 px-1"
+              className="flex items-center gap-2 px-1.5"
               aria-busy="true"
               aria-label="Loading profile"
             >
-              <Skeleton className="size-8 shrink-0 rounded-sm bg-card" />
-              <div className="flex-1 space-y-1.5">
-                <Skeleton className="h-3 w-24 rounded-sm bg-card" />
-                <Skeleton className="h-3 w-32 rounded-sm bg-card" />
+              <Skeleton className="size-7 shrink-0 rounded-sm bg-card" />
+              <div className="flex-1 space-y-1">
+                <Skeleton className="h-2.5 w-20 rounded-sm bg-card" />
+                <Skeleton className="h-2.5 w-28 rounded-sm bg-card" />
               </div>
             </div>
           )}
@@ -177,7 +177,7 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
             disabled={busy || !authorizedMe}
             aria-busy={busy}
             onClick={() => logoutMutation.mutate()}
-            className="flex h-9 w-full items-center gap-2.5 rounded-sm px-3 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? (
               <Loader2
@@ -198,8 +198,8 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-border bg-card md:hidden">
-          <div className="flex h-14 items-center justify-between px-4">
+        <header className="sticky top-0 z-20 border-b border-border bg-background/95 md:hidden">
+          <div className="flex h-12 items-center justify-between px-4">
             <div className="flex items-center gap-2">
               <span className="size-2 bg-primary" aria-hidden="true" />
               <span className="text-sm font-medium text-foreground">

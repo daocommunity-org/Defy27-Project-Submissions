@@ -147,11 +147,11 @@ export function OverviewView() {
         }
       />
 
-      <main className="mx-auto w-full max-w-6xl space-y-10 px-6 py-8 sm:px-10">
+      <main className="mx-auto w-full max-w-6xl px-6 sm:px-10">
         {hasError && (
           <div
             role="alert"
-            className="flex flex-col gap-3 rounded-sm border border-destructive/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 border-b border-destructive/60 py-4 sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="text-sm text-destructive">{hasError.message}</p>
             <Button
@@ -185,7 +185,7 @@ export function OverviewView() {
 
         <section
           aria-labelledby="deadline-heading"
-          className="border border-border bg-card bg-retro-grid p-6"
+          className="border-b border-border bg-retro-grid py-7"
         >
           <h2 id="deadline-heading" className="sr-only">
             Event deadline
@@ -193,12 +193,12 @@ export function OverviewView() {
           {isLoading ? (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-2">
-                <Skeleton className="h-3 w-28 rounded-sm bg-background" />
-                <Skeleton className="h-8 w-52 rounded-sm bg-background" />
+                <Skeleton className="h-3 w-28 rounded-sm bg-card" />
+                <Skeleton className="h-8 w-52 rounded-sm bg-card" />
               </div>
               <div className="space-y-2 sm:text-right">
-                <Skeleton className="h-3 w-24 rounded-sm bg-background sm:ml-auto" />
-                <Skeleton className="h-4 w-44 rounded-sm bg-background" />
+                <Skeleton className="h-3 w-24 rounded-sm bg-card sm:ml-auto" />
+                <Skeleton className="h-4 w-44 rounded-sm bg-card" />
               </div>
             </div>
           ) : event ? (
@@ -214,7 +214,7 @@ export function OverviewView() {
                   {countdown?.value ?? formatEventDate(event.endAt, event.timezone)}
                 </p>
               </div>
-              <dl className="grid grid-cols-2 gap-6 text-sm sm:text-right">
+              <dl className="grid grid-cols-2 gap-8 text-sm sm:text-right">
                 <div>
                   <dt className="text-xs text-muted-foreground">Deadline</dt>
                   <dd className="mt-1 font-mono text-xs text-foreground tabular-nums">
@@ -236,41 +236,43 @@ export function OverviewView() {
           )}
         </section>
 
-        <section className="grid gap-6 md:grid-cols-2">
-          <article className="flex flex-col justify-between rounded-sm border border-border bg-card p-6">
+        <section className="grid divide-y divide-border border-b border-border md:grid-cols-2 md:divide-x md:divide-y-0">
+          <article className="flex flex-col justify-between py-7 md:pr-8">
             {teamQuery.isPending ? (
               <div className="space-y-4">
-                <Skeleton className="h-3 w-16 rounded-sm bg-background" />
-                <Skeleton className="h-6 w-40 rounded-sm bg-background" />
-                <Skeleton className="h-4 w-56 rounded-sm bg-background" />
-                <Skeleton className="h-9 w-32 rounded-sm bg-background" />
+                <Skeleton className="h-3 w-16 rounded-sm bg-card" />
+                <Skeleton className="h-6 w-40 rounded-sm bg-card" />
+                <Skeleton className="h-4 w-56 rounded-sm bg-card" />
+                <Skeleton className="h-9 w-32 rounded-sm bg-card" />
               </div>
             ) : team ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    [01] Team
-                  </span>
-                  <span
-                    className={cn(
-                      "font-mono text-xs tabular-nums",
-                      team.meetsMinSize ? "text-primary" : "text-warning",
-                    )}
-                  >
-                    {team.memberCount}/{team.maxTeamSize} members
-                  </span>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      [01] Team
+                    </span>
+                    <span
+                      className={cn(
+                        "font-mono text-xs tabular-nums",
+                        team.meetsMinSize ? "text-primary" : "text-warning",
+                      )}
+                    >
+                      {team.memberCount}/{team.maxTeamSize} members
+                    </span>
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-medium text-foreground">
+                      {team.name}
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {team.meetsMinSize
+                        ? "Your team meets the size requirement for submission"
+                        : `Add at least ${Math.max(1, team.minTeamSize - team.memberCount)} more member${team.minTeamSize - team.memberCount === 1 ? "" : "s"} before submitting`}
+                    </p>
+                  </div>
                 </div>
                 <div>
-                  <h2 className="text-xl font-medium text-foreground">
-                    {team.name}
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {team.meetsMinSize
-                      ? "Your team meets the size requirement for submission"
-                      : `Add at least ${Math.max(1, team.minTeamSize - team.memberCount)} more member${team.minTeamSize - team.memberCount === 1 ? "" : "s"} before submitting`}
-                  </p>
-                </div>
-                <div className="border-t border-border pt-4">
                   <Link
                     href="/participant/team"
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-primary"
@@ -281,19 +283,21 @@ export function OverviewView() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-4">
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  [01] Team
-                </span>
-                <div>
-                  <h2 className="text-xl font-medium text-foreground">
-                    No team yet
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Create a new team or join an existing one with an invite code to start your project
-                  </p>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    [01] Team
+                  </span>
+                  <div>
+                    <h2 className="text-xl font-medium text-foreground">
+                      No team yet
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Create a new team or join an existing one with an invite code to start your project
+                    </p>
+                  </div>
                 </div>
-                <div className="border-t border-border pt-4">
+                <div>
                   <Link
                     href="/participant/team"
                     className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
@@ -306,74 +310,76 @@ export function OverviewView() {
             )}
           </article>
 
-          <article className="flex flex-col justify-between rounded-sm border border-border bg-card p-6">
+          <article className="flex flex-col justify-between py-7 md:pl-8">
             {teamQuery.isPending || (team && projectQuery.isPending) ? (
               <div className="space-y-4">
-                <Skeleton className="h-3 w-20 rounded-sm bg-background" />
-                <Skeleton className="h-6 w-44 rounded-sm bg-background" />
-                <Skeleton className="h-2 w-full rounded-sm bg-background" />
-                <Skeleton className="h-9 w-36 rounded-sm bg-background" />
+                <Skeleton className="h-3 w-20 rounded-sm bg-card" />
+                <Skeleton className="h-6 w-44 rounded-sm bg-card" />
+                <Skeleton className="h-2 w-full rounded-sm bg-card" />
+                <Skeleton className="h-9 w-36 rounded-sm bg-card" />
               </div>
             ) : project ? (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    [02] Project
-                  </span>
-                  <span
-                    className={cn(
-                      "font-mono text-xs",
-                      project.status === "SUBMITTED"
-                        ? "text-primary"
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      [02] Project
+                    </span>
+                    <span
+                      className={cn(
+                        "font-mono text-xs",
+                        project.status === "SUBMITTED"
+                          ? "text-primary"
+                          : project.status === "DISQUALIFIED"
+                            ? "text-destructive"
+                            : "text-muted-foreground",
+                      )}
+                    >
+                      {project.status === "SUBMITTED"
+                        ? "Submitted"
                         : project.status === "DISQUALIFIED"
-                          ? "text-destructive"
-                          : "text-muted-foreground",
-                    )}
-                  >
-                    {project.status === "SUBMITTED"
-                      ? "Submitted"
-                      : project.status === "DISQUALIFIED"
-                        ? "Removed"
-                        : "Draft"}
-                  </span>
+                          ? "Removed"
+                          : "Draft"}
+                    </span>
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-medium text-foreground">
+                      {project.name?.trim() || "Untitled project"}
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {project.status === "SUBMITTED"
+                        ? event?.submissionsOpen
+                          ? "Submitted — you can still refine details until the deadline"
+                          : "Your submission is locked in for review"
+                        : project.completion.readyToSubmit
+                          ? "Every required field is complete and ready to submit"
+                          : `${completedCore} of ${TOTAL_CORE_REQUIRED_ITEMS} core requirements complete`}
+                    </p>
+                  </div>
+                  {project.status === "DRAFT" && (
+                    <div className="space-y-2 pt-1">
+                      <div
+                        className="h-1 w-full overflow-hidden rounded-sm bg-card"
+                        role="progressbar"
+                        aria-valuenow={progressPct}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
+                        <div
+                          className="h-full origin-left bg-primary transition-[transform] duration-200"
+                          style={{ transform: `scaleX(${progressPct / 100})` }}
+                        />
+                      </div>
+                      {project.completion.missingFields.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Next up:{" "}
+                          {describeMissingField(project.completion.missingFields[0]).label}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div>
-                  <h2 className="text-xl font-medium text-foreground">
-                    {project.name?.trim() || "Untitled project"}
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {project.status === "SUBMITTED"
-                      ? event?.submissionsOpen
-                        ? "Submitted — you can still refine details until the deadline"
-                        : "Your submission is locked in for review"
-                      : project.completion.readyToSubmit
-                        ? "Every required field is complete and ready to submit"
-                        : `${completedCore} of ${TOTAL_CORE_REQUIRED_ITEMS} core requirements complete`}
-                  </p>
-                </div>
-                {project.status === "DRAFT" && (
-                  <div className="space-y-2">
-                    <div
-                      className="h-1.5 w-full overflow-hidden rounded-sm bg-background"
-                      role="progressbar"
-                      aria-valuenow={progressPct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                    >
-                      <div
-                        className="h-full bg-primary transition-[transform] duration-200 origin-left"
-                        style={{ transform: `scaleX(${progressPct / 100})` }}
-                      />
-                    </div>
-                    {project.completion.missingFields.length > 0 && (
-                      <p className="text-xs text-muted-foreground">
-                        Next up:{" "}
-                        {describeMissingField(project.completion.missingFields[0]).label}
-                      </p>
-                    )}
-                  </div>
-                )}
-                <div className="border-t border-border pt-4">
                   <Link
                     href="/participant/project"
                     className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground transition-colors hover:text-primary"
@@ -390,21 +396,23 @@ export function OverviewView() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-4">
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  [02] Project
-                </span>
-                <div>
-                  <h2 className="text-xl font-medium text-foreground">
-                    {team ? "Ready to start your draft" : "Start after joining a team"}
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {team
-                      ? "Save progress step by step and submit once your team is ready"
-                      : "Projects belong to a team, so create or join one first"}
-                  </p>
+              <div className="flex h-full flex-col justify-between gap-6">
+                <div className="space-y-3">
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    [02] Project
+                  </span>
+                  <div>
+                    <h2 className="text-xl font-medium text-foreground">
+                      {team ? "Ready to start your draft" : "Start after joining a team"}
+                    </h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {team
+                        ? "Save progress step by step and submit once your team is ready"
+                        : "Projects belong to a team, so create or join one first"}
+                    </p>
+                  </div>
                 </div>
-                <div className="border-t border-border pt-4">
+                <div>
                   {team ? (
                     <Link
                       href="/participant/project"
@@ -425,7 +433,7 @@ export function OverviewView() {
         </section>
 
         {project && project.status === "DRAFT" && (
-          <section aria-labelledby="checklist-heading" className="space-y-3">
+          <section aria-labelledby="checklist-heading" className="space-y-3 py-8">
             <div className="flex items-center justify-between">
               <h2
                 id="checklist-heading"
@@ -469,7 +477,7 @@ export function OverviewView() {
         )}
 
         {event?.rulesMarkdown?.trim() && (
-          <section aria-labelledby="rules-heading" className="space-y-3 border-t border-border pt-8">
+          <section aria-labelledby="rules-heading" className="space-y-3 border-t border-border py-8">
             <div className="flex items-baseline justify-between gap-4">
               <h2
                 id="rules-heading"

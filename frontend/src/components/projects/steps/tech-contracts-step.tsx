@@ -207,12 +207,9 @@ export function TechContractsStep({
             No contract deployments listed
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="divide-y divide-border border-t border-border">
             {draft.deployments.map((dep, idx) => (
-              <div
-                key={idx}
-                className="space-y-4 rounded-sm border border-border bg-card p-4"
-              >
+              <div key={idx} className="space-y-4 py-5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs text-muted-foreground tabular-nums">
                     Contract {idx + 1}

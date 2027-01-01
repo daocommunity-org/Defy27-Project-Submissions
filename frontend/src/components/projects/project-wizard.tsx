@@ -213,7 +213,7 @@ export function ProjectWizard({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-border bg-card px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span
             className={cn(
@@ -332,8 +332,8 @@ export function ProjectWizard({
         </div>
       )}
 
-      <div className="grid gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav aria-label="Submission steps" className="space-y-1">
+      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10">
+        <nav aria-label="Submission steps" className="space-y-0.5 lg:border-r lg:border-border lg:pr-6">
           {STEPS.map((step) => {
             const active = activeStep === step.id;
             const hasMissing =
@@ -348,10 +348,10 @@ export function ProjectWizard({
                 aria-current={active ? "step" : undefined}
                 onClick={() => setActiveStep(step.id)}
                 className={cn(
-                  "flex h-10 w-full items-center justify-between rounded-sm border px-3 text-left text-sm transition-colors",
+                  "flex h-9 w-full items-center justify-between rounded-sm px-2.5 text-left text-[13px] transition-colors",
                   active
-                    ? "border-border bg-card font-medium text-foreground"
-                    : "border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                    ? "bg-card font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-card/50 hover:text-foreground",
                 )}
               >
                 <span className="flex items-center gap-2.5 truncate">
@@ -381,7 +381,7 @@ export function ProjectWizard({
           })}
         </nav>
 
-        <div className="min-w-0 space-y-8 rounded-sm border border-border bg-card/40 p-6">
+        <div className="min-w-0 max-w-3xl space-y-8">
           {activeStep === "basics" && (
             <BasicsStep
               draft={draft}

@@ -36,11 +36,18 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
   const githubUrl = githubUrlOverride ?? profile.githubUrl ?? "";
   const linkedinUrl = linkedinUrlOverride ?? profile.linkedinUrl ?? "";
 
+  const isDirty =
+    displayName.trim() !== profile.displayName ||
+    nullableTrim(avatarUrl) !== profile.avatarUrl ||
+    nullableTrim(githubUrl) !== profile.githubUrl ||
+    nullableTrim(linkedinUrl) !== profile.linkedinUrl;
+
   const fieldError = (path: string) =>
     updateMutation.error?.fields.find((f) => f.path === path)?.message;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isDirty) return;
     setSavedNotice(false);
     try {
       await updateMutation.mutateAsync({
@@ -161,7 +168,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
       <div className="flex flex-wrap items-center gap-3 border-t border-border pt-6">
         <Button
           type="submit"
-          disabled={updateMutation.isPending || !displayName.trim()}
+          disabled={!isDirty || updateMutation.isPending || !displayName.trim()}
           aria-busy={updateMutation.isPending}
           className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
         >

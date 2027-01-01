@@ -80,7 +80,7 @@ export function SponsorTracksStep({
           No sponsor tracks are published yet
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="divide-y divide-border border-y border-border">
           {sponsorTracks.map((track) => {
             const appIndex = draft.sponsorApplications.findIndex(
               (a) => a.trackId === track.id,
@@ -93,11 +93,11 @@ export function SponsorTracksStep({
               <div
                 key={track.id}
                 className={cn(
-                  "rounded-sm border bg-card transition-colors",
-                  app ? "border-primary/60" : "border-border",
+                  "transition-colors",
+                  app && "border-l-2 border-l-primary pl-4",
                 )}
               >
-                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-medium text-foreground">
