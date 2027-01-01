@@ -102,7 +102,7 @@ export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
                     alt={sponsor.name}
                     referrerPolicy="no-referrer"
                     onError={() => setFailedLogoUrl(safeLogo)}
-                    className="size-16 shrink-0 rounded-xl border border-border object-cover"
+                    className="size-16 shrink-0 rounded-xl object-cover"
                   />
                 )}
                 <div className="max-w-2xl space-y-2">

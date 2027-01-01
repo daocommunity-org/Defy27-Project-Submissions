@@ -132,7 +132,7 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
                       alt={track.sponsor.name}
                       referrerPolicy="no-referrer"
                       onError={() => setFailedLogoUrl(safeSponsorLogo)}
-                      className="size-10 shrink-0 rounded-xl border border-border object-cover"
+                      className="size-10 shrink-0 rounded-xl object-cover"
                     />
                   )}
                   <div className="space-y-0.5">

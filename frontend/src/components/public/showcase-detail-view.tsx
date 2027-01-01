@@ -148,7 +148,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                     alt={project.name ?? "Project logo"}
                     referrerPolicy="no-referrer"
                     onError={() => markImageFailed(safeLogo)}
-                    className="size-16 shrink-0 rounded-xl border border-border object-cover"
+                    className="size-16 shrink-0 rounded-xl object-cover"
                   />
                 )}
                 <div className="min-w-0 space-y-2">

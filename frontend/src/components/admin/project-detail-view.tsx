@@ -232,7 +232,7 @@ export function AdminProjectDetailView({
                     src={safeLogo}
                     alt={project.name ?? "Project logo"}
                     referrerPolicy="no-referrer"
-                    className="size-16 shrink-0 rounded-sm border border-border object-cover"
+                    className="size-16 shrink-0 rounded-lg object-cover"
                   />
                 )}
                 <div className="min-w-0 space-y-2">

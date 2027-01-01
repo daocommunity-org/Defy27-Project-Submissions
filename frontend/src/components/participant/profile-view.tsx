@@ -342,7 +342,7 @@ export function ProfileView({ index = "04" }: { index?: string }) {
                           alt={profile.sponsor.name}
                           referrerPolicy="no-referrer"
                           onError={() => setFailedOrgLogoUrl(safeOrgLogo)}
-                          className="size-10 shrink-0 rounded-sm border border-border object-cover"
+                          className="size-10 shrink-0 rounded-lg object-cover"
                         />
                       )}
                       <div className="min-w-0">

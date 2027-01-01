@@ -370,7 +370,7 @@ export function PublicLandingView() {
                           alt={sponsor.name}
                           referrerPolicy="no-referrer"
                           onError={() => markLogoFailed(safeLogo)}
-                          className="size-11 shrink-0 rounded-2xl bg-foreground object-contain p-1.5"
+                          className="size-11 shrink-0 rounded-xl object-contain"
                         />
                       ) : (
                         <span

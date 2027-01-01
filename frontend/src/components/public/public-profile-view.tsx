@@ -167,7 +167,7 @@ export function PublicProfileView({ userId }: { userId: string }) {
                       alt={profile.sponsor.name}
                       referrerPolicy="no-referrer"
                       onError={() => markImageFailed(safeSponsorLogo)}
-                      className="size-10 shrink-0 rounded-xl border border-border object-cover"
+                      className="size-10 shrink-0 rounded-xl object-cover"
                     />
                   )}
                   <div className="min-w-0 space-y-0.5">

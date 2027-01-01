@@ -378,7 +378,7 @@ export function SponsorProjectsView() {
                                   alt={project.name ?? "Project logo"}
                                   referrerPolicy="no-referrer"
                                   onError={() => markLogoFailed(safeLogo)}
-                                  className="size-8 shrink-0 rounded-sm border border-border object-cover"
+                                  className="size-8 shrink-0 rounded-lg object-cover"
                                 />
                               )}
                               <div className="min-w-0">

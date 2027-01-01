@@ -137,7 +137,7 @@ export function PublicSponsorsView() {
                               alt={sponsor.name}
                               referrerPolicy="no-referrer"
                               onError={() => markLogoFailed(safeLogo)}
-                              className="size-14 shrink-0 rounded-2xl bg-foreground object-contain p-1.5"
+                              className="size-14 shrink-0 rounded-xl object-contain"
                             />
                           ) : (
                             <span
