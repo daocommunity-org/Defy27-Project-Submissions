@@ -14,7 +14,13 @@ import { useExportAdminTeamsCsv } from "@/hooks/mutations/use-admin-export-mutat
 import { useAdminTeams } from "@/hooks/queries/use-admin-teams";
 import { cn } from "@/lib/utils";
 
-export function AdminTeamsView() {
+export function AdminTeamsView({
+  basePath = "/admin",
+  index = "06",
+}: {
+  basePath?: string;
+  index?: string;
+}) {
   const [search, setSearch] = useState("");
   const [sizeFilter, setSizeFilter] = useState<"ALL" | "VALID" | "INVALID">(
     "ALL",
@@ -33,7 +39,7 @@ export function AdminTeamsView() {
   return (
     <div>
       <PageHeader
-        index="06"
+        index={index}
         title="Teams"
         description="Browse all teams, invite codes, and roster compliance"
         actions={
@@ -184,7 +190,7 @@ export function AdminTeamsView() {
                         </td>
                         <td className="py-3 text-right">
                           <Link
-                            href={`/admin/teams/${encodeURIComponent(team.id)}`}
+                            href={`${basePath}/teams/${encodeURIComponent(team.id)}`}
                             className="inline-flex items-center gap-1 text-xs font-medium text-foreground transition-colors hover:text-primary"
                           >
                             <span>View</span>

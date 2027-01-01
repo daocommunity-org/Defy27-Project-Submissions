@@ -15,7 +15,13 @@ import { useAdminProjects } from "@/hooks/queries/use-admin-projects";
 import { cn } from "@/lib/utils";
 import type { ProjectStatus } from "@/types/api/projects";
 
-export function AdminProjectsView() {
+export function AdminProjectsView({
+  basePath = "/admin",
+  index = "07",
+}: {
+  basePath?: string;
+  index?: string;
+}) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<ProjectStatus | "ALL">("ALL");
   const [awardsFilter, setAwardsFilter] = useState<"ALL" | "WITH" | "WITHOUT">(
@@ -36,9 +42,13 @@ export function AdminProjectsView() {
   return (
     <div>
       <PageHeader
-        index="07"
+        index={index}
         title="Projects"
-        description="Inspect submissions, assign awards, and moderate project status"
+        description={
+          basePath === "/admin"
+            ? "Inspect submissions, assign awards, and moderate project status"
+            : "Inspect all team submissions and sponsor track feedback"
+        }
         actions={
           <Button
             type="button"
@@ -232,7 +242,7 @@ export function AdminProjectsView() {
                         </td>
                         <td className="py-3 text-right">
                           <Link
-                            href={`/admin/projects/${encodeURIComponent(project.id)}`}
+                            href={`${basePath}/projects/${encodeURIComponent(project.id)}`}
                             className="inline-flex items-center gap-1 text-xs font-medium text-foreground transition-colors hover:text-primary"
                           >
                             <span>Inspect</span>

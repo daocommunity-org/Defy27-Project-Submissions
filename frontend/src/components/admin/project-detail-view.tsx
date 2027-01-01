@@ -61,7 +61,17 @@ function ExternalLinkChip({
   );
 }
 
-export function AdminProjectDetailView({ projectId }: { projectId: string }) {
+export function AdminProjectDetailView({
+  projectId,
+  basePath = "/admin",
+  canManage = true,
+  index = "07",
+}: {
+  projectId: string;
+  basePath?: string;
+  canManage?: boolean;
+  index?: string;
+}) {
   const projectQuery = useAdminProject(projectId);
   const tracksQuery = useTracks();
   const assignAward = useAssignProjectAward(projectId);
@@ -159,14 +169,14 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
   return (
     <div>
       <PageHeader
-        index="07"
+        index={index}
         title={project?.name?.trim() || "Project detail"}
         description={
           project ? `Team: ${project.teamName}` : "Inspect submission details"
         }
         actions={
           <Link
-            href="/admin/projects"
+            href={`${basePath}/projects`}
             className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/40"
           >
             <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />
@@ -272,44 +282,46 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
                 </div>
               </div>
 
-              <div className="flex shrink-0 flex-wrap gap-2">
-                {project.status !== "DISQUALIFIED" && (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    onClick={() => {
-                      disqualifyMutation.reset();
-                      setReason("");
-                      setModAction("disqualify");
-                    }}
-                  >
-                    <ShieldAlert
-                      className="size-4"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                    <span>Disqualify</span>
-                  </Button>
-                )}
-                {project.status === "DISQUALIFIED" && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      reinstateMutation.reset();
-                      setReason("");
-                      setModAction("reinstate");
-                    }}
-                  >
-                    <RotateCcw
-                      className="size-4"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                    <span>Reinstate</span>
-                  </Button>
-                )}
-              </div>
+              {canManage && (
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  {project.status !== "DISQUALIFIED" && (
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      onClick={() => {
+                        disqualifyMutation.reset();
+                        setReason("");
+                        setModAction("disqualify");
+                      }}
+                    >
+                      <ShieldAlert
+                        className="size-4"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                      <span>Disqualify</span>
+                    </Button>
+                  )}
+                  {project.status === "DISQUALIFIED" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        reinstateMutation.reset();
+                        setReason("");
+                        setModAction("reinstate");
+                      }}
+                    >
+                      <RotateCcw
+                        className="size-4"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                      <span>Reinstate</span>
+                    </Button>
+                  )}
+                </div>
+              )}
             </section>
 
             {project.disqualificationReason && (
@@ -349,23 +361,25 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
                           {award.trackName}
                         </span>
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          removeAward.reset();
-                          setConfirmRemoveAward(award);
-                        }}
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2
-                          className="size-4"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
-                        <span>Remove</span>
-                      </Button>
+                      {canManage && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            removeAward.reset();
+                            setConfirmRemoveAward(award);
+                          }}
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2
+                            className="size-4"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                          <span>Remove</span>
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -375,7 +389,7 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
                 </p>
               )}
 
-              {project.status === "SUBMITTED" && (
+              {canManage && project.status === "SUBMITTED" && (
                 <form
                   onSubmit={handleAssignAward}
                   className="flex flex-wrap items-end gap-3 pt-2"

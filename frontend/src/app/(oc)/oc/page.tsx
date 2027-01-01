@@ -1,5 +1,5 @@
-import { SessionPortalShell } from "@/components/auth/session-portal-shell";
+import { AdminOverviewView } from "@/components/admin/overview-view";
 
 export default function OcPage() {
-  return <SessionPortalShell expectedRole="OC" title="Organizer Console" />;
+  return <AdminOverviewView mode="OC" />;
 }
