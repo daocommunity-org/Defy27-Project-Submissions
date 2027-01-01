@@ -1,0 +1,254 @@
+"use client";
+
+import { useState } from "react";
+import { AlertCircle, Check, Loader2, Send } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  describeMissingField,
+  type ProjectStepId,
+} from "@/lib/projects/completion-labels";
+import { cn } from "@/lib/utils";
+import type { ProjectDetailDto } from "@/types/api/projects";
+import type { TeamDetailDto } from "@/types/api/teams";
+
+interface ReviewSubmitStepProps {
+  project: ProjectDetailDto;
+  team: TeamDetailDto;
+  submissionsOpen: boolean;
+  isDirty: boolean;
+  isSaving: boolean;
+  isSubmitting: boolean;
+  submitError: string | null;
+  onJumpToStep: (step: ProjectStepId) => void;
+  onSaveDraft: () => Promise<boolean>;
+  onConfirmSubmit: () => Promise<void>;
+}
+
+export function ReviewSubmitStep({
+  project,
+  team,
+  submissionsOpen,
+  isDirty,
+  isSaving,
+  isSubmitting,
+  submitError,
+  onJumpToStep,
+  onSaveDraft,
+  onConfirmSubmit,
+}: ReviewSubmitStepProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const missing = project.completion.missingFields;
+  const isDraft = project.status === "DRAFT";
+  const canSubmit =
+    isDraft &&
+    submissionsOpen &&
+    team.meetsMinSize &&
+    project.completion.readyToSubmit &&
+    !isDirty;
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-1">
+        <h2 className="text-lg font-medium text-foreground">
+          Review and submit
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Verify every requirement below before locking in your final submission
+        </p>
+      </div>
+
+      <section className="space-y-3 border-t border-border pt-6">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-medium text-foreground">Team check</h3>
+          <span
+            className={cn(
+              "font-mono text-xs tabular-nums",
+              team.meetsMinSize ? "text-primary" : "text-warning",
+            )}
+          >
+            {team.memberCount}/{team.maxTeamSize} members
+          </span>
+        </div>
+        {team.meetsMinSize ? (
+          <div className="flex items-center gap-2 text-sm text-primary">
+            <Check className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>Team meets the minimum size ({team.minTeamSize}–{team.maxTeamSize})</span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-sm text-warning">
+            <AlertCircle className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>
+              Your team needs at least {team.minTeamSize} members before submitting (currently {team.memberCount})
+            </span>
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3 border-t border-border pt-6">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-medium text-foreground">
+            Required fields
+          </h3>
+          <span
+            className={cn(
+              "font-mono text-xs tabular-nums",
+              missing.length === 0 ? "text-primary" : "text-muted-foreground",
+            )}
+          >
+            {missing.length === 0 ? "All complete" : `${missing.length} missing`}
+          </span>
+        </div>
+
+        {missing.length === 0 ? (
+          <div className="flex items-center gap-2 rounded-sm border border-primary/40 bg-secondary/30 p-4 text-sm text-primary">
+            <Check className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            <span>Every required project and sponsor track field is complete</span>
+          </div>
+        ) : (
+          <div className="border-t border-border">
+            {missing.map((field) => {
+              const info = describeMissingField(field);
+              return (
+                <div
+                  key={field}
+                  className="flex items-center justify-between gap-4 border-b border-border py-3 text-sm"
+                >
+                  <span className="text-foreground">{info.label}</span>
+                  <button
+                    type="button"
+                    onClick={() => onJumpToStep(info.step)}
+                    className="shrink-0 font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
+                  >
+                    Fix
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {isDirty && isDraft && (
+        <div className="flex flex-col gap-3 rounded-sm border border-warning/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-warning">
+            Save your latest edits before submitting so the checklist reflects them
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isSaving || !submissionsOpen}
+            aria-busy={isSaving}
+            onClick={() => void onSaveDraft()}
+          >
+            {isSaving && (
+              <Loader2
+                className="size-4 animate-spin"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            )}
+            <span>Save draft</span>
+          </Button>
+        </div>
+      )}
+
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-sm border border-destructive/60 bg-card px-4 py-3 text-sm text-destructive"
+        >
+          {submitError}
+        </div>
+      )}
+
+      {isDraft ? (
+        <div className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-foreground">
+            Submitting locks your project and makes it visible for judging
+          </p>
+          <Button
+            type="button"
+            disabled={!canSubmit || isSubmitting || isSaving}
+            aria-busy={isSubmitting}
+            onClick={() => setConfirmOpen(true)}
+            className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
+          >
+            {isSubmitting ? (
+              <Loader2
+                className="size-4 animate-spin"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+            ) : (
+              <Send className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            )}
+            <span>Submit project</span>
+          </Button>
+        </div>
+      ) : (
+        <div className="rounded-sm border border-border bg-card p-4 text-sm text-foreground">
+          {project.status === "SUBMITTED"
+            ? "Your project has been submitted and is locked for review."
+            : "This project is no longer eligible for judging."}
+        </div>
+      )}
+
+      <Dialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (!open && !isSubmitting) setConfirmOpen(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Submit project</DialogTitle>
+            <DialogDescription>
+              Once submitted, your project cannot be edited and your team cannot disband or drop below {team.minTeamSize} members. Ready to lock it in?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isSubmitting}
+              onClick={() => setConfirmOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+              onClick={async () => {
+                await onConfirmSubmit();
+                setConfirmOpen(false);
+              }}
+            >
+              {isSubmitting && (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              )}
+              <span>Confirm submit</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

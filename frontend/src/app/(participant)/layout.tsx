@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
 
-export default function ParticipantLayout({ children }: { children: ReactNode }) {
-  return <>{children}</>;
+import { ParticipantShell } from "@/components/layout/participant-shell";
+
+export default function ParticipantLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return <ParticipantShell>{children}</ParticipantShell>;
 }

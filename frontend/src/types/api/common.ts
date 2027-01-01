@@ -15,6 +15,15 @@ export interface ErrorEnvelope {
   };
 }
 
+export interface PaginationDto {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrevious: boolean;
+}
+
 export function roleDashboardPath(role: PlatformRole): string {
   switch (role) {
     case "ADMIN":
