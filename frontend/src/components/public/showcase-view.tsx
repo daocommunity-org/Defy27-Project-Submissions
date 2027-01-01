@@ -196,7 +196,7 @@ export function ShowcaseView() {
         )}
 
         {showLocked && (
-          <section className="max-w-xl space-y-6 pt-2">
+          <section className="glass-surface public-panel mx-auto flex max-w-xl flex-col items-center space-y-6 text-center">
             <div className="space-y-2">
               <h2 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
                 Projects will be visible after submissions end
@@ -221,7 +221,7 @@ export function ShowcaseView() {
               </p>
             )}
 
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="flex flex-wrap justify-center gap-3 pt-1">
               <Link href="/tracks" className="public-action action-lime">
                 <span>Browse tracks</span>
               </Link>
