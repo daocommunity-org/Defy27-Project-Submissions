@@ -18,7 +18,10 @@ export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
   const eventQuery = useEvent();
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
-  if (sponsorQuery.error?.status === 404 || sponsorQuery.error?.status === 400) {
+  if (
+    !sponsorQuery.isFetching &&
+    (sponsorQuery.error?.status === 404 || sponsorQuery.error?.status === 400)
+  ) {
     notFound();
   }
 

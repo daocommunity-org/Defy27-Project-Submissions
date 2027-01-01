@@ -38,6 +38,7 @@ export function PublicTracksView() {
               type="button"
               variant={kindFilter === option.value ? "default" : "outline"}
               size="sm"
+              aria-pressed={kindFilter === option.value}
               onClick={() => setKindFilter(option.value)}
             >
               {option.label}

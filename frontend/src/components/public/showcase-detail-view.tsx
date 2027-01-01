@@ -27,7 +27,10 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
   const projectQuery = useShowcaseProject(slug);
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
 
-  if (projectQuery.error?.status === 404 || projectQuery.error?.status === 400) {
+  if (
+    !projectQuery.isFetching &&
+    (projectQuery.error?.status === 404 || projectQuery.error?.status === 400)
+  ) {
     notFound();
   }
 
@@ -43,6 +46,13 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
   const project = projectQuery.data;
   const safeLogo = safeExternalUrl(project?.logoUrl);
   const safeCover = safeExternalUrl(project?.coverImageUrl);
+  const visibleCover =
+    safeCover && !failedImages.has(safeCover) ? safeCover : null;
+  const visibleGallery = (project?.galleryImages ?? []).flatMap((img, idx) => {
+    const safeUrl = safeExternalUrl(img.url);
+    if (!safeUrl || failedImages.has(safeUrl)) return [];
+    return [{ safeUrl, caption: img.caption, key: `${safeUrl}-${idx}` }];
+  });
   const populatedTechBuckets = project
     ? TECH_BUCKETS.filter((bucket) => project.techStack[bucket.key].length > 0)
     : [];
@@ -225,18 +235,18 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
               </div>
             </section>
 
-            {(safeCover || project.galleryImages.length > 0) && (
+            {(visibleCover || visibleGallery.length > 0) && (
               <section className="space-y-4 border-b border-border pb-8">
                 <h2 className="text-sm font-medium text-foreground">Media</h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {safeCover && !failedImages.has(safeCover) && (
+                  {visibleCover && (
                     <figure className="space-y-1.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={safeCover}
+                        src={visibleCover}
                         alt="Cover"
                         referrerPolicy="no-referrer"
-                        onError={() => markImageFailed(safeCover)}
+                        onError={() => markImageFailed(visibleCover)}
                         className="aspect-video w-full rounded-sm border border-border object-cover"
                       />
                       <figcaption className="text-xs text-muted-foreground">
@@ -244,27 +254,23 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                       </figcaption>
                     </figure>
                   )}
-                  {project.galleryImages.map((img, idx) => {
-                    const safeUrl = safeExternalUrl(img.url);
-                    if (!safeUrl || failedImages.has(safeUrl)) return null;
-                    return (
-                      <figure key={`${safeUrl}-${idx}`} className="space-y-1.5">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={safeUrl}
-                          alt={img.caption ?? `Screenshot ${idx + 1}`}
-                          referrerPolicy="no-referrer"
-                          onError={() => markImageFailed(safeUrl)}
-                          className="aspect-video w-full rounded-sm border border-border object-cover"
-                        />
-                        {img.caption && (
-                          <figcaption className="text-xs text-muted-foreground">
-                            {img.caption}
-                          </figcaption>
-                        )}
-                      </figure>
-                    );
-                  })}
+                  {visibleGallery.map((img, idx) => (
+                    <figure key={img.key} className="space-y-1.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={img.safeUrl}
+                        alt={img.caption ?? `Screenshot ${idx + 1}`}
+                        referrerPolicy="no-referrer"
+                        onError={() => markImageFailed(img.safeUrl)}
+                        className="aspect-video w-full rounded-sm border border-border object-cover"
+                      />
+                      {img.caption && (
+                        <figcaption className="text-xs text-muted-foreground">
+                          {img.caption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  ))}
                 </div>
               </section>
             )}

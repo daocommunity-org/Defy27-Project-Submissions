@@ -18,7 +18,10 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
   const eventQuery = useEvent();
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
-  if (trackQuery.error?.status === 404 || trackQuery.error?.status === 400) {
+  if (
+    !trackQuery.isFetching &&
+    (trackQuery.error?.status === 404 || trackQuery.error?.status === 400)
+  ) {
     notFound();
   }
 

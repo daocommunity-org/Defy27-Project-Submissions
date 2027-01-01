@@ -9,15 +9,20 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ExternalLinkChip } from "@/components/projects/external-link-chip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useEvent } from "@/hooks/queries/use-event";
 import { usePublicProfile } from "@/hooks/queries/use-public-profile";
 import { getInitials, safeExternalUrl } from "@/lib/url";
 import { roleLabel } from "@/types/api/common";
 
 export function PublicProfileView({ userId }: { userId: string }) {
   const profileQuery = usePublicProfile(userId);
+  const eventQuery = useEvent();
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
 
-  if (profileQuery.error?.status === 404 || profileQuery.error?.status === 400) {
+  if (
+    !profileQuery.isFetching &&
+    (profileQuery.error?.status === 404 || profileQuery.error?.status === 400)
+  ) {
     notFound();
   }
 
@@ -43,11 +48,15 @@ export function PublicProfileView({ userId }: { userId: string }) {
         description={profile ? roleLabel(profile.role) : "Public user profile"}
         actions={
           <Link
-            href="/showcase"
+            href={eventQuery.data?.showcaseOpen ? "/showcase" : "/"}
             className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/40"
           >
             <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>Back to showcase</span>
+            <span>
+              {eventQuery.data?.showcaseOpen
+                ? "Back to showcase"
+                : "Back to home"}
+            </span>
           </Link>
         }
       />

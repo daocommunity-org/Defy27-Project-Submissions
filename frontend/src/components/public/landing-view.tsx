@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, Loader2 } from "lucide-react";
 
@@ -42,10 +42,22 @@ export function PublicLandingView() {
     }
   }
 
+  const refetchedTargetRef = useRef<string | null>(null);
   const remainingMs =
     countdownTargetIso && nowMs !== null
       ? Math.max(0, Date.parse(countdownTargetIso) - nowMs)
       : null;
+
+  useEffect(() => {
+    if (
+      countdownTargetIso &&
+      remainingMs === 0 &&
+      refetchedTargetRef.current !== countdownTargetIso
+    ) {
+      refetchedTargetRef.current = countdownTargetIso;
+      void eventQuery.refetch();
+    }
+  }, [countdownTargetIso, remainingMs, eventQuery]);
 
   const phaseText = event
     ? event.phase === "ACTIVE"
@@ -108,6 +120,8 @@ export function PublicLandingView() {
                     aria-hidden="true"
                   />
                 </Link>
+              ) : meQuery.isPending ? (
+                <Skeleton className="h-10 w-44 rounded-sm bg-card" />
               ) : me ? (
                 <Link
                   href={roleDashboardPath(me.role)}

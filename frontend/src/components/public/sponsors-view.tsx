@@ -53,6 +53,7 @@ export function PublicSponsorsView() {
             <Input
               value={search}
               maxLength={200}
+              aria-label="Search sponsors"
               placeholder="Search sponsors"
               onChange={(e) => {
                 setSearch(e.target.value);
