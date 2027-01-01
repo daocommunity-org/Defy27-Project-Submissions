@@ -159,11 +159,19 @@ export function MediaStep({
                     maxLength={200}
                     disabled={disabled}
                     value={img.caption ?? ""}
+                    aria-invalid={Boolean(
+                      fieldError(`galleryImages[${idx}].caption`),
+                    )}
                     placeholder="What this screen shows"
                     onChange={(e) =>
                       updateGalleryItem(idx, { caption: e.target.value })
                     }
                   />
+                  {fieldError(`galleryImages[${idx}].caption`) && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {fieldError(`galleryImages[${idx}].caption`)}
+                    </p>
+                  )}
                 </div>
               </div>
             ))}

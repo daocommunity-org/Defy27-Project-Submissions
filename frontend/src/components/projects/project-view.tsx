@@ -83,8 +83,18 @@ export function ProjectView() {
             <Button
               variant="outline"
               size="sm"
-              disabled={projectQuery.isFetching || teamQuery.isFetching}
-              aria-busy={projectQuery.isFetching || teamQuery.isFetching}
+              disabled={
+                projectQuery.isFetching ||
+                teamQuery.isFetching ||
+                eventQuery.isFetching ||
+                tracksQuery.isFetching
+              }
+              aria-busy={
+                projectQuery.isFetching ||
+                teamQuery.isFetching ||
+                eventQuery.isFetching ||
+                tracksQuery.isFetching
+              }
               onClick={() => {
                 void eventQuery.refetch();
                 void teamQuery.refetch();
@@ -92,7 +102,10 @@ export function ProjectView() {
                 if (teamQuery.data) void projectQuery.refetch();
               }}
             >
-              {(projectQuery.isFetching || teamQuery.isFetching) && (
+              {(projectQuery.isFetching ||
+                teamQuery.isFetching ||
+                eventQuery.isFetching ||
+                tracksQuery.isFetching) && (
                 <Loader2
                   className="size-4 animate-spin"
                   strokeWidth={1.5}
@@ -196,7 +209,8 @@ export function ProjectView() {
             tracks={tracksQuery.data?.items ?? []}
             submissionsOpen={submissionsOpen}
             onReloadLatest={async () => {
-              await projectQuery.refetch();
+              const result = await projectQuery.refetch();
+              return !result.isError;
             }}
           />
         )}

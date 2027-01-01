@@ -43,9 +43,9 @@ export async function convertImageToWebP(file: File): Promise<File> {
       canvas.toBlob(resolve, "image/webp", 0.85),
     );
 
-    if (!blob) {
+    if (!blob || blob.type !== "image/webp") {
       if (file.size <= MAX_IMAGE_BYTES) return file;
-      throw new Error("Unable to convert image to WebP");
+      throw new Error("Unable to convert image to WebP in this browser");
     }
 
     if (blob.size > MAX_IMAGE_BYTES) {

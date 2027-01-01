@@ -16,7 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout } from "@/hooks/mutations/use-logout";
 import { useMe } from "@/hooks/queries/use-me";
-import { getInitials } from "@/lib/url";
+import { getInitials, safeExternalUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -51,6 +51,7 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
   }
 
   const authorizedMe = me && me.role === "PARTICIPANT" ? me : null;
+  const safeAvatarUrl = safeExternalUrl(authorizedMe?.user.avatarUrl);
   const busy = logoutMutation.isPending;
 
   const isNavActive = (item: NavItem) => {
@@ -134,16 +135,13 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
         <div className="space-y-3 border-t border-sidebar-border pt-4">
           {authorizedMe ? (
             <div className="flex items-center gap-2.5 px-1">
-              {authorizedMe.user.avatarUrl &&
-              failedAvatarUrl !== authorizedMe.user.avatarUrl ? (
+              {safeAvatarUrl && failedAvatarUrl !== safeAvatarUrl ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
-                  src={authorizedMe.user.avatarUrl}
+                  src={safeAvatarUrl}
                   alt={authorizedMe.user.displayName}
                   referrerPolicy="no-referrer"
-                  onError={() =>
-                    setFailedAvatarUrl(authorizedMe.user.avatarUrl)
-                  }
+                  onError={() => setFailedAvatarUrl(safeAvatarUrl)}
                   className="size-8 shrink-0 rounded-sm border border-border object-cover"
                 />
               ) : (

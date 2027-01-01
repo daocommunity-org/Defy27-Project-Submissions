@@ -22,7 +22,10 @@ export function TeamView() {
     meQuery.isPending || eventQuery.isPending || teamQuery.isPending;
   const error = teamQuery.error ?? eventQuery.error;
   const submissionsOpen = eventQuery.data?.submissionsOpen ?? false;
-  const hasSubmittedProject = projectQuery.data?.status === "SUBMITTED";
+  const hasSubmittedProject =
+    projectQuery.data?.status === "SUBMITTED" ||
+    (projectQuery.data?.status === "DISQUALIFIED" &&
+      projectQuery.data.submittedAt !== null);
 
   return (
     <div>

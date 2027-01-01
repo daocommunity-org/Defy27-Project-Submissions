@@ -30,7 +30,7 @@ interface ReviewSubmitStepProps {
   submitError: string | null;
   onJumpToStep: (step: ProjectStepId) => void;
   onSaveDraft: () => Promise<boolean>;
-  onConfirmSubmit: () => Promise<void>;
+  onConfirmSubmit: () => Promise<boolean>;
 }
 
 export function ReviewSubmitStep({
@@ -199,7 +199,9 @@ export function ReviewSubmitStep({
       ) : (
         <div className="rounded-sm border border-border bg-card p-4 text-sm text-foreground">
           {project.status === "SUBMITTED"
-            ? "Your project has been submitted and is locked for review."
+            ? submissionsOpen
+              ? "Your project is submitted. You can still update details until the deadline as long as every required field stays complete."
+              : "Your project has been submitted and is locked for review."
             : "This project is no longer eligible for judging."}
         </div>
       )}
@@ -217,6 +219,11 @@ export function ReviewSubmitStep({
               Once submitted, your project cannot be edited and your team cannot disband or drop below {team.minTeamSize} members. Ready to lock it in?
             </DialogDescription>
           </DialogHeader>
+          {submitError && (
+            <p role="alert" className="text-xs text-destructive">
+              {submitError}
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -233,8 +240,8 @@ export function ReviewSubmitStep({
               disabled={isSubmitting}
               aria-busy={isSubmitting}
               onClick={async () => {
-                await onConfirmSubmit();
-                setConfirmOpen(false);
+                const ok = await onConfirmSubmit();
+                if (ok) setConfirmOpen(false);
               }}
             >
               {isSubmitting && (

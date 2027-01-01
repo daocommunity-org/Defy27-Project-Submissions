@@ -157,6 +157,11 @@ export function TrackLinksStep({
               placeholder="https://drive.google.com/..."
               onChange={(e) => onChange({ pitchDeckUrl: e.target.value })}
             />
+            {!fieldError("pitchDeckUrl") && (
+              <p className="text-xs text-muted-foreground">
+                Public Google Drive or Google Slides link
+              </p>
+            )}
             {fieldError("pitchDeckUrl") && (
               <p role="alert" className="text-xs text-destructive">
                 {fieldError("pitchDeckUrl")}
