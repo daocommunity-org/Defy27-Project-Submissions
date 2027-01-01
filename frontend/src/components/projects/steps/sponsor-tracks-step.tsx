@@ -185,6 +185,7 @@ export function SponsorTracksStep({
                       maxLength={2048}
                       disabled={disabled}
                       mono
+                      splitOnComma={false}
                       error={fieldError(`${prefix}.codeReferenceUrls`)}
                       hint="Link directly to the files or module using this sponsor"
                     />

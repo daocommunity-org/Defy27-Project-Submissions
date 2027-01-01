@@ -17,11 +17,24 @@ import type { MyProfileDto } from "@/types/api/users";
 
 function ProfileForm({ profile }: { profile: MyProfileDto }) {
   const updateMutation = useUpdateMyProfile();
-  const [displayName, setDisplayName] = useState(profile.displayName);
-  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? "");
-  const [githubUrl, setGithubUrl] = useState(profile.githubUrl ?? "");
-  const [linkedinUrl, setLinkedinUrl] = useState(profile.linkedinUrl ?? "");
+  const [displayNameOverride, setDisplayNameOverride] = useState<string | null>(
+    null,
+  );
+  const [avatarUrlOverride, setAvatarUrlOverride] = useState<string | null>(
+    null,
+  );
+  const [githubUrlOverride, setGithubUrlOverride] = useState<string | null>(
+    null,
+  );
+  const [linkedinUrlOverride, setLinkedinUrlOverride] = useState<string | null>(
+    null,
+  );
   const [savedNotice, setSavedNotice] = useState(false);
+
+  const displayName = displayNameOverride ?? profile.displayName;
+  const avatarUrl = avatarUrlOverride ?? profile.avatarUrl ?? "";
+  const githubUrl = githubUrlOverride ?? profile.githubUrl ?? "";
+  const linkedinUrl = linkedinUrlOverride ?? profile.linkedinUrl ?? "";
 
   const fieldError = (path: string) =>
     updateMutation.error?.fields.find((f) => f.path === path)?.message;
@@ -36,6 +49,10 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
         githubUrl: nullableTrim(githubUrl),
         linkedinUrl: nullableTrim(linkedinUrl),
       });
+      setDisplayNameOverride(null);
+      setAvatarUrlOverride(null);
+      setGithubUrlOverride(null);
+      setLinkedinUrlOverride(null);
       setSavedNotice(true);
     } catch {
       // Handled via updateMutation.error
@@ -64,7 +81,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
         value={avatarUrl}
         onChange={(url) => {
           setSavedNotice(false);
-          setAvatarUrl(url);
+          setAvatarUrlOverride(url);
         }}
         previewAspect="square"
         error={fieldError("avatarUrl")}
@@ -81,7 +98,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
           aria-invalid={Boolean(fieldError("displayName"))}
           onChange={(e) => {
             setSavedNotice(false);
-            setDisplayName(e.target.value);
+            setDisplayNameOverride(e.target.value);
           }}
         />
         {fieldError("displayName") && (
@@ -103,7 +120,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
             aria-invalid={Boolean(fieldError("githubUrl"))}
             onChange={(e) => {
               setSavedNotice(false);
-              setGithubUrl(e.target.value);
+              setGithubUrlOverride(e.target.value);
             }}
           />
           {fieldError("githubUrl") && (
@@ -124,7 +141,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
             aria-invalid={Boolean(fieldError("linkedinUrl"))}
             onChange={(e) => {
               setSavedNotice(false);
-              setLinkedinUrl(e.target.value);
+              setLinkedinUrlOverride(e.target.value);
             }}
           />
           {fieldError("linkedinUrl") && (
@@ -219,10 +236,7 @@ export function ProfileView() {
 
         {profile && (
           <>
-            <ProfileForm
-              key={`${profile.id}:${profile.updatedAt}`}
-              profile={profile}
-            />
+            <ProfileForm key={profile.id} profile={profile} />
 
             <section
               aria-labelledby="sessions-heading"

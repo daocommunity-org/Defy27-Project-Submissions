@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Clock, Loader2 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
@@ -11,6 +12,7 @@ import { useEvent } from "@/hooks/queries/use-event";
 import { useMyProject } from "@/hooks/queries/use-my-project";
 import { useMyTeam } from "@/hooks/queries/use-my-team";
 import { formatCountdown, formatEventDate } from "@/lib/event-format";
+import { queryKeys } from "@/lib/query/keys";
 import {
   countCompletedCoreItems,
   describeMissingField,
@@ -23,7 +25,9 @@ function useServerCountdown(
   event: EventSettingsDto | null | undefined,
   fetchedAtMs: number,
 ) {
+  const queryClient = useQueryClient();
   const [nowMs, setNowMs] = useState<number | null>(null);
+  const lastPhaseRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!event) return;
@@ -35,13 +39,43 @@ function useServerCountdown(
     };
   }, [event]);
 
-  if (!event || nowMs === null) return null;
-  const serverMs = Date.parse(event.serverNow);
+  const serverMs = event ? Date.parse(event.serverNow) : Number.NaN;
+  const startMs = event ? Date.parse(event.startAt) : Number.NaN;
+  const endMs = event ? Date.parse(event.endAt) : Number.NaN;
   const offsetMs =
     !Number.isNaN(serverMs) && fetchedAtMs > 0 ? serverMs - fetchedAtMs : 0;
-  const authoritativeNow = nowMs + offsetMs;
-  const startMs = Date.parse(event.startAt);
-  const endMs = Date.parse(event.endAt);
+  const authoritativeNow = nowMs !== null ? nowMs + offsetMs : Number.NaN;
+  const derivedPhase =
+    !Number.isNaN(authoritativeNow) &&
+    !Number.isNaN(startMs) &&
+    !Number.isNaN(endMs)
+      ? authoritativeNow < startMs
+        ? "UPCOMING"
+        : authoritativeNow < endMs
+          ? "ACTIVE"
+          : "ENDED"
+      : null;
+
+  useEffect(() => {
+    if (!event || !derivedPhase) return;
+    if (
+      lastPhaseRef.current &&
+      lastPhaseRef.current !== derivedPhase &&
+      derivedPhase !== event.phase
+    ) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.event.detail() });
+    }
+    lastPhaseRef.current = derivedPhase;
+  }, [derivedPhase, event, queryClient]);
+
+  if (
+    !event ||
+    nowMs === null ||
+    Number.isNaN(startMs) ||
+    Number.isNaN(endMs)
+  ) {
+    return null;
+  }
 
   if (authoritativeNow < startMs) {
     return {
@@ -123,11 +157,21 @@ export function OverviewView() {
             <Button
               variant="outline"
               size="sm"
-              disabled={eventQuery.isFetching || teamQuery.isFetching}
-              aria-busy={eventQuery.isFetching || teamQuery.isFetching}
+              disabled={
+                eventQuery.isFetching ||
+                teamQuery.isFetching ||
+                projectQuery.isFetching
+              }
+              aria-busy={
+                eventQuery.isFetching ||
+                teamQuery.isFetching ||
+                projectQuery.isFetching
+              }
               onClick={retryAll}
             >
-              {(eventQuery.isFetching || teamQuery.isFetching) && (
+              {(eventQuery.isFetching ||
+                teamQuery.isFetching ||
+                projectQuery.isFetching) && (
                 <Loader2
                   className="size-4 animate-spin"
                   strokeWidth={1.5}
@@ -143,6 +187,9 @@ export function OverviewView() {
           aria-labelledby="deadline-heading"
           className="border border-border bg-card bg-retro-grid p-6"
         >
+          <h2 id="deadline-heading" className="sr-only">
+            Event deadline
+          </h2>
           {isLoading ? (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-2">
@@ -296,7 +343,9 @@ export function OverviewView() {
                   </h2>
                   <p className="mt-1 text-sm text-muted-foreground">
                     {project.status === "SUBMITTED"
-                      ? "Your submission is locked in for review"
+                      ? event?.submissionsOpen
+                        ? "Submitted — you can still refine details until the deadline"
+                        : "Your submission is locked in for review"
                       : project.completion.readyToSubmit
                         ? "Every required field is complete and ready to submit"
                         : `${completedCore} of ${TOTAL_CORE_REQUIRED_ITEMS} core requirements complete`}
@@ -331,7 +380,9 @@ export function OverviewView() {
                   >
                     <span>
                       {project.status === "SUBMITTED"
-                        ? "View submission"
+                        ? event?.submissionsOpen
+                          ? "Edit submission"
+                          : "View submission"
                         : "Continue draft"}
                     </span>
                     <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />

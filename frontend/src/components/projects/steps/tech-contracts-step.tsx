@@ -94,7 +94,7 @@ export function TechContractsStep({
           values={draft.techStack.languages}
           onChange={(v) => updateStack("languages", v)}
           maxItems={10}
-          maxLength={40}
+          maxLength={50}
           disabled={disabled}
           error={fieldError("techStack.languages")}
           hint="At least one language is required"
@@ -107,7 +107,7 @@ export function TechContractsStep({
           values={draft.techStack.frameworks}
           onChange={(v) => updateStack("frameworks", v)}
           maxItems={15}
-          maxLength={40}
+          maxLength={50}
           disabled={disabled}
           error={fieldError("techStack.frameworks")}
         />
@@ -119,7 +119,7 @@ export function TechContractsStep({
           values={draft.techStack.web3Tech}
           onChange={(v) => updateStack("web3Tech", v)}
           maxItems={15}
-          maxLength={40}
+          maxLength={50}
           disabled={disabled}
           error={fieldError("techStack.web3Tech")}
         />
@@ -131,7 +131,7 @@ export function TechContractsStep({
           values={draft.techStack.aiAndMl}
           onChange={(v) => updateStack("aiAndMl", v)}
           maxItems={15}
-          maxLength={40}
+          maxLength={50}
           disabled={disabled}
           error={fieldError("techStack.aiAndMl")}
         />
@@ -143,7 +143,7 @@ export function TechContractsStep({
           values={draft.techStack.databasesAndInfra}
           onChange={(v) => updateStack("databasesAndInfra", v)}
           maxItems={15}
-          maxLength={40}
+          maxLength={50}
           disabled={disabled}
           error={fieldError("techStack.databasesAndInfra")}
         />
@@ -155,7 +155,7 @@ export function TechContractsStep({
           values={draft.techStack.otherTools}
           onChange={(v) => updateStack("otherTools", v)}
           maxItems={15}
-          maxLength={40}
+          maxLength={50}
           disabled={disabled}
           error={fieldError("techStack.otherTools")}
         />
@@ -245,11 +245,19 @@ export function TechContractsStep({
                       maxLength={80}
                       disabled={disabled}
                       value={dep.contractName}
+                      aria-invalid={Boolean(
+                        fieldError(`deployments[${idx}].contractName`),
+                      )}
                       placeholder="VaultEscrow"
                       onChange={(e) =>
                         updateDeployment(idx, { contractName: e.target.value })
                       }
                     />
+                    {fieldError(`deployments[${idx}].contractName`) && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldError(`deployments[${idx}].contractName`)}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor={`dep-chain-${idx}`} className="text-xs text-muted-foreground">
@@ -260,11 +268,19 @@ export function TechContractsStep({
                       maxLength={60}
                       disabled={disabled}
                       value={dep.chain}
+                      aria-invalid={Boolean(
+                        fieldError(`deployments[${idx}].chain`),
+                      )}
                       placeholder="Base"
                       onChange={(e) =>
                         updateDeployment(idx, { chain: e.target.value })
                       }
                     />
+                    {fieldError(`deployments[${idx}].chain`) && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldError(`deployments[${idx}].chain`)}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -277,12 +293,20 @@ export function TechContractsStep({
                     maxLength={128}
                     disabled={disabled}
                     value={dep.contractAddress}
+                    aria-invalid={Boolean(
+                      fieldError(`deployments[${idx}].contractAddress`),
+                    )}
                     placeholder="0x..."
                     className="font-mono text-xs tabular-nums"
                     onChange={(e) =>
                       updateDeployment(idx, { contractAddress: e.target.value })
                     }
                   />
+                  {fieldError(`deployments[${idx}].contractAddress`) && (
+                    <p role="alert" className="text-xs text-destructive">
+                      {fieldError(`deployments[${idx}].contractAddress`)}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -325,11 +349,19 @@ export function TechContractsStep({
                       maxLength={2048}
                       disabled={disabled}
                       value={dep.explorerUrl ?? ""}
+                      aria-invalid={Boolean(
+                        fieldError(`deployments[${idx}].explorerUrl`),
+                      )}
                       placeholder="https://basescan.org/address/0x..."
                       onChange={(e) =>
                         updateDeployment(idx, { explorerUrl: e.target.value })
                       }
                     />
+                    {fieldError(`deployments[${idx}].explorerUrl`) && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldError(`deployments[${idx}].explorerUrl`)}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

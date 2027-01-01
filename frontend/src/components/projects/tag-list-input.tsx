@@ -19,6 +19,7 @@ interface TagListInputProps {
   error?: string;
   hint?: string;
   mono?: boolean;
+  splitOnComma?: boolean;
 }
 
 export function TagListInput({
@@ -33,6 +34,7 @@ export function TagListInput({
   error,
   hint,
   mono = false,
+  splitOnComma = true,
 }: TagListInputProps) {
   const [draft, setDraft] = useState("");
 
@@ -53,7 +55,7 @@ export function TagListInput({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || e.key === ",") {
+    if (e.key === "Enter" || (splitOnComma && e.key === ",")) {
       e.preventDefault();
       addTag();
     }

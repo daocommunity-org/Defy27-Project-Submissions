@@ -65,6 +65,7 @@ export function TeamWorkspace({
   const [copied, setCopied] = useState(false);
   const [nameSaved, setNameSaved] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>(
     {},
   );
@@ -106,6 +107,7 @@ export function TeamWorkspace({
   const runConfirmedAction = async () => {
     if (!confirmAction) return;
     setActionError(null);
+    setConfirmError(null);
     try {
       if (confirmAction.kind === "leave") {
         await leaveTeamMutation.mutateAsync();
@@ -122,10 +124,9 @@ export function TeamWorkspace({
       }
       setConfirmAction(null);
     } catch (err) {
-      setActionError(
+      setConfirmError(
         err instanceof Error ? err.message : "Action could not be completed",
       );
-      setConfirmAction(null);
     }
   };
 
@@ -241,7 +242,7 @@ export function TeamWorkspace({
               Invite code
             </p>
             {isLeader && team.joinCode ? (
-              <p className="font-mono text-2xl font-medium tracking-wider text-primary tabular-nums">
+              <p className="font-mono text-2xl font-medium text-primary tabular-nums">
                 {team.joinCode}
               </p>
             ) : (
@@ -304,9 +305,10 @@ export function TeamWorkspace({
           {team.members.map((member) => {
             const safeGithub = safeExternalUrl(member.githubUrl);
             const safeLinkedin = safeExternalUrl(member.linkedinUrl);
+            const safeAvatar = safeExternalUrl(member.avatarUrl);
             const isSelf = member.userId === currentUserId;
             const showAvatar =
-              member.avatarUrl && !failedAvatars[member.userId];
+              Boolean(safeAvatar) && !failedAvatars[member.userId];
 
             return (
               <div
@@ -314,10 +316,10 @@ export function TeamWorkspace({
                 className="flex flex-col gap-4 border-b border-border py-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  {showAvatar ? (
+                  {showAvatar && safeAvatar ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
-                      src={member.avatarUrl ?? undefined}
+                      src={safeAvatar}
                       alt={member.displayName}
                       referrerPolicy="no-referrer"
                       onError={() =>
@@ -442,8 +444,16 @@ export function TeamWorkspace({
             type="button"
             variant="outline"
             size="sm"
-            disabled={isLocked || anyBusy || sizeGuardActive}
-            onClick={() => setConfirmAction({ kind: "leave" })}
+            disabled={
+              isLocked ||
+              anyBusy ||
+              sizeGuardActive ||
+              (isLeader && (team.memberCount > 1 || hasSubmittedProject))
+            }
+            onClick={() => {
+              setConfirmError(null);
+              setConfirmAction({ kind: "leave" });
+            }}
           >
             <span>Leave team</span>
           </Button>
@@ -453,7 +463,10 @@ export function TeamWorkspace({
               variant="outline"
               size="sm"
               disabled={isLocked || anyBusy || hasSubmittedProject}
-              onClick={() => setConfirmAction({ kind: "disband" })}
+              onClick={() => {
+                setConfirmError(null);
+                setConfirmAction({ kind: "disband" });
+              }}
               className="border-destructive/50 text-destructive hover:bg-destructive/10"
             >
               <Trash2 className="size-4" strokeWidth={1.5} aria-hidden="true" />
@@ -466,7 +479,10 @@ export function TeamWorkspace({
       <Dialog
         open={confirmAction !== null}
         onOpenChange={(open) => {
-          if (!open && !anyBusy) setConfirmAction(null);
+          if (!open && !anyBusy) {
+            setConfirmError(null);
+            setConfirmAction(null);
+          }
         }}
       >
         <DialogContent>
@@ -493,6 +509,11 @@ export function TeamWorkspace({
                 `Make ${confirmAction.member.displayName} the new team leader? Only the leader can view and rotate the invite code or remove members.`}
             </DialogDescription>
           </DialogHeader>
+          {confirmError && (
+            <p role="alert" className="text-xs text-destructive">
+              {confirmError}
+            </p>
+          )}
           <DialogFooter>
             <Button
               type="button"

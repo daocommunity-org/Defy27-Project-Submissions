@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
@@ -42,7 +42,7 @@ interface ProjectWizardProps {
   team: TeamDetailDto;
   tracks: TrackDto[];
   submissionsOpen: boolean;
-  onReloadLatest: () => Promise<void>;
+  onReloadLatest: () => Promise<boolean>;
 }
 
 const STEPS: { id: ProjectStepId; index: string; label: string }[] = [
@@ -76,6 +76,8 @@ export function ProjectWizard({
   const [revisionOverride, setRevisionOverride] = useState<number | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
+  const [reloadError, setReloadError] = useState<string | null>(null);
+  const editVersionRef = useRef(0);
 
   const updateMutation = useUpdateMyProject();
   const submitMutation = useSubmitMyProject();
@@ -84,22 +86,51 @@ export function ProjectWizard({
   const draft = draftOverride ?? projectToDraft(project);
   const expectedRevision = revisionOverride ?? project.revision;
 
-  const readOnly = project.status !== "DRAFT" || !submissionsOpen;
+  useEffect(() => {
+    if (!isDirty) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [isDirty]);
+
+  const readOnly = project.status === "DISQUALIFIED" || !submissionsOpen;
   const mainTracks = tracks.filter((t) => t.kind === "MAIN");
   const sponsorTracks = tracks.filter((t) => t.kind === "SPONSOR");
 
   const updateDraft = (patch: Partial<ProjectDraftState>) => {
+    editVersionRef.current += 1;
     setSavedNotice(false);
-    setDraftOverride((prev) => ({
-      ...(prev ?? projectToDraft(project)),
+    const current = draftOverride ?? projectToDraft(project);
+    const arrayLengthChanged =
+      (patch.galleryImages !== undefined &&
+        patch.galleryImages.length !== current.galleryImages.length) ||
+      (patch.deployments !== undefined &&
+        patch.deployments.length !== current.deployments.length) ||
+      (patch.sponsorApplications !== undefined &&
+        patch.sponsorApplications.length !==
+          current.sponsorApplications.length);
+    if (arrayLengthChanged && updateMutation.error) {
+      updateMutation.reset();
+    }
+    setDraftOverride({
+      ...current,
       ...patch,
-    }));
+    });
     setRevisionOverride((prev) => prev ?? project.revision);
   };
 
-  const fieldError = (path: string) =>
-    updateMutation.error?.fields.find((f) => f.path === path)?.message ??
-    submitMutation.error?.fields.find((f) => f.path === path)?.message;
+  const fieldError = (path: string) => {
+    const matchesPath = (candidate: string) =>
+      candidate === path ||
+      candidate.startsWith(`${path}[`) ||
+      candidate.startsWith(`${path}.`);
+    return (
+      updateMutation.error?.fields.find((f) => matchesPath(f.path))?.message ??
+      submitMutation.error?.fields.find((f) => matchesPath(f.path))?.message
+    );
+  };
 
   const missingByStep = new Set<ProjectStepId>(
     project.completion.missingFields.map((f) => describeMissingField(f).step),
@@ -109,13 +140,20 @@ export function ProjectWizard({
     if (readOnly) return true;
     setSavedNotice(false);
     setHasConflict(false);
+    setReloadError(null);
+    const startedEditVersion = editVersionRef.current;
     try {
-      await updateMutation.mutateAsync(
+      const updated = await updateMutation.mutateAsync(
         draftToUpdatePayload(draft, expectedRevision),
       );
-      setDraftOverride(null);
-      setRevisionOverride(null);
-      setSavedNotice(true);
+      if (editVersionRef.current === startedEditVersion) {
+        setDraftOverride(null);
+        setRevisionOverride(null);
+        setSavedNotice(true);
+      } else {
+        // Keep edits typed while the PATCH was in flight and advance expected revision.
+        setRevisionOverride(updated.revision);
+      }
       return true;
     } catch (err) {
       if (
@@ -131,7 +169,14 @@ export function ProjectWizard({
   };
 
   const handleReloadAfterConflict = async () => {
-    await onReloadLatest();
+    setReloadError(null);
+    const ok = await onReloadLatest();
+    if (!ok) {
+      setReloadError(
+        "Unable to reload the latest version. Your unsaved edits are still here — please try again.",
+      );
+      return;
+    }
     setHasConflict(false);
     setDraftOverride(null);
     setRevisionOverride(null);
@@ -140,7 +185,7 @@ export function ProjectWizard({
     submitMutation.reset();
   };
 
-  const handleConfirmSubmit = async () => {
+  const handleConfirmSubmit = async (): Promise<boolean> => {
     setHasConflict(false);
     try {
       await submitMutation.mutateAsync({
@@ -148,6 +193,7 @@ export function ProjectWizard({
       });
       setDraftOverride(null);
       setRevisionOverride(null);
+      return true;
     } catch (err) {
       if (
         typeof err === "object" &&
@@ -157,6 +203,7 @@ export function ProjectWizard({
       ) {
         setHasConflict(true);
       }
+      return false;
     }
   };
 
@@ -186,7 +233,7 @@ export function ProjectWizard({
           </span>
           <span className="text-border">|</span>
           <span className="font-mono text-muted-foreground tabular-nums">
-            Rev {expectedRevision}
+            Version {expectedRevision}
           </span>
           {!readOnly && isDirty && (
             <>
@@ -228,6 +275,12 @@ export function ProjectWizard({
         )}
       </div>
 
+      {project.status === "SUBMITTED" && submissionsOpen && (
+        <div className="rounded-sm border border-primary/40 bg-secondary/30 px-4 py-3 text-sm text-foreground">
+          Submitted — you can keep updating details until the deadline as long as every required field stays complete
+        </div>
+      )}
+
       {readOnly && (
         <div className="rounded-sm border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
           {project.status === "SUBMITTED"
@@ -241,27 +294,32 @@ export function ProjectWizard({
       {hasConflict && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-sm border border-warning/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="space-y-2 rounded-sm border border-warning/60 bg-card p-4"
         >
-          <div className="flex items-start gap-2.5 text-sm text-warning">
-            <AlertTriangle
-              className="mt-0.5 size-4 shrink-0"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>
-              A teammate saved a newer version of this project. Reload to get their latest changes before saving again.
-            </span>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5 text-sm text-warning">
+              <AlertTriangle
+                className="mt-0.5 size-4 shrink-0"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <span>
+                A teammate saved a newer version of this project. Reload to get their latest changes before saving again.
+              </span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleReloadAfterConflict()}
+            >
+              <RefreshCw className="size-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>Reload latest</span>
+            </Button>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void handleReloadAfterConflict()}
-          >
-            <RefreshCw className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>Reload latest</span>
-          </Button>
+          {reloadError && (
+            <p className="text-xs text-destructive">{reloadError}</p>
+          )}
         </div>
       )}
 

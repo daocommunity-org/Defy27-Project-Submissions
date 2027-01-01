@@ -83,7 +83,10 @@ export function draftToUpdatePayload(
   expectedRevision: number,
 ): UpdateProjectRequest {
   const galleryImages: GalleryImageDto[] = draft.galleryImages
-    .filter((img) => img.url.trim().length > 0)
+    .filter(
+      (img) =>
+        img.url.trim().length > 0 || (img.caption ?? "").trim().length > 0,
+    )
     .map((img) => ({
       url: img.url.trim(),
       caption: nullableTrim(img.caption ?? ""),
@@ -92,9 +95,10 @@ export function draftToUpdatePayload(
   const deployments: DeploymentDto[] = draft.deployments
     .filter(
       (d) =>
-        d.contractName.trim().length > 0 &&
-        d.contractAddress.trim().length > 0 &&
-        d.chain.trim().length > 0,
+        d.contractName.trim().length > 0 ||
+        d.contractAddress.trim().length > 0 ||
+        d.chain.trim().length > 0 ||
+        (d.explorerUrl ?? "").trim().length > 0,
     )
     .map((d) => ({
       contractName: d.contractName.trim(),
