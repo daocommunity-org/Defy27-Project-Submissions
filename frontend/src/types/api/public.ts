@@ -1,15 +1,9 @@
-import type {
-  EnrichedSponsorApplicationDto,
-  ProjectAwardDto,
-  ProjectTrackSummaryDto,
-} from "./admin";
+import type { ProjectAwardDto, ProjectTrackSummaryDto } from "./admin";
 import type { PaginationDto, PlatformRole } from "./common";
 import type { DeploymentDto, GalleryImageDto, TechStackDto } from "./projects";
 import type { PublicTeamMemberDto } from "./sponsor";
 import type { TrackPrizeDto } from "./tracks";
 import type { SponsorSummaryDto } from "./users";
-
-export type { EnrichedSponsorApplicationDto };
 
 export interface ShowcaseProjectSummaryDto {
   id: string;

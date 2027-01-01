@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Loader2, Lock, Search, Trophy, X } from "lucide-react";
@@ -20,30 +20,42 @@ import { formatCountdown, formatEventDate } from "@/lib/event-format";
 import { safeExternalUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parsePageParam(value: string | null): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(parsed) && parsed >= 1 ? parsed : 1;
+}
+
 export function ShowcaseView() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const mainTrackId = searchParams.get("mainTrackId")?.trim() ?? "";
-  const sponsorTrackId = searchParams.get("sponsorTrackId")?.trim() ?? "";
+  const rawMainTrackId = searchParams.get("mainTrackId")?.trim() ?? "";
+  const rawSponsorTrackId = searchParams.get("sponsorTrackId")?.trim() ?? "";
+  const mainTrackId = UUID_RE.test(rawMainTrackId) ? rawMainTrackId : "";
+  const sponsorTrackId = UUID_RE.test(rawSponsorTrackId)
+    ? rawSponsorTrackId
+    : "";
   const winnersOnly = searchParams.get("winnersOnly") === "true";
+  const page = parsePageParam(searchParams.get("page"));
 
   const [search, setSearch] = useState("");
   const [chain, setChain] = useState("");
-  const [page, setPage] = useState(1);
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
 
   const debouncedSearch = useDebouncedValue(search, 250);
   const debouncedChain = useDebouncedValue(chain, 250);
 
   const eventQuery = useEvent();
-  const mainTracksQuery = useTracks("MAIN");
-  const sponsorTracksQuery = useTracks("SPONSOR");
-  const nowMs = useServerClock(eventQuery.data?.serverNow);
-
   const event = eventQuery.data ?? null;
   const showcaseOpen = Boolean(event?.showcaseOpen);
+
+  const mainTracksQuery = useTracks("MAIN", showcaseOpen);
+  const sponsorTracksQuery = useTracks("SPONSOR", showcaseOpen);
+  const nowMs = useServerClock(event?.serverNow);
 
   const projectsQuery = useShowcaseProjects(
     {
@@ -58,10 +70,40 @@ export function ShowcaseView() {
     showcaseOpen,
   );
 
+  const lockedByApi = projectsQuery.error?.status === 403;
+  const refetchedLockRef = useRef(false);
+  useEffect(() => {
+    if (lockedByApi && !refetchedLockRef.current) {
+      refetchedLockRef.current = true;
+      void eventQuery.refetch();
+    } else if (!lockedByApi) {
+      refetchedLockRef.current = false;
+    }
+  }, [lockedByApi, eventQuery]);
+
+  const remainingMs =
+    event && !event.showcaseOpen && nowMs !== null
+      ? Math.max(0, Date.parse(event.showcaseReleaseAt) - nowMs)
+      : null;
+
+  const refetchedReleaseRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      event &&
+      !event.showcaseOpen &&
+      remainingMs === 0 &&
+      refetchedReleaseRef.current !== event.showcaseReleaseAt
+    ) {
+      refetchedReleaseRef.current = event.showcaseReleaseAt;
+      void eventQuery.refetch();
+    }
+  }, [event, remainingMs, eventQuery]);
+
   const updateUrlParams = (patch: {
     mainTrackId?: string;
     sponsorTrackId?: string;
     winnersOnly?: boolean;
+    page?: number;
   }) => {
     const next = new URLSearchParams(searchParams.toString());
     if ("mainTrackId" in patch) {
@@ -77,19 +119,27 @@ export function ShowcaseView() {
       if (patch.winnersOnly) next.set("winnersOnly", "true");
       else next.delete("winnersOnly");
     }
+    if ("page" in patch) {
+      if (patch.page && patch.page > 1) next.set("page", String(patch.page));
+      else next.delete("page");
+    } else {
+      next.delete("page");
+    }
     const qs = next.toString();
     router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-    setPage(1);
   };
 
   const hasActiveFilters = Boolean(
-    search.trim() || chain.trim() || mainTrackId || sponsorTrackId || winnersOnly,
+    search.trim() ||
+      chain.trim() ||
+      rawMainTrackId ||
+      rawSponsorTrackId ||
+      winnersOnly,
   );
 
   const clearFilters = () => {
     setSearch("");
     setChain("");
-    setPage(1);
     router.replace(pathname, { scroll: false });
   };
 
@@ -102,10 +152,9 @@ export function ShowcaseView() {
     });
   };
 
-  const remainingMs =
-    event && !event.showcaseOpen && nowMs !== null
-      ? Math.max(0, Date.parse(event.showcaseReleaseAt) - nowMs)
-      : null;
+  const showLocked =
+    (!eventQuery.isPending && !eventQuery.error && !showcaseOpen) ||
+    lockedByApi;
 
   return (
     <div>
@@ -153,7 +202,7 @@ export function ShowcaseView() {
           </div>
         )}
 
-        {!eventQuery.isPending && !eventQuery.error && !showcaseOpen && (
+        {showLocked && (
           <section className="max-w-xl space-y-5 border-b border-border pb-10">
             <div className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground">
               <Lock className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
@@ -170,7 +219,7 @@ export function ShowcaseView() {
                     {formatEventDate(event.showcaseReleaseAt, event.timezone)}
                   </span>
                 </p>
-                {remainingMs !== null && (
+                {remainingMs !== null && !lockedByApi && (
                   <p className="font-mono text-2xl font-medium text-primary tabular-nums">
                     {formatCountdown(remainingMs)}
                   </p>
@@ -198,7 +247,7 @@ export function ShowcaseView() {
           </section>
         )}
 
-        {showcaseOpen && (
+        {showcaseOpen && !lockedByApi && (
           <>
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative w-full max-w-xs">
@@ -210,10 +259,11 @@ export function ShowcaseView() {
                 <Input
                   value={search}
                   maxLength={200}
+                  aria-label="Search project or team"
                   placeholder="Search project or team"
                   onChange={(e) => {
                     setSearch(e.target.value);
-                    setPage(1);
+                    if (page > 1) updateUrlParams({ page: 1 });
                   }}
                   className="pl-9"
                 />
@@ -258,7 +308,7 @@ export function ShowcaseView() {
                 placeholder="Chain (e.g. Base)"
                 onChange={(e) => {
                   setChain(e.target.value);
-                  setPage(1);
+                  if (page > 1) updateUrlParams({ page: 1 });
                 }}
                 className="w-40"
               />
@@ -266,6 +316,7 @@ export function ShowcaseView() {
               <Button
                 type="button"
                 variant={winnersOnly ? "default" : "outline"}
+                aria-pressed={winnersOnly}
                 onClick={() => updateUrlParams({ winnersOnly: !winnersOnly })}
               >
                 <Trophy className="size-4" strokeWidth={1.5} aria-hidden="true" />
@@ -306,21 +357,24 @@ export function ShowcaseView() {
                 <p className="text-sm text-destructive">
                   {projectsQuery.error.message}
                 </p>
-                <Button
-                  variant="outline"
-                  disabled={projectsQuery.isFetching}
-                  aria-busy={projectsQuery.isFetching}
-                  onClick={() => void projectsQuery.refetch()}
-                >
-                  {projectsQuery.isFetching && (
-                    <Loader2
-                      className="size-4 animate-spin"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
+                {projectsQuery.error.status !== 400 &&
+                  projectsQuery.error.status !== 422 && (
+                    <Button
+                      variant="outline"
+                      disabled={projectsQuery.isFetching}
+                      aria-busy={projectsQuery.isFetching}
+                      onClick={() => void projectsQuery.refetch()}
+                    >
+                      {projectsQuery.isFetching && (
+                        <Loader2
+                          className="size-4 animate-spin"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span>Retry</span>
+                    </Button>
                   )}
-                  <span>Retry</span>
-                </Button>
               </div>
             )}
 
@@ -421,7 +475,7 @@ export function ShowcaseView() {
 
                 <PaginationBar
                   pagination={projectsQuery.data.pagination}
-                  onPageChange={setPage}
+                  onPageChange={(nextPage) => updateUrlParams({ page: nextPage })}
                   disabled={projectsQuery.isFetching}
                 />
               </>

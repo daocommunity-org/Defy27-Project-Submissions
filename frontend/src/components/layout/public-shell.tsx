@@ -23,14 +23,14 @@ const PUBLIC_NAV: PublicNavItem[] = [
 
 export function PublicShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { data: me } = useMe();
+  const { data: me, isPending: mePending } = useMe();
 
   const isNavActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <header className="sticky top-0 z-20 border-b border-border bg-background/95">
+      <header className="sticky top-0 z-20 border-b border-border bg-background">
         <div className="flex h-14 w-full items-center justify-between gap-4 px-6 sm:px-8">
           <div className="flex items-center gap-8">
             <Link
@@ -67,7 +67,9 @@ export function PublicShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {me ? (
+            {mePending ? (
+              <div className="h-8 w-20" aria-hidden="true" />
+            ) : me ? (
               <Link
                 href={roleDashboardPath(me.role)}
                 className={cn(buttonVariants({ size: "sm" }))}
@@ -145,10 +147,10 @@ export function PublicShell({ children }: { children: ReactNode }) {
               Sponsors
             </Link>
             <Link
-              href="/login"
+              href={me ? roleDashboardPath(me.role) : "/login"}
               className="transition-colors hover:text-foreground"
             >
-              Sign in
+              {me ? "Open portal" : "Sign in"}
             </Link>
           </div>
         </div>
