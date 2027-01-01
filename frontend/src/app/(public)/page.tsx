@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { PublicLandingView } from "@/components/public/landing-view";
 
 export default function HomePage() {
-  redirect("/login");
+  return <PublicLandingView />;
 }
