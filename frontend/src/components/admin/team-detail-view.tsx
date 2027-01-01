@@ -34,7 +34,7 @@ export function AdminTeamDetailView({
   index = "06",
 }: {
   teamId: string;
-  basePath?: string;
+  basePath?: "/admin" | "/oc";
   canManage?: boolean;
   index?: string;
 }) {
@@ -76,7 +76,7 @@ export function AdminTeamDetailView({
     try {
       await disbandMutation.mutateAsync({ reason: reason.trim() });
       setDisbandOpen(false);
-      router.replace("/admin/teams");
+      router.replace(`${basePath}/teams`);
     } catch {
       // Kept open with inline error
     }
@@ -113,7 +113,8 @@ export function AdminTeamDetailView({
 
         {!teamQuery.isPending &&
           teamQuery.error &&
-          teamQuery.error.status !== 404 && (
+          teamQuery.error.status !== 404 &&
+          teamQuery.error.status !== 400 && (
             <div
               role="alert"
               className="flex flex-col gap-3 border-b border-destructive/60 pb-6 sm:flex-row sm:items-center sm:justify-between"
@@ -264,8 +265,10 @@ export function AdminTeamDetailView({
         )}
       </main>
 
-      <Dialog
-        open={transferTarget !== null}
+      {canManage && (
+        <>
+          <Dialog
+            open={transferTarget !== null}
         onOpenChange={(open) => {
           if (!open && !transferMutation.isPending) setTransferTarget(null);
         }}
@@ -382,6 +385,8 @@ export function AdminTeamDetailView({
           </form>
         </DialogContent>
       </Dialog>
+        </>
+      )}
     </div>
   );
 }

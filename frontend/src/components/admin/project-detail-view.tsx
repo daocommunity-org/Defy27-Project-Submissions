@@ -68,12 +68,12 @@ export function AdminProjectDetailView({
   index = "07",
 }: {
   projectId: string;
-  basePath?: string;
+  basePath?: "/admin" | "/oc";
   canManage?: boolean;
   index?: string;
 }) {
   const projectQuery = useAdminProject(projectId);
-  const tracksQuery = useTracks();
+  const tracksQuery = useTracks(undefined, canManage);
   const assignAward = useAssignProjectAward(projectId);
   const removeAward = useRemoveProjectAward(projectId);
   const disqualifyMutation = useDisqualifyAdminProject(projectId);
@@ -195,7 +195,8 @@ export function AdminProjectDetailView({
 
         {!projectQuery.isPending &&
           projectQuery.error &&
-          projectQuery.error.status !== 404 && (
+          projectQuery.error.status !== 404 &&
+          projectQuery.error.status !== 400 && (
             <div
               role="alert"
               className="flex flex-col gap-3 border-b border-destructive/60 pb-6 sm:flex-row sm:items-center sm:justify-between"
@@ -639,8 +640,10 @@ export function AdminProjectDetailView({
         )}
       </main>
 
-      <Dialog
-        open={confirmAssignOpen}
+      {canManage && (
+        <>
+          <Dialog
+            open={confirmAssignOpen}
         onOpenChange={(open) => {
           if (!open && !assignAward.isPending) setConfirmAssignOpen(false);
         }}
@@ -800,6 +803,8 @@ export function AdminProjectDetailView({
           </form>
         </DialogContent>
       </Dialog>
+        </>
+      )}
     </div>
   );
 }
