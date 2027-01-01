@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -35,10 +36,16 @@ export function PublicShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-8">
             <Link
               href="/"
-              className="flex shrink-0 items-center gap-2 text-sm font-medium text-foreground transition-colors hover:text-primary"
+              className="flex shrink-0 items-center transition-opacity hover:opacity-85"
             >
-              <span className="size-2 bg-primary" aria-hidden="true" />
-              <span>Defy &apos;27</span>
+              <Image
+                src="/rectangle-logo.png"
+                alt="Defy '27"
+                width={112}
+                height={24}
+                preload
+                className="h-6 w-auto object-contain"
+              />
             </Link>
 
             <nav

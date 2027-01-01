@@ -27,17 +27,16 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <aside className="hidden flex-col justify-between border-r border-border bg-background px-12 py-10 lg:flex">
         <Link
           href="/"
-          className="inline-flex w-fit items-center gap-2.5 text-base font-medium text-foreground transition-colors hover:text-primary"
+          className="inline-flex w-fit items-center transition-opacity hover:opacity-85"
         >
           <Image
-            src="/logo.png"
-            alt=""
-            width={28}
+            src="/rectangle-logo.png"
+            alt="Defy '27"
+            width={130}
             height={28}
             preload
-            className="size-7 object-contain"
+            className="h-7 w-auto object-contain"
           />
-          <span>Defy &apos;27</span>
         </Link>
 
         <div className="max-w-lg py-8">
@@ -79,17 +78,16 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <main className="flex flex-col justify-between bg-background px-6 py-10 sm:px-12">
         <Link
           href="/"
-          className="inline-flex w-fit items-center gap-2.5 text-base font-medium text-foreground transition-colors hover:text-primary lg:hidden"
+          className="inline-flex w-fit items-center transition-opacity hover:opacity-85 lg:hidden"
         >
           <Image
-            src="/logo.png"
-            alt=""
-            width={28}
-            height={28}
+            src="/rectangle-logo.png"
+            alt="Defy '27"
+            width={112}
+            height={24}
             preload
-            className="size-7 object-contain"
+            className="h-6 w-auto object-contain"
           />
-          <span>Defy &apos;27</span>
         </Link>
 
         <div className="mx-auto my-auto w-full max-w-sm py-12 lg:py-0">
