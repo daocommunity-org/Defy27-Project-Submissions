@@ -17,16 +17,22 @@ Runs on `http://localhost:5173` to match the backend's default `FRONTEND_ORIGIN`
 
 - `src/app/(public)/` — Public routes (`/`)
 - `src/app/(auth)/` — Authentication routes (`/login`)
-- `src/app/(participant)/` — Participant portal (`/participant/*`)
+- `src/app/(participant)/` — Participant portal (`/participant`, `/participant/team`, `/participant/project`, `/participant/profile`)
 - `src/app/(sponsor)/` — Sponsor portal (`/sponsor/*`)
 - `src/app/(oc)/` — Organizer console (`/oc/*`)
 - `src/app/(admin)/` — Root Admin console (`/admin/*`)
-- `src/lib/api/` — Axios instance with CSRF + error interceptors (`axios.ts`), bare `csrfClient` (`csrf.ts`), `ApiError` (`error.ts`), domain API modules
+- `src/lib/api/` — Axios instance with CSRF + error interceptors (`axios.ts`), bare `csrfClient` (`csrf.ts`), `ApiError` (`error.ts`), domain API modules (`auth`, `event`, `users`, `teams`, `tracks`, `projects`, `media`)
+- `src/lib/media/` — Client-side image-to-WebP conversion helper
+- `src/lib/projects/` — Submission readiness checklist labels and step mapping
 - `src/lib/query/` — Centralized TanStack Query key factory (`keys.ts`)
 - `src/hooks/queries/` & `src/hooks/mutations/` — TanStack Query hooks
 - `src/components/providers/` — Client providers (`QueryProvider`)
+- `src/components/layout/` — Portal shells (`ParticipantShell`) and aligned `PageHeader`
 - `src/components/auth/` — Google login & authenticated portal shell components
-- `src/components/ui/` — `shadcn/ui` primitives
+- `src/components/participant/` — Participant overview and profile views
+- `src/components/teams/` — Team onboarding, roster management, and leader action dialogs
+- `src/components/projects/` — Multi-step project submission wizard, WebP uploader, tag list input, and step modules
+- `src/components/ui/` — `shadcn/ui` primitives (`badge`, `button`, `card`, `dialog`, `input`, `label`, `separator`, `skeleton`, `textarea`)
 - `src/types/api/` — TypeScript DTOs matching `docs/API.md`
 
 ## Scripts

@@ -1,0 +1,68 @@
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_DIMENSION_PX = 2048;
+const ALLOWED_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
+
+/**
+ * Converts PNG/JPEG images to WebP client-side (capped at 2048px on the longest side)
+ * so uploads use less storage and load faster. Existing WebP files pass through untouched
+ * when they already fit under the 5 MiB limit.
+ */
+export async function convertImageToWebP(file: File): Promise<File> {
+  if (!ALLOWED_MIME_TYPES.has(file.type)) {
+    throw new Error("Choose a PNG, JPEG, or WebP image");
+  }
+
+  if (file.type === "image/webp" && file.size <= MAX_IMAGE_BYTES) {
+    return file;
+  }
+
+  const bitmap = await loadImageBitmap(file);
+  try {
+    const scale = Math.min(
+      1,
+      MAX_DIMENSION_PX / Math.max(bitmap.width, bitmap.height),
+    );
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      if (file.size <= MAX_IMAGE_BYTES) return file;
+      throw new Error("Unable to process image in this browser");
+    }
+
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/webp", 0.85),
+    );
+
+    if (!blob) {
+      if (file.size <= MAX_IMAGE_BYTES) return file;
+      throw new Error("Unable to convert image to WebP");
+    }
+
+    if (blob.size > MAX_IMAGE_BYTES) {
+      throw new Error("Image must be 5 MB or smaller after compression");
+    }
+
+    const baseName = file.name.replace(/\.[^.]+$/, "") || "image";
+    return new File([blob], `${baseName}.webp`, { type: "image/webp" });
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function loadImageBitmap(file: File): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    throw new Error("Unable to read the selected image file");
+  }
+}

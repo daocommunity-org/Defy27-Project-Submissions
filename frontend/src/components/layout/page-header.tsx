@@ -1,0 +1,34 @@
+import type { ReactNode } from "react";
+
+interface PageHeaderProps {
+  index?: string;
+  title: string;
+  description: string;
+  actions?: ReactNode;
+}
+
+export function PageHeader({
+  index,
+  title,
+  description,
+  actions,
+}: PageHeaderProps) {
+  return (
+    <div className="border-b border-border">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-10">
+        <div className="min-w-0 space-y-1">
+          {index && (
+            <p className="font-mono text-xs text-muted-foreground tabular-nums">
+              [{index}]
+            </p>
+          )}
+          <h1 className="text-2xl font-medium tracking-tight text-foreground">
+            {title}
+          </h1>
+          <p className="text-sm text-muted-foreground">{description}</p>
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      </div>
+    </div>
+  );
+}
