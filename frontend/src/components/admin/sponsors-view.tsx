@@ -346,7 +346,7 @@ export function AdminSponsorsView({
                             src={safeLogo}
                             alt={sponsor.name}
                             referrerPolicy="no-referrer"
-                            className="size-10 shrink-0 rounded-sm border border-border object-cover"
+                            className="size-10 shrink-0 rounded-lg object-cover"
                           />
                         ) : (
                           <div className="flex size-10 shrink-0 items-center justify-center rounded-sm border border-border bg-card text-muted-foreground">

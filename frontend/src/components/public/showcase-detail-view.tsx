@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Award, ExternalLink, Loader2, Lock } from "lucide-react";
+import { ChevronLeft, Award, ExternalLink, Loader2, Lock } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
+import { PublicHeading } from "./public-heading";
 import { ExternalLinkChip } from "@/components/projects/external-link-chip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,7 +25,9 @@ const TECH_BUCKETS: { key: keyof TechStackDto; label: string }[] = [
 
 export function ShowcaseDetailView({ slug }: { slug: string }) {
   const projectQuery = useShowcaseProject(slug);
-  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const [failedImages, setFailedImages] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   if (
     !projectQuery.isFetching &&
@@ -59,34 +61,42 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
 
   return (
     <div>
-      <PageHeader
-        index="01"
+      <PublicHeading
+        pending={projectQuery.isPending}
         title={project?.name?.trim() || "Project detail"}
         description={
-          project ? `Team: ${project.teamName}` : "Public showcase project"
+          project ? `By ${project.teamName}` : "Public showcase project"
         }
         actions={
           <Link
             href="/showcase"
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/40"
+            className="inline-flex items-center gap-1 py-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary"
           >
-            <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            <ChevronLeft
+              className="size-4"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>Back to showcase</span>
           </Link>
         }
       />
 
-      <main className="w-full space-y-10 px-6 py-8 sm:px-8">
+      <main className="public-width space-y-14 pt-10 pb-20">
         {projectQuery.isPending && (
-          <div className="space-y-6" aria-busy="true" aria-label="Loading project">
+          <div
+            className="space-y-6"
+            aria-busy="true"
+            aria-label="Loading project"
+          >
             <Skeleton className="h-24 w-full rounded-sm bg-card" />
             <Skeleton className="h-56 w-full rounded-sm bg-card" />
           </div>
         )}
 
         {!projectQuery.isPending && projectQuery.error?.status === 403 && (
-          <div className="max-w-lg space-y-3 border-b border-border pb-8">
-            <div className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground">
+          <div className="max-w-lg space-y-3 ">
+            <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
               <Lock className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
               <span>Showcase locked</span>
             </div>
@@ -129,7 +139,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
 
         {project && (
           <>
-            <section className="flex flex-col gap-6 border-b border-border pb-8">
+            <section className="flex flex-col gap-6">
               <div className="flex min-w-0 items-start gap-4">
                 {safeLogo && !failedImages.has(safeLogo) && (
                   /* eslint-disable-next-line @next/next/no-img-element */
@@ -138,11 +148,11 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                     alt={project.name ?? "Project logo"}
                     referrerPolicy="no-referrer"
                     onError={() => markImageFailed(safeLogo)}
-                    className="size-16 shrink-0 rounded-sm border border-border object-cover"
+                    className="size-16 shrink-0 rounded-xl object-cover"
                   />
                 )}
                 <div className="min-w-0 space-y-2">
-                  <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                     {project.mainTrack && (
                       <Link
                         href={`/tracks/${encodeURIComponent(project.mainTrack.id)}`}
@@ -158,7 +168,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                     )}
                   </div>
                   {project.tagline && (
-                    <p className="text-base text-foreground">
+                    <p className="max-w-3xl text-xl leading-relaxed text-foreground">
                       {project.tagline}
                     </p>
                   )}
@@ -185,8 +195,10 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
             </section>
 
             {project.awards.length > 0 && (
-              <section className="space-y-3 border-b border-border pb-8">
-                <h2 className="text-sm font-medium text-foreground">Awards</h2>
+              <section className="public-panel glass-surface space-y-3">
+                <h2 className="text-2xl tracking-tight text-foreground">
+                  Awards
+                </h2>
                 <div className="divide-y divide-border border-t border-border">
                   {project.awards.map((award) => (
                     <div
@@ -201,7 +213,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                       <span className="font-medium text-foreground">
                         {award.prizeName}
                       </span>
-                      <span className="font-mono text-xs text-primary">
+                      <span className="text-sm text-primary">
                         {award.prize}
                       </span>
                       <Link
@@ -216,28 +228,30 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
               </section>
             )}
 
-            <section className="grid gap-8 border-b border-border pb-8 lg:grid-cols-2">
+            <section className="grid gap-10 lg:grid-cols-2 lg:gap-16">
               <div className="space-y-2">
-                <h2 className="text-sm font-medium text-foreground">
+                <h2 className="text-2xl tracking-tight text-foreground">
                   Description
                 </h2>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                <p className="whitespace-pre-wrap max-w-[68ch] text-base leading-7 text-foreground/75">
                   {project.description?.trim() || "Not provided"}
                 </p>
               </div>
               <div className="space-y-2">
-                <h2 className="text-sm font-medium text-foreground">
+                <h2 className="text-2xl tracking-tight text-foreground">
                   How it was built
                 </h2>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+                <p className="whitespace-pre-wrap max-w-[68ch] text-base leading-7 text-foreground/75">
                   {project.howItsMade?.trim() || "Not provided"}
                 </p>
               </div>
             </section>
 
             {(visibleCover || visibleGallery.length > 0) && (
-              <section className="space-y-4 border-b border-border pb-8">
-                <h2 className="text-sm font-medium text-foreground">Media</h2>
+              <section className="space-y-4 ">
+                <h2 className="text-2xl tracking-tight text-foreground">
+                  Media
+                </h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {visibleCover && (
                     <figure className="space-y-1.5">
@@ -247,7 +261,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                         alt="Cover"
                         referrerPolicy="no-referrer"
                         onError={() => markImageFailed(visibleCover)}
-                        className="aspect-video w-full rounded-sm border border-border object-cover"
+                        className="aspect-video w-full rounded-xl border border-border object-cover"
                       />
                       <figcaption className="text-xs text-muted-foreground">
                         Cover image
@@ -262,7 +276,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                         alt={img.caption ?? `Screenshot ${idx + 1}`}
                         referrerPolicy="no-referrer"
                         onError={() => markImageFailed(img.safeUrl)}
-                        className="aspect-video w-full rounded-sm border border-border object-cover"
+                        className="aspect-video w-full rounded-xl border border-border object-cover"
                       />
                       {img.caption && (
                         <figcaption className="text-xs text-muted-foreground">
@@ -275,9 +289,9 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
               </section>
             )}
 
-            <section className="grid gap-8 border-b border-border pb-8 lg:grid-cols-2">
+            <section className="grid gap-10 lg:grid-cols-2 lg:gap-16">
               <div className="space-y-4">
-                <h2 className="text-sm font-medium text-foreground">
+                <h2 className="text-2xl tracking-tight text-foreground">
                   Tech stack
                 </h2>
                 {populatedTechBuckets.length === 0 ? (
@@ -289,7 +303,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                     {populatedTechBuckets.map((bucket) => (
                       <div
                         key={bucket.key}
-                        className="grid grid-cols-[140px_1fr] gap-4 py-2.5"
+                        className="grid sm:grid-cols-[140px_minmax(0,1fr)] gap-4 py-2.5"
                       >
                         <dt className="text-muted-foreground">
                           {bucket.label}
@@ -304,11 +318,11 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
               </div>
 
               <div className="space-y-4">
-                <h2 className="text-sm font-medium text-foreground">
+                <h2 className="text-2xl tracking-tight text-foreground">
                   Chains &amp; deployments
                 </h2>
                 {project.chains.length > 0 && (
-                  <p className="font-mono text-xs text-foreground">
+                  <p className="text-sm text-foreground">
                     {project.chains.join(" · ")}
                   </p>
                 )}
@@ -362,8 +376,8 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
             </section>
 
             <section className="space-y-3">
-              <h2 className="text-sm font-medium text-foreground">Team</h2>
-              <div className="grid gap-x-8 border-t border-border sm:grid-cols-2 lg:grid-cols-3">
+              <h2 className="text-2xl tracking-tight text-foreground">Team</h2>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {project.members.map((member) => {
                   const safeAvatar = safeExternalUrl(member.avatarUrl);
                   const safeGithub = safeExternalUrl(member.githubUrl);
@@ -371,7 +385,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                   return (
                     <div
                       key={member.userId}
-                      className="flex items-center justify-between gap-3 border-b border-border py-3.5 text-xs"
+                      className="glass-surface flex items-center justify-between gap-3 rounded-2xl p-4 text-sm"
                     >
                       <Link
                         href={`/users/${encodeURIComponent(member.userId)}`}
@@ -384,10 +398,10 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                             alt={member.displayName}
                             referrerPolicy="no-referrer"
                             onError={() => markImageFailed(safeAvatar)}
-                            className="size-8 shrink-0 rounded-sm border border-border object-cover"
+                            className="size-8 shrink-0 rounded-xl border border-border object-cover"
                           />
                         ) : (
-                          <div className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-border bg-secondary font-mono text-[11px] font-medium text-primary">
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-[11px] font-medium text-primary">
                             {getInitials(member.displayName)}
                           </div>
                         )}
@@ -406,6 +420,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                             href={safeGithub}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={`${member.displayName} on GitHub`}
                             className="text-muted-foreground transition-colors hover:text-primary"
                           >
                             GitHub
@@ -416,6 +431,7 @@ export function ShowcaseDetailView({ slug }: { slug: string }) {
                             href={safeLinkedin}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={`${member.displayName} on LinkedIn`}
                             className="text-muted-foreground transition-colors hover:text-primary"
                           >
                             LinkedIn

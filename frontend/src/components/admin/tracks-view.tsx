@@ -3,9 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 
-import { SELECT_CLASS } from "@/components/admin/form-styles";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import {
   Dialog,
   DialogContent,
@@ -132,15 +132,16 @@ function TrackModalForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="track-kind">Kind</Label>
-          <select
+          <SimpleSelect
             id="track-kind"
             value={kind}
-            onChange={(e) => setKind(e.target.value as TrackKind)}
-            className={cn(SELECT_CLASS, "w-full")}
-          >
-            <option value="MAIN">Main track</option>
-            <option value="SPONSOR">Sponsor track</option>
-          </select>
+            onValueChange={(value) => setKind(value as TrackKind)}
+            options={[
+              { value: "MAIN", label: "Main track" },
+              { value: "SPONSOR", label: "Sponsor track" },
+            ]}
+            className="w-full"
+          />
         </div>
 
         <div className="space-y-2">
@@ -160,20 +161,15 @@ function TrackModalForm({
       {kind === "SPONSOR" && (
         <div className="space-y-2">
           <Label htmlFor="track-sponsor">Sponsor organization</Label>
-          <select
+          <SimpleSelect
             id="track-sponsor"
             required
             value={sponsorId}
-            onChange={(e) => setSponsorId(e.target.value)}
-            className={cn(SELECT_CLASS, "w-full")}
-          >
-            <option value="">Select sponsor</option>
-            {sponsors.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            placeholder="Select sponsor"
+            onValueChange={setSponsorId}
+            options={sponsors.map((s) => ({ value: s.id, label: s.name }))}
+            className="w-full"
+          />
           {sponsors.length === 0 && (
             <p className="text-xs text-warning">
               Create a sponsor organization first on the Sponsors page.

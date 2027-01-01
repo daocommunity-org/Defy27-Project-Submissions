@@ -3,9 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, Loader2 } from "lucide-react";
+import { ChevronLeft, ExternalLink, Loader2 } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
 import { ExternalLinkChip } from "@/components/projects/external-link-chip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +16,9 @@ import { roleLabel } from "@/types/api/common";
 export function PublicProfileView({ userId }: { userId: string }) {
   const profileQuery = usePublicProfile(userId);
   const eventQuery = useEvent();
-  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const [failedImages, setFailedImages] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   if (
     !profileQuery.isFetching &&
@@ -42,35 +43,33 @@ export function PublicProfileView({ userId }: { userId: string }) {
 
   return (
     <div>
-      <PageHeader
-        index="04"
-        title={profile?.displayName || "Builder profile"}
-        description={profile ? roleLabel(profile.role) : "Public user profile"}
-        actions={
-          <Link
-            href={eventQuery.data?.showcaseOpen ? "/showcase" : "/"}
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/40"
-          >
-            <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>
-              {eventQuery.data?.showcaseOpen
-                ? "Back to showcase"
-                : "Back to home"}
-            </span>
-          </Link>
-        }
-      />
-
-      <main className="w-full px-6 py-8 sm:px-8">
+      <div className="public-width pt-10 sm:pt-16">
+        <Link
+          href={eventQuery.data?.showcaseOpen ? "/showcase" : "/"}
+          className="inline-flex items-center gap-1 py-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary"
+        >
+          <ChevronLeft
+            className="size-4"
+            strokeWidth={1.5}
+            aria-hidden="true"
+          />
+          <span>
+            {eventQuery.data?.showcaseOpen
+              ? "Back to showcase"
+              : "Back to home"}
+          </span>
+        </Link>
+      </div>
+      <main className="public-width pt-9 pb-16">
         {profileQuery.isPending && (
           <div
             className="flex items-center gap-5"
             aria-busy="true"
             aria-label="Loading profile"
           >
-            <Skeleton className="size-20 rounded-sm bg-card" />
+            <Skeleton className="size-32 rounded-full bg-card" />
             <div className="space-y-2">
-              <Skeleton className="h-6 w-48 rounded-sm bg-card" />
+              <Skeleton className="h-6 w-36 rounded-sm bg-card" />
               <Skeleton className="h-4 w-32 rounded-sm bg-card" />
             </div>
           </div>
@@ -106,8 +105,8 @@ export function PublicProfileView({ userId }: { userId: string }) {
           )}
 
         {profile && (
-          <div className="grid gap-10 lg:grid-cols-12">
-            <section className="flex flex-col gap-6 sm:flex-row sm:items-start lg:col-span-8">
+          <div className="public-panel glass-surface grid gap-10 lg:grid-cols-12">
+            <section className="flex flex-col gap-6 sm:flex-row sm:items-center lg:col-span-8">
               {safeAvatar && !failedImages.has(safeAvatar) ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -115,30 +114,27 @@ export function PublicProfileView({ userId }: { userId: string }) {
                   alt={profile.displayName}
                   referrerPolicy="no-referrer"
                   onError={() => markImageFailed(safeAvatar)}
-                  className="size-20 shrink-0 rounded-sm border border-border object-cover"
+                  className="size-32 shrink-0 rounded-full border border-border object-cover"
                 />
               ) : (
-                <div className="flex size-20 shrink-0 items-center justify-center rounded-sm border border-border bg-secondary font-mono text-2xl font-medium text-primary">
+                <div className="flex size-32 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-3xl tracking-tight font-medium text-primary">
                   {getInitials(profile.displayName)}
                 </div>
               )}
 
-              <div className="space-y-4">
+              <div className="min-w-0 space-y-4">
                 <div className="space-y-1">
-                  <h2 className="text-2xl font-medium text-foreground">
+                  <h1 className="text-[clamp(2.25rem,4vw,4rem)] leading-[1.08] font-medium tracking-[-0.045em]">
                     {profile.displayName}
-                  </h2>
-                  <p className="font-mono text-xs text-primary">
+                  </h1>
+                  <p className="text-base text-primary">
                     {roleLabel(profile.role)}
                   </p>
                 </div>
 
                 {profile.githubUrl || profile.linkedinUrl ? (
                   <div className="flex flex-wrap gap-2">
-                    <ExternalLinkChip
-                      href={profile.githubUrl}
-                      label="GitHub"
-                    />
+                    <ExternalLinkChip href={profile.githubUrl} label="GitHub" />
                     <ExternalLinkChip
                       href={profile.linkedinUrl}
                       label="LinkedIn"
@@ -155,7 +151,7 @@ export function PublicProfileView({ userId }: { userId: string }) {
             {profile.sponsor && (
               <section
                 aria-labelledby="public-sponsor-heading"
-                className="space-y-3 border-t border-border pt-6 lg:col-span-4 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0"
+                className="space-y-3  lg:col-span-4  lg:pl-8 lg:pt-0"
               >
                 <h2
                   id="public-sponsor-heading"
@@ -171,7 +167,7 @@ export function PublicProfileView({ userId }: { userId: string }) {
                       alt={profile.sponsor.name}
                       referrerPolicy="no-referrer"
                       onError={() => markImageFailed(safeSponsorLogo)}
-                      className="size-10 shrink-0 rounded-sm border border-border object-cover"
+                      className="size-10 shrink-0 rounded-xl object-cover"
                     />
                   )}
                   <div className="min-w-0 space-y-0.5">

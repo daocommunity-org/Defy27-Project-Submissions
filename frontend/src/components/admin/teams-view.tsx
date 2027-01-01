@@ -4,11 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Download, Loader2, Search } from "lucide-react";
 
-import { SELECT_CLASS } from "@/components/admin/form-styles";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useExportAdminTeamsCsv } from "@/hooks/mutations/use-admin-export-mutations";
 import { useAdminTeams } from "@/hooks/queries/use-admin-teams";
@@ -87,19 +87,19 @@ export function AdminTeamsView({
             />
           </div>
 
-          <select
-            aria-label="Filter by size validity"
+          <SimpleSelect
+            ariaLabel="Filter by size validity"
             value={sizeFilter}
-            onChange={(e) => {
-              setSizeFilter(e.target.value as "ALL" | "VALID" | "INVALID");
+            onValueChange={(value) => {
+              setSizeFilter(value as "ALL" | "VALID" | "INVALID");
               setPage(1);
             }}
-            className={SELECT_CLASS}
-          >
-            <option value="ALL">All sizes</option>
-            <option value="VALID">Valid size</option>
-            <option value="INVALID">Needs members</option>
-          </select>
+            options={[
+              { value: "ALL", label: "All sizes" },
+              { value: "VALID", label: "Valid size" },
+              { value: "INVALID", label: "Needs members" },
+            ]}
+          />
         </div>
 
         {exportTeams.error && (

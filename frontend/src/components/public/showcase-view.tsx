@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Loader2, Lock, Search, Trophy, X } from "lucide-react";
+import { Loader2, Search, Trophy, X } from "lucide-react";
 
-import { SELECT_CLASS } from "@/components/admin/form-styles";
-import { PageHeader } from "@/components/layout/page-header";
+import { DirectorySkeleton } from "./directory-skeleton";
+import { ProjectCoverFallback } from "./project-cover-fallback";
+import { PublicHeading } from "./public-heading";
 import { PaginationBar } from "@/components/layout/pagination-bar";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEvent } from "@/hooks/queries/use-event";
 import { useShowcaseProjects } from "@/hooks/queries/use-showcase";
@@ -18,7 +20,6 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { formatCountdown, formatEventDate } from "@/lib/event-format";
 import { safeExternalUrl } from "@/lib/url";
-import { cn } from "@/lib/utils";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,7 +45,9 @@ export function ShowcaseView() {
 
   const [search, setSearch] = useState("");
   const [chain, setChain] = useState("");
-  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
+  const [failedImages, setFailedImages] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const debouncedSearch = useDebouncedValue(search, 250);
   const debouncedChain = useDebouncedValue(chain, 250);
@@ -131,10 +134,10 @@ export function ShowcaseView() {
 
   const hasActiveFilters = Boolean(
     search.trim() ||
-      chain.trim() ||
-      rawMainTrackId ||
-      rawSponsorTrackId ||
-      winnersOnly,
+    chain.trim() ||
+    rawMainTrackId ||
+    rawSponsorTrackId ||
+    winnersOnly,
   );
 
   const clearFilters = () => {
@@ -158,23 +161,13 @@ export function ShowcaseView() {
 
   return (
     <div>
-      <PageHeader
-        index="01"
+      <PublicHeading
         title="Project showcase"
-        description="Submitted projects and prize winners from Defy '27"
+        description="Submitted projects and prize winners from Defy ’27"
       />
 
-      <main className="w-full space-y-8 px-6 py-8 sm:px-8">
-        {eventQuery.isPending && (
-          <div className="space-y-6" aria-busy="true" aria-label="Loading showcase">
-            <Skeleton className="h-10 w-full rounded-sm bg-card" />
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {[0, 1, 2, 3, 4, 5].map((i) => (
-                <Skeleton key={i} className="h-64 w-full rounded-sm bg-card" />
-              ))}
-            </div>
-          </div>
-        )}
+      <main className="public-width space-y-8 pt-9 pb-16">
+        {eventQuery.isPending && <DirectorySkeleton kind="projects" filters />}
 
         {!eventQuery.isPending && eventQuery.error && (
           <div
@@ -203,44 +196,36 @@ export function ShowcaseView() {
         )}
 
         {showLocked && (
-          <section className="max-w-xl space-y-5 border-b border-border pb-10">
-            <div className="inline-flex items-center gap-2 font-mono text-xs text-muted-foreground">
-              <Lock className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-              <span>Showcase locked</span>
-            </div>
-            <h2 className="text-2xl font-medium text-foreground">
-              Projects will appear here after judging
-            </h2>
-            {event ? (
-              <div className="space-y-1">
+          <section className="glass-surface public-panel mx-auto flex max-w-xl flex-col items-center space-y-6 text-center">
+            <div className="space-y-2">
+              <h2 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+                Projects will be visible after submissions end
+              </h2>
+              {event ? (
                 <p className="text-sm text-muted-foreground">
-                  Public showcase opens on{" "}
+                  Opens on{" "}
                   <span className="font-mono text-foreground tabular-nums">
                     {formatEventDate(event.showcaseReleaseAt, event.timezone)}
                   </span>
                 </p>
-                {remainingMs !== null && !lockedByApi && (
-                  <p className="font-mono text-2xl font-medium text-primary tabular-nums">
-                    {formatCountdown(remainingMs)}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                The showcase release schedule has not been published yet.
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  The showcase release schedule has not been published yet.
+                </p>
+              )}
+            </div>
+
+            {event && remainingMs !== null && !lockedByApi && (
+              <p className="font-mono text-3xl font-medium text-primary tabular-nums sm:text-4xl">
+                {formatCountdown(remainingMs)}
               </p>
             )}
-            <div className="flex flex-wrap gap-3 pt-2">
-              <Link
-                href="/tracks"
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
+
+            <div className="flex flex-wrap justify-center gap-3 pt-1">
+              <Link href="/tracks" className="public-action action-lime">
                 <span>Browse tracks</span>
               </Link>
-              <Link
-                href="/sponsors"
-                className={cn(buttonVariants({ variant: "ghost" }))}
-              >
+              <Link href="/sponsors" className="public-action action-glass">
                 <span>View sponsors</span>
               </Link>
             </div>
@@ -249,8 +234,8 @@ export function ShowcaseView() {
 
         {showcaseOpen && !lockedByApi && (
           <>
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative w-full max-w-xs">
+            <div className="catalog-filters grid grid-cols-2 items-center gap-3 lg:grid-cols-[minmax(12rem,2fr)_1.2fr_1.2fr_1fr_auto_auto]">
+              <div className="relative col-span-2 min-w-0 lg:col-span-1">
                 <Search
                   className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                   strokeWidth={1.5}
@@ -269,48 +254,64 @@ export function ShowcaseView() {
                 />
               </div>
 
-              <select
-                aria-label="Filter by main track"
-                value={mainTrackId}
-                onChange={(e) =>
-                  updateUrlParams({ mainTrackId: e.target.value })
-                }
-                className={SELECT_CLASS}
-              >
-                <option value="">All main tracks</option>
-                {(mainTracksQuery.data?.items ?? []).map((track) => (
-                  <option key={track.id} value={track.id}>
-                    {track.name}
-                  </option>
-                ))}
-              </select>
+              {mainTracksQuery.isPending ? (
+                <Skeleton className="h-11 w-full" />
+              ) : (
+                <SimpleSelect
+                  disabled={mainTracksQuery.isError}
+                  ariaLabel="Filter by main track"
+                  value={mainTrackId || "ALL"}
+                  onValueChange={(value) =>
+                    updateUrlParams({
+                      mainTrackId: value === "ALL" ? "" : value,
+                    })
+                  }
+                  options={[
+                    { value: "ALL", label: "All main tracks" },
+                    ...(mainTracksQuery.data?.items ?? []).map((track) => ({
+                      value: track.id,
+                      label: track.name,
+                    })),
+                  ]}
+                  className="w-full min-w-0"
+                  contentClassName="rounded-xl"
+                />
+              )}
 
-              <select
-                aria-label="Filter by winning sponsor track"
-                value={sponsorTrackId}
-                onChange={(e) =>
-                  updateUrlParams({ sponsorTrackId: e.target.value })
-                }
-                className={SELECT_CLASS}
-              >
-                <option value="">All sponsor tracks</option>
-                {(sponsorTracksQuery.data?.items ?? []).map((track) => (
-                  <option key={track.id} value={track.id}>
-                    {track.name} (winners)
-                  </option>
-                ))}
-              </select>
+              {sponsorTracksQuery.isPending ? (
+                <Skeleton className="h-11 w-full" />
+              ) : (
+                <SimpleSelect
+                  disabled={sponsorTracksQuery.isError}
+                  ariaLabel="Filter by winning sponsor track"
+                  value={sponsorTrackId || "ALL"}
+                  onValueChange={(value) =>
+                    updateUrlParams({
+                      sponsorTrackId: value === "ALL" ? "" : value,
+                    })
+                  }
+                  options={[
+                    { value: "ALL", label: "All sponsor tracks" },
+                    ...(sponsorTracksQuery.data?.items ?? []).map((track) => ({
+                      value: track.id,
+                      label: `${track.name} (winners)`,
+                    })),
+                  ]}
+                  className="w-full min-w-0"
+                  contentClassName="rounded-xl"
+                />
+              )}
 
               <Input
                 value={chain}
                 maxLength={60}
                 aria-label="Filter by chain"
-                placeholder="Chain (e.g. Base)"
+                placeholder="Chain"
                 onChange={(e) => {
                   setChain(e.target.value);
                   if (page > 1) updateUrlParams({ page: 1 });
                 }}
-                className="w-40"
+                className="w-full"
               />
 
               <Button
@@ -319,7 +320,11 @@ export function ShowcaseView() {
                 aria-pressed={winnersOnly}
                 onClick={() => updateUrlParams({ winnersOnly: !winnersOnly })}
               >
-                <Trophy className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                <Trophy
+                  className="size-4"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
                 <span>Winners only</span>
               </Button>
 
@@ -337,16 +342,35 @@ export function ShowcaseView() {
               )}
             </div>
 
-            {projectsQuery.isPending && (
-              <div
-                className="grid gap-8 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-3"
-                aria-busy="true"
-                aria-label="Loading showcase projects"
-              >
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <Skeleton key={i} className="h-64 w-full rounded-sm bg-card" />
-                ))}
-              </div>
+            {[mainTracksQuery, sponsorTracksQuery].map(
+              (query, index) =>
+                query.isError && (
+                  <div
+                    key={index}
+                    role="alert"
+                    className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground"
+                  >
+                    {index === 0 ? "Main tracks" : "Sponsor tracks"} could not
+                    be loaded.
+                    <Button
+                      variant="outline"
+                      disabled={query.isFetching}
+                      aria-busy={query.isFetching}
+                      onClick={() => void query.refetch()}
+                    >
+                      {query.isFetching && (
+                        <Loader2
+                          className="size-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                      )}
+                      Retry
+                    </Button>
+                  </div>
+                ),
+            )}
+            {(projectsQuery.isPending || projectsQuery.isPlaceholderData) && (
+              <DirectorySkeleton kind="projects" />
             )}
 
             {!projectsQuery.isPending && projectsQuery.error && (
@@ -378,14 +402,16 @@ export function ShowcaseView() {
               </div>
             )}
 
-            {projectsQuery.data && (
+            {projectsQuery.data && !projectsQuery.isPlaceholderData && (
               <>
                 {projectsQuery.data.items.length === 0 ? (
-                  <div className="border-t border-border py-14 text-center text-sm text-muted-foreground">
-                    No submitted projects match these filters
+                  <div className="py-14 text-center text-sm text-muted-foreground">
+                    {hasActiveFilters
+                      ? "No projects match these filters"
+                      : "No projects have been published yet"}
                   </div>
                 ) : (
-                  <div className="grid gap-x-8 gap-y-10 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="panel-grid">
                     {projectsQuery.data.items.map((project) => {
                       const safeCover = safeExternalUrl(project.coverImageUrl);
                       const safeLogo = safeExternalUrl(project.logoUrl);
@@ -396,11 +422,11 @@ export function ShowcaseView() {
                       return (
                         <article
                           key={project.id}
-                          className="group flex flex-col border-b border-border pb-6"
+                          className="group flex min-w-0 flex-col pb-4"
                         >
                           <Link
                             href={`/showcase/${encodeURIComponent(project.slug)}`}
-                            className="flex flex-1 flex-col gap-4"
+                            className="flex flex-1 flex-col gap-5 rounded-[1.25rem]"
                           >
                             {showCover ? (
                               /* eslint-disable-next-line @next/next/no-img-element */
@@ -409,12 +435,13 @@ export function ShowcaseView() {
                                 alt={project.name ?? "Project cover"}
                                 referrerPolicy="no-referrer"
                                 onError={() => markImageFailed(safeCover)}
-                                className="aspect-video w-full rounded-sm border border-border object-cover"
+                                className="aspect-video w-full rounded-[1.25rem] object-cover"
                               />
                             ) : (
-                              <div className="flex aspect-video w-full items-center justify-center rounded-sm border border-border bg-card font-mono text-xs text-muted-foreground">
-                                {project.mainTrack?.name ?? "Defy '27"}
-                              </div>
+                              <ProjectCoverFallback
+                                name={project.name?.trim() || project.teamName}
+                                track={project.mainTrack?.name}
+                              />
                             )}
 
                             <div className="flex flex-1 flex-col gap-2">
@@ -427,15 +454,15 @@ export function ShowcaseView() {
                                       alt=""
                                       referrerPolicy="no-referrer"
                                       onError={() => markImageFailed(safeLogo)}
-                                      className="size-7 shrink-0 rounded-sm border border-border object-cover"
+                                      className="size-8 shrink-0 rounded-lg object-cover"
                                     />
                                   )}
-                                  <h2 className="truncate text-base font-medium text-foreground transition-colors group-hover:text-primary">
+                                  <h2 className="truncate text-xl font-medium tracking-tight text-foreground transition-colors group-hover:text-primary">
                                     {project.name?.trim() || "Untitled project"}
                                   </h2>
                                 </div>
                                 {project.awards.length > 0 && (
-                                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-primary tabular-nums">
+                                  <span className="inline-flex shrink-0 items-center gap-1 text-sm text-primary tabular-nums">
                                     <Trophy
                                       className="size-3.5"
                                       strokeWidth={1.5}
@@ -447,22 +474,14 @@ export function ShowcaseView() {
                               </div>
 
                               {project.tagline && (
-                                <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                                <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                                   {project.tagline}
                                 </p>
                               )}
 
-                              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3 text-xs text-muted-foreground">
+                              <div className="mt-auto flex flex-wrap items-center gap-2 pt-1 text-sm text-muted-foreground">
                                 <span className="truncate">
-                                  {project.teamName}
-                                </span>
-                                <span className="inline-flex items-center gap-1 font-mono text-foreground transition-colors group-hover:text-primary">
-                                  <span>View</span>
-                                  <ArrowRight
-                                    className="size-3.5"
-                                    strokeWidth={1.5}
-                                    aria-hidden="true"
-                                  />
+                                  By {project.teamName}
                                 </span>
                               </div>
                             </div>
@@ -475,7 +494,9 @@ export function ShowcaseView() {
 
                 <PaginationBar
                   pagination={projectsQuery.data.pagination}
-                  onPageChange={(nextPage) => updateUrlParams({ page: nextPage })}
+                  onPageChange={(nextPage) =>
+                    updateUrlParams({ page: nextPage })
+                  }
                   disabled={projectsQuery.isFetching}
                 />
               </>

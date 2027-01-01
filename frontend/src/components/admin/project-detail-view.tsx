@@ -13,9 +13,9 @@ import {
   Trash2,
 } from "lucide-react";
 
-import { SELECT_CLASS } from "@/components/admin/form-styles";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import {
   Dialog,
   DialogContent,
@@ -232,7 +232,7 @@ export function AdminProjectDetailView({
                     src={safeLogo}
                     alt={project.name ?? "Project logo"}
                     referrerPolicy="no-referrer"
-                    className="size-16 shrink-0 rounded-sm border border-border object-cover"
+                    className="size-16 shrink-0 rounded-lg object-cover"
                   />
                 )}
                 <div className="min-w-0 space-y-2">
@@ -402,19 +402,17 @@ export function AdminProjectDetailView({
                     >
                       Assign a prize
                     </Label>
-                    <select
+                    <SimpleSelect
                       id="assign-prize-select"
                       value={selectedPrizeId}
-                      onChange={(e) => setSelectedPrizeId(e.target.value)}
-                      className={cn(SELECT_CLASS, "w-full")}
-                    >
-                      <option value="">Select prize tier</option>
-                      {availablePrizes.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.label}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Select prize tier"
+                      onValueChange={setSelectedPrizeId}
+                      options={availablePrizes.map((p) => ({
+                        value: p.id,
+                        label: p.label,
+                      }))}
+                      className="w-full"
+                    />
                   </div>
                   <Button
                     type="submit"

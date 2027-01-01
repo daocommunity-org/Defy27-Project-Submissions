@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Award, Loader2 } from "lucide-react";
+import { ChevronLeft, Award, Loader2 } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
+import { PublicHeading } from "./public-heading";
 import { ExternalLinkChip } from "@/components/projects/external-link-chip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,8 +31,8 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
 
   return (
     <div>
-      <PageHeader
-        index="02"
+      <PublicHeading
+        pending={trackQuery.isPending}
         title={track?.name || "Track details"}
         description={
           track
@@ -44,17 +44,25 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
         actions={
           <Link
             href="/tracks"
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/40"
+            className="inline-flex items-center gap-1 py-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary"
           >
-            <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            <ChevronLeft
+              className="size-4"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>Back to tracks</span>
           </Link>
         }
       />
 
-      <main className="w-full space-y-10 px-6 py-8 sm:px-8">
+      <main className="public-width space-y-14 pt-10 pb-20">
         {trackQuery.isPending && (
-          <div className="space-y-6" aria-busy="true" aria-label="Loading track">
+          <div
+            className="space-y-6"
+            aria-busy="true"
+            aria-label="Loading track"
+          >
             <Skeleton className="h-20 w-full rounded-sm bg-card" />
             <Skeleton className="h-48 w-full rounded-sm bg-card" />
           </div>
@@ -91,10 +99,11 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
 
         {track && (
           <>
-            <section className="flex flex-col gap-6 border-b border-border pb-8 lg:flex-row lg:items-start lg:justify-between">
+            <section className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
               <div className="max-w-2xl space-y-3">
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-                  {track.description?.trim() || "No track description provided."}
+                <p className="whitespace-pre-wrap max-w-[68ch] text-base leading-7 text-foreground/75">
+                  {track.description?.trim() ||
+                    "No track description provided."}
                 </p>
                 {showcaseOpen && (
                   <Link
@@ -103,24 +112,19 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
                         ? `/showcase?mainTrackId=${encodeURIComponent(track.id)}`
                         : `/showcase?sponsorTrackId=${encodeURIComponent(track.id)}`
                     }
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                    className="public-action action-glass mt-3"
                   >
                     <span>
                       {track.kind === "MAIN"
                         ? "View projects in this track"
                         : "View winning projects"}
                     </span>
-                    <ArrowRight
-                      className="size-3.5"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
                   </Link>
                 )}
               </div>
 
               {track.sponsor && (
-                <div className="flex shrink-0 flex-wrap items-center gap-4 border-l border-border pl-6">
+                <div className="flex min-w-0 flex-wrap items-center gap-4 lg:max-w-[35%]  lg:pl-6">
                   {safeSponsorLogo && failedLogoUrl !== safeSponsorLogo && (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
@@ -128,7 +132,7 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
                       alt={track.sponsor.name}
                       referrerPolicy="no-referrer"
                       onError={() => setFailedLogoUrl(safeSponsorLogo)}
-                      className="size-10 shrink-0 rounded-sm border border-border object-cover"
+                      className="size-10 shrink-0 rounded-xl object-cover"
                     />
                   )}
                   <div className="space-y-0.5">
@@ -150,12 +154,12 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
               )}
             </section>
 
-            <section className="space-y-4">
-              <h2 className="text-sm font-medium text-foreground">
+            <section className="public-panel glass-surface space-y-4">
+              <h2 className="text-2xl tracking-tight text-foreground">
                 Prize tiers
               </h2>
               {track.prizes.length === 0 ? (
-                <p className="border-t border-border pt-6 text-sm text-muted-foreground">
+                <p className=" text-sm text-muted-foreground">
                   No prizes have been listed for this track yet.
                 </p>
               ) : (
@@ -181,10 +185,10 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
                               <span>{prize.prizeName}</span>
                             </span>
                           </td>
-                          <td className="py-3.5 pr-4 font-mono text-xs text-primary">
+                          <td className="py-3.5 pr-4 text-sm text-primary">
                             {prize.prize}
                           </td>
-                          <td className="py-3.5 text-xs text-muted-foreground">
+                          <td className="py-3.5 text-sm text-muted-foreground">
                             {prize.description ?? "—"}
                           </td>
                         </tr>

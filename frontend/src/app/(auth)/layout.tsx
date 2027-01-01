@@ -1,87 +1,54 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { publicType } from "@/components/public/type";
 
-const SUBMISSION_STEPS = [
-  {
-    index: "01",
-    title: "Form your team",
-    description: "Create a team or join with an invite code",
-  },
-  {
-    index: "02",
-    title: "Document your build",
-    description:
-      "Add architecture, repository links, demo video, and sponsor tracks",
-  },
-  {
-    index: "03",
-    title: "Submit before deadline",
-    description: "Finalize your entry for judging and the public showcase",
-  },
-] as const;
+import styles from "./login.module.css";
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1.15fr_0.85fr]">
-      <aside className="hidden flex-col justify-between border-r border-border bg-background px-12 py-10 lg:flex">
-        <div className="flex items-center gap-2">
-          <span className="size-2 bg-primary" aria-hidden="true" />
-          <span className="text-base font-medium text-foreground">
-            Defy &apos;27
-          </span>
-        </div>
+    <div className={`defy-theme ${publicType.variable} ${styles.shell}`}>
+      <header className="flex items-center justify-between">
+        <Link
+          href="/"
+          className="cursor-pointer transition-opacity hover:opacity-80"
+        >
+          <Image
+            src="/rectangle-logo.png"
+            alt="Defy ’27"
+            width={132}
+            height={28}
+            preload
+            className="h-auto w-28 sm:w-32"
+          />
+        </Link>
+        <Link href="/showcase" className="public-action action-glass">
+          Showcase
+        </Link>
+      </header>
 
-        <div className="max-w-lg py-8">
-          <h1 className="text-4xl font-medium leading-tight tracking-tight text-foreground">
-            Build, ship, and submit for Defy &apos;27
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            Register your team, document your project, and publish your work to
-            the hackathon showcase
-          </p>
+      <picture className={styles.art}>
+        <source
+          media="(max-width: 39.99rem), (max-width: 51.99rem) and (min-height: 30.01rem), (min-aspect-ratio: 3/1)"
+          srcSet="/defy-ascent-wide.webp"
+        />
+        <Image
+          src="/defy-ascent.webp"
+          alt=""
+          unoptimized
+          fill
+          fetchPriority="high"
+          loading="eager"
+          className="object-cover"
+        />
+      </picture>
 
-          <ol className="mt-8 border-t border-border">
-            {SUBMISSION_STEPS.map((step) => (
-              <li
-                key={step.index}
-                className="flex items-baseline gap-4 border-b border-border py-4"
-              >
-                <span className="shrink-0 font-mono text-xs tabular-nums text-primary">
-                  [{step.index}]
-                </span>
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-foreground">
-                    {step.title}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {step.description}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
+      <main className="w-full max-w-[25rem] place-self-center">{children}</main>
 
-        <p className="font-mono text-xs tabular-nums text-muted-foreground">
-          Defy &apos;27 Hackathon
-        </p>
-      </aside>
-
-      <main className="flex flex-col justify-between bg-background px-6 py-10 sm:px-12">
-        <div className="flex items-center gap-2 lg:hidden">
-          <span className="size-2 bg-primary" aria-hidden="true" />
-          <span className="text-base font-medium text-foreground">
-            Defy &apos;27
-          </span>
-        </div>
-
-        <div className="mx-auto my-auto w-full max-w-sm py-12 lg:py-0">
-          {children}
-        </div>
-
-        <p className="text-center text-xs text-muted-foreground lg:text-left">
-          Need access? Contact the Defy &apos;27 team
-        </p>
-      </main>
+      <footer className="flex items-center justify-between gap-3 text-xs text-foreground/55">
+        <span>© 2027 Defy</span>
+        <span>Project submissions</span>
+      </footer>
     </div>
   );
 }

@@ -3,10 +3,10 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Loader2, Plus, Search, Upload } from "lucide-react";
 
-import { SELECT_CLASS } from "@/components/admin/form-styles";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { Button } from "@/components/ui/button";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import {
   Dialog,
   DialogContent,
@@ -123,35 +123,31 @@ function AddAccessForm({
 
       <div className="space-y-2">
         <Label htmlFor="add-access-role">Role</Label>
-        <select
+        <SimpleSelect
           id="add-access-role"
           value={role}
-          onChange={(e) => setRole(e.target.value as AssignableRole)}
-          className={cn(SELECT_CLASS, "w-full")}
-        >
-          <option value="PARTICIPANT">Participant</option>
-          <option value="SPONSOR">Sponsor</option>
-          {canAssignOc && <option value="OC">Organizer</option>}
-        </select>
+          onValueChange={(value) => setRole(value as AssignableRole)}
+          options={[
+            { value: "PARTICIPANT", label: "Participant" },
+            { value: "SPONSOR", label: "Sponsor" },
+            ...(canAssignOc ? [{ value: "OC", label: "Organizer" }] : []),
+          ]}
+          className="w-full"
+        />
       </div>
 
       {role === "SPONSOR" && (
         <div className="space-y-2">
           <Label htmlFor="add-access-sponsor">Sponsor organization</Label>
-          <select
+          <SimpleSelect
             id="add-access-sponsor"
             required
             value={sponsorId}
-            onChange={(e) => setSponsorId(e.target.value)}
-            className={cn(SELECT_CLASS, "w-full")}
-          >
-            <option value="">Select sponsor</option>
-            {sponsors.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
+            placeholder="Select sponsor"
+            onValueChange={setSponsorId}
+            options={sponsors.map((s) => ({ value: s.id, label: s.name }))}
+            className="w-full"
+          />
           {sponsors.length === 0 && (
             <p className="text-xs text-warning">
               {canAssignOc
@@ -526,34 +522,30 @@ function RowActionModalForm({
         <>
           <div className="space-y-2">
             <Label htmlFor="edit-access-role">New role</Label>
-            <select
+            <SimpleSelect
               id="edit-access-role"
               value={role}
-              onChange={(e) => setRole(e.target.value as AssignableRole)}
-              className={cn(SELECT_CLASS, "w-full")}
-            >
-              <option value="PARTICIPANT">Participant</option>
-              <option value="SPONSOR">Sponsor</option>
-              <option value="OC">Organizer</option>
-            </select>
+              onValueChange={(value) => setRole(value as AssignableRole)}
+              options={[
+                { value: "PARTICIPANT", label: "Participant" },
+                { value: "SPONSOR", label: "Sponsor" },
+                { value: "OC", label: "Organizer" },
+              ]}
+              className="w-full"
+            />
           </div>
           {role === "SPONSOR" && (
             <div className="space-y-2">
               <Label htmlFor="edit-access-sponsor">Sponsor organization</Label>
-              <select
+              <SimpleSelect
                 id="edit-access-sponsor"
                 required
                 value={sponsorId}
-                onChange={(e) => setSponsorId(e.target.value)}
-                className={cn(SELECT_CLASS, "w-full")}
-              >
-                <option value="">Select sponsor</option>
-                {sponsors.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                placeholder="Select sponsor"
+                onValueChange={setSponsorId}
+                options={sponsors.map((s) => ({ value: s.id, label: s.name }))}
+                className="w-full"
+              />
             </div>
           )}
         </>
@@ -686,34 +678,34 @@ export function AdminAccessView({
             />
           </div>
 
-          <select
-            aria-label="Filter by role"
+          <SimpleSelect
+            ariaLabel="Filter by role"
             value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value as PlatformRole | "ALL");
+            onValueChange={(value) => {
+              setRoleFilter(value as PlatformRole | "ALL");
               setPage(1);
             }}
-            className={SELECT_CLASS}
-          >
-            <option value="ALL">All roles</option>
-            <option value="PARTICIPANT">Participant</option>
-            <option value="SPONSOR">Sponsor</option>
-            {isAdmin && <option value="OC">Organizer</option>}
-          </select>
+            options={[
+              { value: "ALL", label: "All roles" },
+              { value: "PARTICIPANT", label: "Participant" },
+              { value: "SPONSOR", label: "Sponsor" },
+              ...(isAdmin ? [{ value: "OC", label: "Organizer" }] : []),
+            ]}
+          />
 
-          <select
-            aria-label="Filter by status"
+          <SimpleSelect
+            ariaLabel="Filter by status"
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as AccessStatusFilter | "ALL");
+            onValueChange={(value) => {
+              setStatusFilter(value as AccessStatusFilter | "ALL");
               setPage(1);
             }}
-            className={SELECT_CLASS}
-          >
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="REVOKED">Revoked</option>
-          </select>
+            options={[
+              { value: "ALL", label: "All statuses" },
+              { value: "ACTIVE", label: "Active" },
+              { value: "REVOKED", label: "Revoked" },
+            ]}
+          />
         </div>
 
         {accessQuery.isPending && (

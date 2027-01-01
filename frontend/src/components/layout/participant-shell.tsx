@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound, usePathname, useRouter } from "next/navigation";
 import {
@@ -66,10 +67,16 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
           <div className="flex items-center justify-between px-2">
             <Link
               href={authorizedMe ? "/participant" : "/login"}
-              className="flex items-center gap-2 text-sm font-medium text-sidebar-foreground transition-colors hover:text-primary"
+              className="flex items-center transition-opacity hover:opacity-85"
             >
-              <span className="size-2 bg-primary" aria-hidden="true" />
-              <span>Defy &apos;27</span>
+              <Image
+                src="/rectangle-logo.png"
+                alt="Defy '27"
+                width={93}
+                height={20}
+                preload
+                className="h-5 w-auto object-contain"
+              />
             </Link>
             {authorizedMe ? (
               <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -200,12 +207,14 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b border-border bg-background/95 md:hidden">
           <div className="flex h-12 items-center justify-between px-4">
-            <div className="flex items-center gap-2">
-              <span className="size-2 bg-primary" aria-hidden="true" />
-              <span className="text-sm font-medium text-foreground">
-                Defy &apos;27
-              </span>
-            </div>
+            <Image
+              src="/rectangle-logo.png"
+              alt="Defy '27"
+              width={93}
+              height={20}
+              preload
+              className="h-5 w-auto object-contain"
+            />
             <Button
               variant="ghost"
               size="sm"

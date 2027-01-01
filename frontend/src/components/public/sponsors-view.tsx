@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ExternalLink, Loader2, Search, X } from "lucide-react";
+import { Globe, Loader2, Search, X } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
+import { DirectorySkeleton } from "./directory-skeleton";
+import { PublicHeading } from "./public-heading";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+
 import { usePublicSponsors } from "@/hooks/queries/use-public-sponsors";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { safeExternalUrl } from "@/lib/url";
@@ -36,13 +37,12 @@ export function PublicSponsorsView() {
 
   return (
     <div>
-      <PageHeader
-        index="03"
+      <PublicHeading
         title="Sponsors"
         description="Organizations supporting Defy '27 with tracks and prizes"
       />
 
-      <main className="w-full space-y-6 px-6 py-8 sm:px-8">
+      <main className="public-width space-y-6 pt-9 pb-16">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative w-full max-w-sm">
             <Search
@@ -80,16 +80,8 @@ export function PublicSponsorsView() {
           )}
         </div>
 
-        {sponsorsQuery.isPending && (
-          <div
-            className="grid gap-8 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-3"
-            aria-busy="true"
-            aria-label="Loading sponsors"
-          >
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <Skeleton key={i} className="h-32 w-full rounded-sm bg-card" />
-            ))}
-          </div>
+        {(sponsorsQuery.isPending || sponsorsQuery.isPlaceholderData) && (
+          <DirectorySkeleton kind="sponsors" />
         )}
 
         {!sponsorsQuery.isPending && sponsorsQuery.error && (
@@ -118,35 +110,44 @@ export function PublicSponsorsView() {
           </div>
         )}
 
-        {sponsorsQuery.data && (
+        {sponsorsQuery.data && !sponsorsQuery.isPlaceholderData && (
           <>
             {sponsorsQuery.data.items.length === 0 ? (
-              <div className="border-t border-border py-14 text-center text-sm text-muted-foreground">
-                No sponsors match your search
+              <div className="py-14 text-center text-sm text-muted-foreground">
+                {search.trim()
+                  ? "No sponsors match your search"
+                  : "Sponsors will appear here once announced"}
               </div>
             ) : (
-              <div className="grid gap-x-8 gap-y-8 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="panel-grid">
                 {sponsorsQuery.data.items.map((sponsor) => {
                   const safeLogo = safeExternalUrl(sponsor.logoUrl);
                   const safeWebsite = safeExternalUrl(sponsor.websiteUrl);
                   return (
                     <article
                       key={sponsor.id}
-                      className="flex flex-col justify-between gap-4 border-b border-border pb-6"
+                      className="glass-surface public-panel flex min-w-0 flex-col justify-between gap-8"
                     >
                       <div className="space-y-3">
                         <div className="flex items-center gap-3">
-                          {safeLogo && !failedLogos.has(safeLogo) && (
+                          {safeLogo && !failedLogos.has(safeLogo) ? (
                             /* eslint-disable-next-line @next/next/no-img-element */
                             <img
                               src={safeLogo}
                               alt={sponsor.name}
                               referrerPolicy="no-referrer"
                               onError={() => markLogoFailed(safeLogo)}
-                              className="size-10 shrink-0 rounded-sm border border-border object-cover"
+                              className="size-14 shrink-0 rounded-xl object-contain"
                             />
+                          ) : (
+                            <span
+                              aria-hidden="true"
+                              className="grid size-12 shrink-0 place-items-center rounded-xl bg-secondary text-xl font-medium text-primary"
+                            >
+                              {sponsor.name.slice(0, 1)}
+                            </span>
                           )}
-                          <h2 className="truncate text-base font-medium text-foreground">
+                          <h2 className="truncate text-xl font-medium tracking-tight text-foreground">
                             <Link
                               href={`/sponsors/${encodeURIComponent(sponsor.id)}`}
                               className="transition-colors hover:text-primary"
@@ -156,13 +157,13 @@ export function PublicSponsorsView() {
                           </h2>
                         </div>
                         {sponsor.description && (
-                          <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">
+                          <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
                             {sponsor.description}
                           </p>
                         )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 pt-1 text-xs">
+                      <div className="flex items-center justify-between gap-3 pt-1 text-sm">
                         {safeWebsite ? (
                           <a
                             href={safeWebsite}
@@ -171,7 +172,7 @@ export function PublicSponsorsView() {
                             className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-primary"
                           >
                             <span>Website</span>
-                            <ExternalLink
+                            <Globe
                               className="size-3.5"
                               strokeWidth={1.5}
                               aria-hidden="true"
@@ -183,14 +184,9 @@ export function PublicSponsorsView() {
 
                         <Link
                           href={`/sponsors/${encodeURIComponent(sponsor.id)}`}
-                          className="inline-flex items-center gap-1 font-medium text-foreground transition-colors hover:text-primary"
+                          className="public-action compact-action action-glass"
                         >
                           <span>View tracks</span>
-                          <ArrowRight
-                            className="size-3.5"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
                         </Link>
                       </div>
                     </article>
