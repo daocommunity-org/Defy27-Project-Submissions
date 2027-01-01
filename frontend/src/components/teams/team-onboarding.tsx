@@ -65,10 +65,10 @@ export function TeamOnboarding({
         </p>
       )}
 
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid divide-y divide-border border-y border-border md:grid-cols-2 md:divide-x md:divide-y-0">
         <form
           onSubmit={handleCreate}
-          className="flex flex-col justify-between space-y-6 rounded-sm border border-border bg-card p-6"
+          className="flex flex-col justify-between space-y-6 py-7 md:pr-8"
         >
           <div className="space-y-4">
             <div className="space-y-1">
@@ -135,7 +135,7 @@ export function TeamOnboarding({
 
         <form
           onSubmit={handleJoin}
-          className="flex flex-col justify-between space-y-6 rounded-sm border border-border bg-card p-6"
+          className="flex flex-col justify-between space-y-6 py-7 md:pl-8"
         >
           <div className="space-y-4">
             <div className="space-y-1">

@@ -4,10 +4,10 @@ import { useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useUploadImage } from "@/hooks/mutations/use-upload-image";
 import { safeExternalUrl } from "@/lib/url";
+import { cn } from "@/lib/utils";
 
 interface ImageUploadFieldProps {
   id: string;
@@ -50,79 +50,67 @@ export function ImageUploadField({
     }
   };
 
+  const openPicker = () => {
+    if (!disabled && !uploadMutation.isPending) {
+      inputRef.current?.click();
+    }
+  };
+
   const displayError = localError ?? error;
   const uploading = uploadMutation.isPending;
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id} className="text-sm font-medium text-foreground">
-          {label}
-        </Label>
-        {value && !disabled && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setLocalError(null);
-              onChange("");
-            }}
-            className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
-          >
-            <Trash2 className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-            <span>Clear</span>
-          </Button>
-        )}
-      </div>
+      <Label htmlFor={id} className="text-sm font-medium text-foreground">
+        {label}
+      </Label>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        {safePreview ? (
-          <div
-            className={
-              previewAspect === "square"
-                ? "size-20 shrink-0 overflow-hidden rounded-sm border border-border bg-card"
-                : "h-24 w-40 shrink-0 overflow-hidden rounded-sm border border-border bg-card"
-            }
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+      <input
+        id={id}
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className="sr-only"
+        disabled={disabled || uploading}
+        onChange={(e) => void handleFile(e.target.files?.[0])}
+      />
+
+      <div className="flex flex-wrap items-center gap-4">
+        <button
+          type="button"
+          onClick={openPicker}
+          disabled={disabled || uploading}
+          aria-label={safePreview ? `Replace ${label}` : `Upload ${label}`}
+          className={cn(
+            "relative shrink-0 overflow-hidden rounded-sm border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+            previewAspect === "square" ? "size-16" : "h-20 w-36",
+            safePreview
+              ? "border-border bg-card hover:border-foreground/40"
+              : "flex items-center justify-center border-dashed border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+          )}
+        >
+          {safePreview ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={safePreview}
               alt={label}
               referrerPolicy="no-referrer"
               className="size-full object-cover"
             />
-          </div>
-        ) : (
-          <div
-            className={
-              previewAspect === "square"
-                ? "flex size-20 shrink-0 items-center justify-center rounded-sm border border-dashed border-border bg-card text-muted-foreground"
-                : "flex h-24 w-40 shrink-0 items-center justify-center rounded-sm border border-dashed border-border bg-card text-muted-foreground"
-            }
-            aria-hidden="true"
-          >
-            <ImagePlus className="size-5" strokeWidth={1.5} />
-          </div>
-        )}
+          ) : (
+            <ImagePlus className="size-5" strokeWidth={1.5} aria-hidden="true" />
+          )}
+        </button>
 
-        <div className="min-w-0 flex-1 space-y-2">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              disabled={disabled || uploading}
-              onChange={(e) => void handleFile(e.target.files?.[0])}
-            />
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={disabled || uploading}
               aria-busy={uploading}
-              onClick={() => inputRef.current?.click()}
+              onClick={openPicker}
             >
               {uploading ? (
                 <Loader2
@@ -137,36 +125,42 @@ export function ImageUploadField({
                   aria-hidden="true"
                 />
               )}
-              <span>Upload image</span>
+              <span>{safePreview ? "Replace" : "Upload image"}</span>
             </Button>
-            <span className="text-xs text-muted-foreground">
-              PNG, JPEG, or WebP (max 5 MB)
-            </span>
+
+            {value && !disabled && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={uploading}
+                onClick={() => {
+                  setLocalError(null);
+                  onChange("");
+                }}
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <Trash2
+                  className="size-3.5"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+                <span>Remove</span>
+              </Button>
+            )}
           </div>
 
-          <Input
-            id={id}
-            type="url"
-            value={value}
-            disabled={disabled || uploading}
-            aria-invalid={Boolean(displayError)}
-            placeholder="https://..."
-            onChange={(e) => {
-              setLocalError(null);
-              onChange(e.target.value);
-            }}
-          />
-
-          {hint && !displayError && (
-            <p className="text-xs text-muted-foreground">{hint}</p>
-          )}
-          {displayError && (
-            <p role="alert" className="text-xs text-destructive">
-              {displayError}
-            </p>
-          )}
+          <p className="text-xs text-muted-foreground">
+            {hint ? `${hint} · PNG, JPEG, or WebP · Max 5 MB` : "PNG, JPEG, or WebP · Max 5 MB"}
+          </p>
         </div>
       </div>
+
+      {displayError && (
+        <p role="alert" className="text-xs text-destructive">
+          {displayError}
+        </p>
+      )}
     </div>
   );
 }

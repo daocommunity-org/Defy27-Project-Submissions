@@ -113,12 +113,9 @@ export function MediaStep({
             No screenshots added yet
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="divide-y divide-border border-t border-border">
             {draft.galleryImages.map((img, idx) => (
-              <div
-                key={idx}
-                className="space-y-3 rounded-sm border border-border bg-card p-4"
-              >
+              <div key={idx} className="space-y-4 py-5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs text-muted-foreground tabular-nums">
                     Screenshot {idx + 1}

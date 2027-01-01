@@ -15,19 +15,23 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div className="border-b border-border">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-10">
-        <div className="min-w-0 space-y-1">
-          {index && (
-            <p className="font-mono text-xs text-muted-foreground tabular-nums">
-              [{index}]
-            </p>
-          )}
-          <h1 className="text-2xl font-medium tracking-tight text-foreground">
-            {title}
-          </h1>
-          <p className="text-sm text-muted-foreground">{description}</p>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-10">
+        <div className="min-w-0 space-y-0.5">
+          <div className="flex items-baseline gap-2.5">
+            {index && (
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                [{index}]
+              </span>
+            )}
+            <h1 className="text-xl font-medium tracking-tight text-foreground">
+              {title}
+            </h1>
+          </div>
+          <p className="text-xs text-muted-foreground">{description}</p>
         </div>
-        {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+        {actions && (
+          <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>
+        )}
       </div>
     </div>
   );

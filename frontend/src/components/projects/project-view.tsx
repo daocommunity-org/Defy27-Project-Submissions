@@ -118,7 +118,7 @@ export function ProjectView() {
         )}
 
         {!isLoading && !error && !teamQuery.data && (
-          <div className="max-w-lg space-y-4 rounded-sm border border-border bg-card p-6">
+          <div className="max-w-lg space-y-4 border-b border-border pb-6">
             <h2 className="text-lg font-medium text-foreground">
               Join or create a team first
             </h2>
@@ -141,7 +141,7 @@ export function ProjectView() {
         {!isLoading && !error && teamQuery.data && !projectQuery.data && (
           <form
             onSubmit={handleCreateDraft}
-            className="max-w-lg space-y-6 rounded-sm border border-border bg-card p-6"
+            className="max-w-lg space-y-6 border-b border-border pb-8"
           >
             <div className="space-y-1">
               <h2 className="text-lg font-medium text-foreground">
