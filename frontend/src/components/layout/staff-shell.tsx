@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound, usePathname } from "next/navigation";
 import { Loader2, LogOut, type LucideIcon } from "lucide-react";
 
+import { SignOutDialog } from "@/components/auth/sign-out-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout } from "@/hooks/mutations/use-logout";
@@ -42,6 +43,7 @@ export function StaffShell({
   const { data: me, error, isPending, isFetching, refetch } = useMe();
   const logoutMutation = useLogout();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   // Strict staff concealment: never reveal console existence to unauthenticated or wrong-role users.
   if (
@@ -219,7 +221,10 @@ export function StaffShell({
             type="button"
             disabled={busy}
             aria-busy={busy}
-            onClick={() => logoutMutation.mutate()}
+            onClick={() => {
+              logoutMutation.reset();
+              setConfirmSignOut(true);
+            }}
             className="flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? (
@@ -256,7 +261,10 @@ export function StaffShell({
               size="sm"
               disabled={busy}
               aria-busy={busy}
-              onClick={() => logoutMutation.mutate()}
+              onClick={() => {
+                logoutMutation.reset();
+                setConfirmSignOut(true);
+              }}
               className="text-muted-foreground hover:text-foreground"
             >
               {busy ? (
@@ -302,6 +310,13 @@ export function StaffShell({
 
         <div className="min-w-0 flex-1">{children}</div>
       </div>
+      <SignOutDialog
+        open={confirmSignOut}
+        onOpenChange={setConfirmSignOut}
+        isPending={busy}
+        error={logoutMutation.error?.message}
+        onConfirm={() => logoutMutation.mutate()}
+      />
     </div>
   );
 }

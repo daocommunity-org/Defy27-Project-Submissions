@@ -6,7 +6,10 @@ import { Loader2, Plus, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCreateTeam, useJoinTeam } from "@/hooks/mutations/use-team-mutations";
+import {
+  useCreateTeam,
+  useJoinTeam,
+} from "@/hooks/mutations/use-team-mutations";
 
 interface TeamOnboardingProps {
   submissionsOpen: boolean;
@@ -50,8 +53,9 @@ export function TeamOnboarding({
   return (
     <div className="space-y-6">
       {!submissionsOpen && (
-        <div className="rounded-sm border border-warning/60 bg-card px-4 py-3 text-sm text-warning">
-          Team creation and joining are currently closed outside the event window
+        <div className="rounded-xl border border-warning/50 bg-card px-4 py-3 text-sm text-warning">
+          Team creation and joining are currently closed outside the event
+          window
         </div>
       )}
 
@@ -65,21 +69,18 @@ export function TeamOnboarding({
         </p>
       )}
 
-      <div className="grid divide-y divide-border border-y border-border md:grid-cols-2 md:divide-x md:divide-y-0">
+      <div className="split">
         <form
           onSubmit={handleCreate}
-          className="flex flex-col justify-between space-y-6 py-7 md:pr-8"
+          className="pane flex flex-col justify-between gap-7"
         >
-          <div className="space-y-4">
+          <div className="space-y-6">
             <div className="space-y-1">
-              <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                [01]
-              </p>
               <h2 className="text-lg font-medium text-foreground">
                 Create a team
               </h2>
               <p className="text-sm text-muted-foreground">
-                Start a new team and share the invite code with your teammates
+                Choose a name to get an invite code for your teammates
               </p>
             </div>
 
@@ -103,7 +104,7 @@ export function TeamOnboarding({
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-border pt-4">
+          <div className="space-y-3">
             {createMutation.error && (
               <p role="alert" className="text-xs text-destructive">
                 {createMutation.error.message}
@@ -117,7 +118,7 @@ export function TeamOnboarding({
                 teamName.trim().length === 0
               }
               aria-busy={createMutation.isPending}
-              className="w-full shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px] sm:w-auto"
+              className="w-full sm:w-auto"
             >
               {createMutation.isPending ? (
                 <Loader2
@@ -135,18 +136,15 @@ export function TeamOnboarding({
 
         <form
           onSubmit={handleJoin}
-          className="flex flex-col justify-between space-y-6 py-7 md:pl-8"
+          className="pane flex flex-col justify-between gap-7"
         >
-          <div className="space-y-4">
+          <div className="space-y-6">
             <div className="space-y-1">
-              <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                [02]
-              </p>
               <h2 className="text-lg font-medium text-foreground">
-                Join with code
+                Join a team
               </h2>
               <p className="text-sm text-muted-foreground">
-                Enter the invite code shared by your team leader
+                Use the invite code your team leader shared with you
               </p>
             </div>
 
@@ -171,7 +169,7 @@ export function TeamOnboarding({
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-border pt-4">
+          <div className="space-y-3">
             {joinMutation.error && (
               <p role="alert" className="text-xs text-destructive">
                 {joinMutation.error.message}

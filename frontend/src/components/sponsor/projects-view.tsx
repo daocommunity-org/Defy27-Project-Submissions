@@ -2,15 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { notFound, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowRight,
-  Download,
-  Loader2,
-  Search,
-  Trophy,
-  X,
-} from "lucide-react";
+  notFound,
+  usePathname,
+  useRouter,
+  useSearchParams,
+} from "next/navigation";
+import { Download, Loader2, Search, Trophy, X } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
@@ -54,7 +52,9 @@ export function SponsorProjectsView() {
   const [search, setSearch] = useState("");
   const [chain, setChain] = useState("");
   const [page, setPage] = useState(1);
-  const [failedLogos, setFailedLogos] = useState<Set<string>>(() => new Set());
+  const [failedImages, setFailedImages] = useState<Set<string>>(
+    () => new Set(),
+  );
 
   const debouncedSearch = useDebouncedValue(search, 250);
   const debouncedChain = useDebouncedValue(chain, 250);
@@ -157,8 +157,8 @@ export function SponsorProjectsView() {
     router.replace(pathname, { scroll: false });
   };
 
-  const markLogoFailed = (url: string) => {
-    setFailedLogos((prev) => {
+  const markImageFailed = (url: string) => {
+    setFailedImages((prev) => {
       if (prev.has(url)) return prev;
       const next = new Set(prev);
       next.add(url);
@@ -169,9 +169,8 @@ export function SponsorProjectsView() {
   return (
     <div>
       <PageHeader
-        index="02"
         title="Submitted projects"
-        description="Browse all submitted projects and review applications to your tracks"
+        description="Review submissions and filter by track or team"
         actions={
           <Button
             type="button"
@@ -198,23 +197,24 @@ export function SponsorProjectsView() {
         }
       />
 
-      <main className="w-full space-y-6 px-6 py-8 sm:px-8">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-full max-w-xs">
+      <main className="w-full space-y-8">
+        <div className="project-filters grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr_0.9fr_auto]">
+          <div className="relative min-w-0 sm:col-span-2 lg:col-span-1">
             <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               strokeWidth={1.5}
               aria-hidden="true"
             />
             <Input
               value={search}
               maxLength={200}
+              aria-label="Search project or team"
               placeholder="Search project or team"
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="pl-9"
+              className="pl-10"
             />
           </div>
 
@@ -231,46 +231,62 @@ export function SponsorProjectsView() {
             ]}
           />
 
-          <SimpleSelect
-            ariaLabel="Filter by your sponsor track"
-            value={effectiveTrackId ?? "ALL"}
-            onValueChange={(value) =>
-              updateUrlParams({ trackId: value === "ALL" ? "" : value })
-            }
-            options={[
-              { value: "ALL", label: "All your tracks" },
-              ...ownTracks.map((track) => ({
-                value: track.trackId,
-                label: track.trackName,
-              })),
-            ]}
-          />
+          {statsQuery.isPending ? (
+            <Skeleton
+              className="h-11 w-full rounded-xl"
+              aria-busy="true"
+              aria-label="Loading your sponsor track options"
+            />
+          ) : (
+            <SimpleSelect
+              ariaLabel="Filter by your sponsor track"
+              value={effectiveTrackId ?? "ALL"}
+              onValueChange={(value) =>
+                updateUrlParams({ trackId: value === "ALL" ? "" : value })
+              }
+              options={[
+                { value: "ALL", label: "All your tracks" },
+                ...ownTracks.map((track) => ({
+                  value: track.trackId,
+                  label: track.trackName,
+                })),
+              ]}
+            />
+          )}
 
-          <SimpleSelect
-            ariaLabel="Filter by main track"
-            value={mainTrackId || "ALL"}
-            onValueChange={(value) =>
-              updateUrlParams({ mainTrackId: value === "ALL" ? "" : value })
-            }
-            options={[
-              { value: "ALL", label: "All main tracks" },
-              ...mainTracks.map((track) => ({
-                value: track.id,
-                label: track.name,
-              })),
-            ]}
-          />
+          {mainTracksQuery.isPending ? (
+            <Skeleton
+              className="h-11 w-full rounded-xl"
+              aria-busy="true"
+              aria-label="Loading main track options"
+            />
+          ) : (
+            <SimpleSelect
+              ariaLabel="Filter by main track"
+              value={mainTrackId || "ALL"}
+              onValueChange={(value) =>
+                updateUrlParams({ mainTrackId: value === "ALL" ? "" : value })
+              }
+              options={[
+                { value: "ALL", label: "All main tracks" },
+                ...mainTracks.map((track) => ({
+                  value: track.id,
+                  label: track.name,
+                })),
+              ]}
+            />
+          )}
 
           <Input
             value={chain}
             maxLength={60}
             aria-label="Filter by chain"
-            placeholder="Chain (e.g. Base)"
+            placeholder="Chain"
             onChange={(e) => {
               setChain(e.target.value);
               setPage(1);
             }}
-            className="w-40"
+            className="w-full"
           />
 
           {hasActiveFilters && (
@@ -279,7 +295,7 @@ export function SponsorProjectsView() {
               variant="ghost"
               size="sm"
               onClick={clearFilters}
-              className="text-muted-foreground hover:text-foreground"
+              className="w-fit text-muted-foreground hover:text-foreground"
             >
               <X className="size-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Clear</span>
@@ -289,7 +305,8 @@ export function SponsorProjectsView() {
 
         {hasInvalidUrlTrack && (
           <p role="alert" className="text-xs text-warning">
-            The track in the URL does not belong to your organization and was ignored
+            The track in the URL does not belong to your organization and was
+            ignored
           </p>
         )}
 
@@ -311,10 +328,21 @@ export function SponsorProjectsView() {
           </p>
         )}
 
-        {projectsQuery.isPending && (
-          <div className="space-y-3" aria-busy="true" aria-label="Loading projects">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <Skeleton key={row} className="h-14 w-full rounded-sm bg-card" />
+        {(projectsQuery.isPending || projectsQuery.isPlaceholderData) && (
+          <div
+            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            aria-busy="true"
+            aria-label="Loading projects"
+          >
+            {[0, 1, 2, 3, 4, 5].map((item) => (
+              <div key={item} className="glass-surface overflow-hidden rounded-2xl">
+                <Skeleton className="aspect-video w-full rounded-none" />
+                <div className="space-y-3 p-5">
+                  <Skeleton className="h-5 w-2/5" />
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-3/4" />
+                </div>
+              </div>
             ))}
           </div>
         )}
@@ -322,7 +350,7 @@ export function SponsorProjectsView() {
         {!projectsQuery.isPending && projectsQuery.error && (
           <div
             role="alert"
-            className="flex flex-col gap-3 border-b border-destructive/60 pb-6 sm:flex-row sm:items-center sm:justify-between"
+            className="glass-surface flex flex-col gap-3 rounded-2xl border-destructive/40 p-6 sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="text-sm text-destructive">
               {projectsQuery.error.message}
@@ -345,118 +373,88 @@ export function SponsorProjectsView() {
           </div>
         )}
 
-        {projectsQuery.data && (
+        {projectsQuery.data && !projectsQuery.isPlaceholderData && (
           <>
             {projectsQuery.data.items.length === 0 ? (
-              <div className="border-t border-border py-12 text-center text-sm text-muted-foreground">
-                No submitted projects match these filters
+              <div className="glass-surface rounded-2xl py-16 text-center text-sm text-muted-foreground">
+                {hasActiveFilters
+                  ? "No projects match these filters"
+                  : "Submitted projects will appear here"}
               </div>
             ) : (
-              <div className="overflow-x-auto border-t border-border">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs text-muted-foreground">
-                      <th className="py-3 pr-4 font-medium">Project</th>
-                      <th className="py-3 pr-4 font-medium">Team</th>
-                      <th className="py-3 pr-4 font-medium">Main track</th>
-                      <th className="py-3 pr-4 font-medium">Your track(s)</th>
-                      <th className="py-3 pr-4 font-medium">Awards</th>
-                      <th className="py-3 text-right font-medium">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {projectsQuery.data.items.map((project) => {
-                      const safeLogo = safeExternalUrl(project.logoUrl);
-                      return (
-                        <tr key={project.id}>
-                          <td className="py-3 pr-4">
-                            <div className="flex items-center gap-3">
-                              {safeLogo && !failedLogos.has(safeLogo) && (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={safeLogo}
-                                  alt={project.name ?? "Project logo"}
-                                  referrerPolicy="no-referrer"
-                                  onError={() => markLogoFailed(safeLogo)}
-                                  className="size-8 shrink-0 rounded-lg object-cover"
-                                />
-                              )}
-                              <div className="min-w-0">
-                                <p className="truncate font-medium text-foreground">
-                                  {project.name?.trim() || "Untitled project"}
-                                </p>
-                                {project.tagline && (
-                                  <p className="max-w-xs truncate text-xs text-muted-foreground">
-                                    {project.tagline}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 pr-4 text-xs text-foreground">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {projectsQuery.data.items.map((project) => {
+                  const coverUrl = safeExternalUrl(project.coverImageUrl);
+                  const showCover =
+                    Boolean(coverUrl) && !failedImages.has(coverUrl ?? "");
+                  const trackCount = project.appliedToUs
+                    ? project.mySponsorApplications.length
+                    : 0;
+
+                  return (
+                    <Link
+                      key={project.id}
+                      href={`/sponsor/projects/${encodeURIComponent(project.id)}`}
+                      className="glass-surface group flex flex-col overflow-hidden rounded-2xl transition-colors duration-150 hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="aspect-video w-full overflow-hidden bg-input">
+                        {showCover && coverUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={coverUrl}
+                            alt={project.name ?? "Project cover"}
+                            referrerPolicy="no-referrer"
+                            onError={() => markImageFailed(coverUrl)}
+                            className="size-full object-cover"
+                          />
+                        ) : (
+                          <div className="grid size-full place-items-center text-xs text-muted-foreground">
                             {project.teamName}
-                          </td>
-                          <td className="py-3 pr-4 text-xs text-muted-foreground">
-                            {project.mainTrack?.name ?? "—"}
-                          </td>
-                          <td className="py-3 pr-4">
-                            {project.appliedToUs &&
-                            project.mySponsorApplications.length > 0 ? (
-                              <div className="flex flex-col gap-1">
-                                {project.mySponsorApplications.map((app) => (
-                                  <div
-                                    key={app.id}
-                                    className="flex flex-wrap items-center gap-2 text-xs"
-                                  >
-                                    <span className="text-foreground">
-                                      {app.trackName}
-                                    </span>
-                                    {app.feedbackRating !== null && (
-                                      <span className="font-mono text-primary tabular-nums">
-                                        {app.feedbackRating}/10
-                                      </span>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
-                                —
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-3 pr-4 font-mono text-xs text-foreground tabular-nums">
-                            {project.awards.length > 0 ? (
-                              <span className="inline-flex items-center gap-1 text-primary">
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-1 flex-col gap-3 p-5">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <h2 className="truncate text-base font-medium text-foreground transition-colors group-hover:text-primary">
+                              {project.name?.trim() || "Untitled project"}
+                            </h2>
+                            {project.awards.length > 0 && (
+                              <span className="inline-flex shrink-0 items-center gap-1 pt-0.5 font-mono text-xs text-primary tabular-nums">
                                 <Trophy
                                   className="size-3.5"
                                   strokeWidth={1.5}
                                   aria-hidden="true"
                                 />
-                                <span>{project.awards.length}</span>
+                                {project.awards.length}
                               </span>
-                            ) : (
-                              "—"
                             )}
-                          </td>
-                          <td className="py-3 text-right">
-                            <Link
-                              href={`/sponsor/projects/${encodeURIComponent(project.id)}`}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-foreground transition-colors hover:text-primary"
-                            >
-                              <span>Inspect</span>
-                              <ArrowRight
-                                className="size-3.5"
-                                strokeWidth={1.5}
-                                aria-hidden="true"
-                              />
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                          </div>
+                          <p className="truncate text-xs font-normal text-muted-foreground">
+                            {project.teamName}
+                            {project.mainTrack
+                              ? ` · ${project.mainTrack.name}`
+                              : ""}
+                          </p>
+                        </div>
+
+                        {project.tagline && (
+                          <p className="line-clamp-2 text-sm font-normal text-foreground/75">
+                            {project.tagline}
+                          </p>
+                        )}
+
+                        {trackCount > 0 && (
+                          <p className="mt-auto pt-1 text-xs font-medium text-primary tabular-nums">
+                            Applied to {trackCount}{" "}
+                            {trackCount === 1 ? "track" : "tracks"}
+                          </p>
+                        )}
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
 

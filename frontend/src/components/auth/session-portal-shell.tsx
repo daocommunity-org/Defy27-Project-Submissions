@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { LayoutGrid, Loader2, LogOut } from "lucide-react";
 
+import { SignOutDialog } from "@/components/auth/sign-out-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
@@ -48,6 +49,7 @@ export function SessionPortalShell({
   const logoutMutation = useLogout();
   const logoutAllMutation = useLogoutAll();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
 
   const isStaffPortal = expectedRole === "ADMIN" || expectedRole === "OC";
@@ -152,7 +154,10 @@ export function SessionPortalShell({
             type="button"
             disabled={busy || !authorizedMe}
             aria-busy={logoutMutation.isPending}
-            onClick={() => logoutMutation.mutate()}
+            onClick={() => {
+              logoutMutation.reset();
+              setConfirmSignOut(true);
+            }}
             className="flex h-9 w-full items-center gap-2 rounded-sm px-3 text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           >
             {logoutMutation.isPending ? (
@@ -186,7 +191,10 @@ export function SessionPortalShell({
             size="sm"
             disabled={busy || !authorizedMe}
             aria-busy={logoutMutation.isPending}
-            onClick={() => logoutMutation.mutate()}
+            onClick={() => {
+              logoutMutation.reset();
+              setConfirmSignOut(true);
+            }}
             className="text-muted-foreground hover:text-foreground"
           >
             {logoutMutation.isPending ? (
@@ -363,6 +371,14 @@ export function SessionPortalShell({
           )}
         </main>
       </div>
+
+      <SignOutDialog
+        open={confirmSignOut}
+        onOpenChange={setConfirmSignOut}
+        isPending={logoutMutation.isPending}
+        error={logoutMutation.error?.message}
+        onConfirm={() => logoutMutation.mutate()}
+      />
 
       <Dialog
         open={confirmLogoutAll}

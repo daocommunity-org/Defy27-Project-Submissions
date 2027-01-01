@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowRight, Loader2, Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { ProjectWizard } from "@/components/projects/project-wizard";
@@ -53,9 +53,8 @@ export function ProjectView() {
   return (
     <div>
       <PageHeader
-        index="03"
-        title="Project"
-        description="Draft your submission step by step and submit before the deadline"
+        title={projectQuery.data?.name?.trim() || "Your submission"}
+        description="Work on your draft together and review it before submitting"
       />
 
       <main className="w-full space-y-8 px-6 py-8 sm:px-8">
@@ -65,19 +64,31 @@ export function ProjectView() {
             aria-busy="true"
             aria-label="Loading project"
           >
-            <div className="space-y-2">
+            <div className="steps">
               {[0, 1, 2, 3, 4, 5].map((row) => (
-                <Skeleton key={row} className="h-10 w-full rounded-sm bg-card" />
+                <Skeleton
+                  key={row}
+                  className="h-10 w-full rounded-xl"
+                />
               ))}
             </div>
-            <Skeleton className="h-96 w-full rounded-sm bg-card" />
+            <div className="pane space-y-5">
+              <Skeleton className="h-7 w-48" />
+              <Skeleton className="h-4 w-3/4" />
+              {[0, 1, 2, 3].map((row) => (
+                <div key={row} className="space-y-2">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-11 w-full" />
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
         {!isLoading && error && (
           <div
             role="alert"
-            className="flex flex-col gap-3 rounded-sm border border-destructive/60 bg-card p-6 sm:flex-row sm:items-center sm:justify-between"
+            className="glass-surface flex flex-col gap-3 rounded-2xl border-destructive/40 p-6 sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="text-sm text-destructive">{error.message}</p>
             <Button
@@ -118,22 +129,19 @@ export function ProjectView() {
         )}
 
         {!isLoading && !error && !teamQuery.data && (
-          <div className="max-w-lg space-y-4 border-b border-border pb-6">
+          <div className="pane max-w-2xl space-y-5">
             <h2 className="text-lg font-medium text-foreground">
               Join or create a team first
             </h2>
             <p className="text-sm text-muted-foreground">
-              Every project belongs to a team. Head to the Team page to start one or join with an invite code.
+              Every project belongs to a team. Head to the Team page to start
+              one or join with an invite code.
             </p>
             <Link
               href="/participant/team"
-              className={cn(
-                buttonVariants({ size: "sm" }),
-                "shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]",
-              )}
+              className={cn(buttonVariants({ size: "sm" }))}
             >
-              <span>Go to Team</span>
-              <ArrowRight className="size-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>Set up your team</span>
             </Link>
           </div>
         )}
@@ -141,19 +149,20 @@ export function ProjectView() {
         {!isLoading && !error && teamQuery.data && !projectQuery.data && (
           <form
             onSubmit={handleCreateDraft}
-            className="max-w-lg space-y-6 border-b border-border pb-8"
+            className="pane max-w-2xl space-y-6"
           >
             <div className="space-y-1">
               <h2 className="text-lg font-medium text-foreground">
                 Start your project draft
               </h2>
               <p className="text-sm text-muted-foreground">
-                Create the shared workspace for {teamQuery.data.name}. You can rename and edit everything until you submit.
+                Create the shared workspace for {teamQuery.data.name}. You can
+                rename and edit everything until you submit.
               </p>
             </div>
 
             {!submissionsOpen && (
-              <p className="rounded-sm border border-warning/60 bg-background px-3 py-2 text-xs text-warning">
+              <p className="rounded-xl border border-warning/50 bg-background px-4 py-2.5 text-xs text-warning">
                 Project creation is currently closed outside the event window
               </p>
             )}
@@ -185,7 +194,6 @@ export function ProjectView() {
               type="submit"
               disabled={!submissionsOpen || createMutation.isPending}
               aria-busy={createMutation.isPending}
-              className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
             >
               {createMutation.isPending ? (
                 <Loader2
