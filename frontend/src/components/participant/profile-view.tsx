@@ -38,6 +38,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
     null,
   );
   const [savedNotice, setSavedNotice] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
 
   const displayName = displayNameOverride ?? profile.displayName;
   const avatarUrl = avatarUrlOverride ?? profile.avatarUrl ?? "";
@@ -53,10 +54,15 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
   const fieldError = (path: string) =>
     updateMutation.error?.fields.find((f) => f.path === path)?.message;
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (!isDirty) return;
+    if (!isDirty || !displayName.trim()) return;
+    updateMutation.reset();
     setSavedNotice(false);
+    setConfirmSave(true);
+  };
+
+  const confirmProfileSave = async () => {
     try {
       await updateMutation.mutateAsync({
         displayName: displayName.trim(),
@@ -69,8 +75,9 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
       setGithubUrlOverride(null);
       setLinkedinUrlOverride(null);
       setSavedNotice(true);
+      setConfirmSave(false);
     } catch {
-      // Handled via updateMutation.error
+      // Kept open with inline error message
     }
   };
 
@@ -167,7 +174,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
         </div>
       </div>
 
-      {updateMutation.error && (
+      {updateMutation.error && !confirmSave && (
         <p role="alert" className="text-sm text-destructive">
           {updateMutation.error.message}
         </p>
@@ -196,6 +203,52 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
           </span>
         )}
       </div>
+
+      <Dialog
+        open={confirmSave}
+        onOpenChange={(open) => {
+          if (!open && !updateMutation.isPending) setConfirmSave(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Save profile changes?</DialogTitle>
+            <DialogDescription>
+              Your updated profile details will be visible to teammates and across your submission.
+            </DialogDescription>
+          </DialogHeader>
+          {updateMutation.error && (
+            <p role="alert" className="text-xs text-destructive">
+              {updateMutation.error.message}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={updateMutation.isPending}
+              onClick={() => setConfirmSave(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={updateMutation.isPending}
+              aria-busy={updateMutation.isPending}
+              onClick={() => void confirmProfileSave()}
+            >
+              {updateMutation.isPending && (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              )}
+              <span>Confirm</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </form>
   );
 }
@@ -240,7 +293,6 @@ export function ProfileView() {
             <p className="text-sm text-destructive">{error.message}</p>
             <Button
               variant="outline"
-              size="sm"
               disabled={isFetching}
               aria-busy={isFetching}
               onClick={() => refetch()}
@@ -276,13 +328,13 @@ export function ProfileView() {
                   Sign out of this browser or revoke every signed-in device
                 </p>
               </div>
-              <div className="flex flex-col items-start gap-2.5">
+              <div className="flex flex-col gap-2.5">
                 <Button
                   variant="outline"
-                  size="sm"
                   disabled={sessionBusy}
                   aria-busy={logoutMutation.isPending}
                   onClick={() => logoutMutation.mutate()}
+                  className="w-full"
                 >
                   {logoutMutation.isPending && (
                     <Loader2
@@ -295,13 +347,12 @@ export function ProfileView() {
                 </Button>
                 <Button
                   variant="outline"
-                  size="sm"
                   disabled={sessionBusy}
                   onClick={() => {
                     logoutAllMutation.reset();
                     setConfirmLogoutAll(true);
                   }}
-                  className="border-border text-foreground hover:border-destructive/60 hover:text-destructive"
+                  className="w-full border-border text-foreground hover:border-destructive/60 hover:text-destructive"
                 >
                   <span>Sign out all devices</span>
                 </Button>
@@ -326,7 +377,7 @@ export function ProfileView() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Sign out all devices</DialogTitle>
+            <DialogTitle>Sign out all devices?</DialogTitle>
             <DialogDescription>
               This revokes every active session across all browsers and devices, including this one. You will need to sign in again.
             </DialogDescription>
@@ -340,7 +391,6 @@ export function ProfileView() {
             <Button
               type="button"
               variant="ghost"
-              size="sm"
               disabled={logoutAllMutation.isPending}
               onClick={() => setConfirmLogoutAll(false)}
             >
@@ -349,7 +399,6 @@ export function ProfileView() {
             <Button
               type="button"
               variant="destructive"
-              size="sm"
               disabled={logoutAllMutation.isPending}
               aria-busy={logoutAllMutation.isPending}
               onClick={async () => {

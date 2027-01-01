@@ -4,6 +4,14 @@ import { useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useUploadImage } from "@/hooks/mutations/use-upload-image";
 import { safeExternalUrl } from "@/lib/url";
@@ -33,6 +41,7 @@ export function ImageUploadField({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const uploadMutation = useUploadImage();
   const [localError, setLocalError] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const safePreview = safeExternalUrl(value);
 
   const handleFile = async (file: File | undefined) => {
@@ -102,12 +111,11 @@ export function ImageUploadField({
           )}
         </button>
 
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="button"
               variant="outline"
-              size="sm"
               disabled={disabled || uploading}
               aria-busy={uploading}
               onClick={openPicker}
@@ -131,17 +139,13 @@ export function ImageUploadField({
             {value && !disabled && (
               <Button
                 type="button"
-                variant="ghost"
-                size="sm"
+                variant="outline"
                 disabled={uploading}
-                onClick={() => {
-                  setLocalError(null);
-                  onChange("");
-                }}
-                className="text-muted-foreground hover:text-destructive"
+                onClick={() => setConfirmRemove(true)}
+                className="text-muted-foreground hover:border-destructive/60 hover:text-destructive"
               >
                 <Trash2
-                  className="size-3.5"
+                  className="size-4"
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
@@ -151,7 +155,9 @@ export function ImageUploadField({
           </div>
 
           <p className="text-xs text-muted-foreground">
-            {hint ? `${hint} · PNG, JPEG, or WebP · Max 5 MB` : "PNG, JPEG, or WebP · Max 5 MB"}
+            {hint
+              ? `${hint} · PNG, JPEG, or WebP · Max 5 MB`
+              : "PNG, JPEG, or WebP · Max 5 MB"}
           </p>
         </div>
       </div>
@@ -161,6 +167,37 @@ export function ImageUploadField({
           {displayError}
         </p>
       )}
+
+      <Dialog open={confirmRemove} onOpenChange={setConfirmRemove}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove {label.toLowerCase()}?</DialogTitle>
+            <DialogDescription>
+              This removes the current {label.toLowerCase()} from this form. Save your changes afterward to apply it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setConfirmRemove(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                setLocalError(null);
+                onChange("");
+                setConfirmRemove(false);
+              }}
+            >
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

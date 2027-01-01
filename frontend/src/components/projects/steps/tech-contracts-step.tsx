@@ -1,9 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { TagListInput } from "@/components/projects/tag-list-input";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -30,6 +39,8 @@ export function TechContractsStep({
   disabled,
   fieldError,
 }: TechContractsStepProps) {
+  const [removeIdx, setRemoveIdx] = useState<number | null>(null);
+
   const updateStack = <K extends keyof TechStackDto>(
     key: K,
     values: TechStackDto[K],
@@ -73,6 +84,20 @@ export function TechContractsStep({
     onChange({
       deployments: draft.deployments.filter((_, i) => i !== idx),
     });
+  };
+
+  const requestRemoveDeployment = (idx: number) => {
+    const dep = draft.deployments[idx];
+    const hasContent =
+      Boolean(dep?.contractName.trim()) ||
+      Boolean(dep?.contractAddress.trim()) ||
+      Boolean(dep?.chain.trim()) ||
+      Boolean(dep?.explorerUrl?.trim());
+    if (hasContent) {
+      setRemoveIdx(idx);
+    } else {
+      removeDeployment(idx);
+    }
   };
 
   return (
@@ -219,8 +244,8 @@ export function TechContractsStep({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => removeDeployment(idx)}
-                      className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                      onClick={() => requestRemoveDeployment(idx)}
+                      className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2
                         className="size-3.5"
@@ -366,6 +391,41 @@ export function TechContractsStep({
           </div>
         )}
       </section>
+
+      <Dialog
+        open={removeIdx !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveIdx(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove contract deployment?</DialogTitle>
+            <DialogDescription>
+              This removes the contract details from your draft. Save your draft afterward to apply it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setRemoveIdx(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (removeIdx !== null) removeDeployment(removeIdx);
+                setRemoveIdx(null);
+              }}
+            >
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
