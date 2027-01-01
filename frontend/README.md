@@ -18,18 +18,19 @@ Runs on `http://localhost:5173` to match the backend's default `FRONTEND_ORIGIN`
 - `src/app/(public)/` — Public routes (`/`)
 - `src/app/(auth)/` — Authentication routes (`/login`)
 - `src/app/(participant)/` — Participant portal (`/participant`, `/participant/team`, `/participant/project`, `/participant/profile`)
-- `src/app/(sponsor)/` — Sponsor portal (`/sponsor/*`)
+- `src/app/(sponsor)/` — Sponsor portal (`/sponsor`, `/sponsor/projects`, `/sponsor/projects/[projectId]`, `/sponsor/profile`)
 - `src/app/(oc)/` — Organizer console (`/oc`, `/oc/access`, `/oc/sponsors`, `/oc/teams`, `/oc/teams/[teamId]`, `/oc/projects`, `/oc/projects/[projectId]`, `/oc/profile`)
 - `src/app/(admin)/` — Root Admin console (`/admin`, `/admin/event`, `/admin/access`, `/admin/sponsors`, `/admin/tracks`, `/admin/teams`, `/admin/teams/[teamId]`, `/admin/projects`, `/admin/projects/[projectId]`, `/admin/profile`)
-- `src/lib/api/` — Axios instance with CSRF + error interceptors (`axios.ts`), bare `csrfClient` (`csrf.ts`), `ApiError` (`error.ts`), domain API modules (`auth`, `event`, `users`, `teams`, `tracks`, `projects`, `media`, `admin/*`)
+- `src/lib/api/` — Axios instance with CSRF + error interceptors (`axios.ts`), bare `csrfClient` (`csrf.ts`), `ApiError` (`error.ts`), shared CSV blob download helper (`csv-download.ts`), domain API modules (`auth`, `event`, `users`, `teams`, `tracks`, `projects`, `media`, `sponsor`, `admin/*`)
 - `src/lib/media/` — Client-side image-to-WebP conversion helper
 - `src/lib/projects/` — Submission readiness checklist labels and step mapping
 - `src/lib/query/` — Centralized TanStack Query key factory (`keys.ts`)
 - `src/hooks/queries/` & `src/hooks/mutations/` — TanStack Query hooks
 - `src/components/providers/` — Client providers (`QueryProvider`)
-- `src/components/layout/` — Portal shells (`ParticipantShell`, `OcShell`, `AdminShell`), aligned `PageHeader`, and `PaginationBar`
+- `src/components/layout/` — Portal shells (`ParticipantShell`, `SponsorShell`, `OcShell`, `AdminShell`, `StaffShell`), aligned `PageHeader`, and `PaginationBar`
 - `src/components/auth/` — Google login & authenticated portal shell components
-- `src/components/admin/` — Admin console views (overview, event settings, access & bulk import, sponsors, tracks & prizes, teams & detail, projects & detail)
+- `src/components/sponsor/` — Sponsor portal views (overview, submitted projects directory, project detail)
+- `src/components/admin/` — Admin & OC console views (overview, event settings, access & bulk import, sponsors, tracks & prizes, teams & detail, projects & detail)
 - `src/components/participant/` — Participant overview and shared profile views
 - `src/components/teams/` — Team onboarding, roster management, and leader action dialogs
 - `src/components/projects/` — Multi-step project submission wizard, WebP uploader, tag list input, and step modules

@@ -2,6 +2,7 @@ import type { ListAccessParams } from "@/lib/api/admin/access";
 import type { ListAdminProjectsParams } from "@/lib/api/admin/projects";
 import type { ListSponsorsParams } from "@/lib/api/admin/sponsors";
 import type { ListAdminTeamsParams } from "@/lib/api/admin/teams";
+import type { ListSponsorProjectsParams } from "@/lib/api/sponsor";
 import type { TrackKind } from "@/types/api/tracks";
 
 export const queryKeys = {
@@ -56,6 +57,17 @@ export const queryKeys = {
         [...queryKeys.admin.projects.all(), "list", params] as const,
       detail: (projectId: string) =>
         [...queryKeys.admin.projects.all(), "detail", projectId] as const,
+    },
+  },
+  sponsor: {
+    all: ["sponsor"] as const,
+    stats: () => [...queryKeys.sponsor.all, "stats"] as const,
+    projects: {
+      all: () => [...queryKeys.sponsor.all, "projects"] as const,
+      list: (params: ListSponsorProjectsParams) =>
+        [...queryKeys.sponsor.projects.all(), "list", params] as const,
+      detail: (projectId: string) =>
+        [...queryKeys.sponsor.projects.all(), "detail", projectId] as const,
     },
   },
 } as const;

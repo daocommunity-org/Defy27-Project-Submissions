@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Check, Loader2 } from "lucide-react";
+import { Check, ExternalLink, Loader2 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { ImageUploadField } from "@/components/projects/image-upload-field";
@@ -20,7 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout, useLogoutAll } from "@/hooks/mutations/use-logout";
 import { useUpdateMyProfile } from "@/hooks/mutations/use-update-my-profile";
 import { useMyProfile } from "@/hooks/queries/use-my-profile";
-import { nullableTrim } from "@/lib/url";
+import { nullableTrim, safeExternalUrl } from "@/lib/url";
 import type { MyProfileDto } from "@/types/api/users";
 
 function ProfileForm({ profile }: { profile: MyProfileDto }) {
@@ -317,6 +317,54 @@ export function ProfileView({ index = "04" }: { index?: string }) {
               aria-labelledby="sessions-heading"
               className="space-y-4 border-t border-border pt-8 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0"
             >
+              {profile.sponsor && (() => {
+                const safeOrgWebsite = safeExternalUrl(profile.sponsor.websiteUrl);
+                const safeOrgLogo = safeExternalUrl(profile.sponsor.logoUrl);
+                return (
+                  <div className="space-y-3 border-b border-border pb-6">
+                    <div className="space-y-1">
+                      <h2 className="text-sm font-medium text-foreground">
+                        Sponsor organization
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        Managed by event organizers
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {safeOrgLogo && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={safeOrgLogo}
+                          alt={profile.sponsor.name}
+                          referrerPolicy="no-referrer"
+                          className="size-10 shrink-0 rounded-sm border border-border object-cover"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {profile.sponsor.name}
+                        </p>
+                        {safeOrgWebsite && (
+                          <a
+                            href={safeOrgWebsite}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                          >
+                            <span>Website</span>
+                            <ExternalLink
+                              className="size-3"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               <div className="space-y-1 border-b border-border pb-4">
                 <h2
                   id="sessions-heading"
