@@ -18,7 +18,7 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
     }
   }, [error, router]);
 
-  if (me && me.role !== "PARTICIPANT") {
+  if (error?.status === 403 || (me && me.role !== "PARTICIPANT")) {
     notFound();
   }
 
@@ -43,6 +43,7 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
       user={me.user}
       signingOut={logoutMutation.isPending}
       signOutError={logoutMutation.error?.message}
+      onResetSignOut={() => logoutMutation.reset()}
       onSignOut={() => logoutMutation.mutate()}
     >
       {children}

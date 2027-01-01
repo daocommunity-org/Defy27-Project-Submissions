@@ -27,6 +27,7 @@ interface WorkspaceFrameProps {
   portal: keyof typeof navigation;
   user: { displayName: string; email: string; avatarUrl: string | null };
   onSignOut: () => void;
+  onResetSignOut?: () => void;
   signingOut: boolean;
   signOutError?: string;
   children: ReactNode;
@@ -36,6 +37,7 @@ export function WorkspaceFrame({
   portal,
   user,
   onSignOut,
+  onResetSignOut,
   signingOut,
   signOutError,
   children,
@@ -113,7 +115,10 @@ export function WorkspaceFrame({
             type="button"
             aria-label="Sign out"
             title="Sign out"
-            onClick={() => setConfirmSignOut(true)}
+            onClick={() => {
+              onResetSignOut?.();
+              setConfirmSignOut(true);
+            }}
             disabled={signingOut}
             aria-busy={signingOut}
             className="glass-surface grid size-10 place-items-center rounded-full text-muted-foreground hover:text-foreground"
@@ -131,7 +136,7 @@ export function WorkspaceFrame({
         </div>
       </header>
       <div className="public-width workspace-body">
-        {signOutError && (
+        {signOutError && !confirmSignOut && (
           <p role="alert" className="text-sm text-destructive">
             {signOutError}
           </p>

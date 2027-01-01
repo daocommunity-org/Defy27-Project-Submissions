@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -51,20 +51,19 @@ export function ImageUploadField({
   const uploadMutation = useUploadImage();
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-
-  const objectUrl = useMemo(
-    () => (stagedFile ? URL.createObjectURL(stagedFile) : null),
-    [stagedFile],
-  );
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!objectUrl) return;
+    if (!stagedFile) return;
+    const url = URL.createObjectURL(stagedFile);
+    const frame = window.requestAnimationFrame(() => setObjectUrl(url));
     return () => {
-      URL.revokeObjectURL(objectUrl);
+      window.cancelAnimationFrame(frame);
+      URL.revokeObjectURL(url);
     };
-  }, [objectUrl]);
+  }, [stagedFile]);
 
-  const safePreview = objectUrl ?? safeExternalUrl(value);
+  const safePreview = (stagedFile ? objectUrl : null) ?? safeExternalUrl(value);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;

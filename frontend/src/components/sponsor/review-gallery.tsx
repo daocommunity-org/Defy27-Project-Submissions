@@ -39,6 +39,9 @@ export function ReviewGallery({
   const move = (by: number) =>
     setSelected((index + by + slides.length) % slides.length);
 
+  const markFailed = (src: string) =>
+    setFailed((prev) => (prev.includes(src) ? prev : [...prev, src]));
+
   const controls = (
     <div className="flex min-w-0 items-center gap-2">
       <span
@@ -90,7 +93,7 @@ export function ReviewGallery({
             alt={slide.caption}
             referrerPolicy="no-referrer"
             className="size-full object-cover"
-            onError={() => setFailed((prev) => [...prev, slide.src])}
+            onError={() => markFailed(slide.src)}
           />
           <span className="glass-surface absolute right-3 bottom-3 grid size-9 place-items-center rounded-full text-foreground transition-colors group-hover:text-primary">
             <Maximize2 className="size-4" strokeWidth={1.5} aria-hidden="true" />
@@ -111,7 +114,7 @@ export function ReviewGallery({
               alt={slide.caption}
               referrerPolicy="no-referrer"
               className="size-full object-contain"
-              onError={() => setFailed((prev) => [...prev, slide.src])}
+              onError={() => markFailed(slide.src)}
             />
           </div>
           {controls}

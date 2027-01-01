@@ -38,21 +38,27 @@ export function ReviewTracks({
             </div>
           )}
 
-          {app.codeReferenceUrls.some(safeExternalUrl) && (
-            <div className="space-y-1.5">
-              <h4 className="text-xs text-muted-foreground">Code references</h4>
-              <ul className="space-y-1">
-                {app.codeReferenceUrls.map((url, i) => {
-                  const href = safeExternalUrl(url);
-                  if (!href) return null;
-                  const parsed = new URL(href);
-                  const file = parsed.pathname
-                    .split("/")
-                    .filter(Boolean)
-                    .slice(-2)
-                    .join("/");
-                  return (
-                    <li key={i}>
+          {(() => {
+            const refs = app.codeReferenceUrls.flatMap((url) => {
+              const href = safeExternalUrl(url);
+              if (!href) return [];
+              const parsed = new URL(href);
+              const file = parsed.pathname
+                .split("/")
+                .filter(Boolean)
+                .slice(-2)
+                .join("/");
+              return [{ href, parsed, file }];
+            });
+            if (refs.length === 0) return null;
+            return (
+              <div className="space-y-1.5">
+                <h4 className="text-xs text-muted-foreground">
+                  Code references
+                </h4>
+                <ul className="space-y-1">
+                  {refs.map(({ href, parsed, file }, i) => (
+                    <li key={`${href}-${i}`}>
                       <a
                         className="inline-flex min-h-8 max-w-full items-center gap-2 text-sm text-foreground transition-colors hover:text-primary hover:underline"
                         href={href}
@@ -75,11 +81,11 @@ export function ReviewTracks({
                         )}
                       </a>
                     </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
 
           {app.feedbackComment && (
             <div className="space-y-1">
