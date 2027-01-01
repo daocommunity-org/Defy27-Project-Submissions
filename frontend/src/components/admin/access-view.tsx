@@ -61,9 +61,11 @@ function parseBulkEmails(raw: string): string[] {
 function AddAccessForm({
   sponsors,
   onClose,
+  onBusyChange,
 }: {
   sponsors: SponsorDto[];
   onClose: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const createMutation = useCreateAdminAccess();
   const [email, setEmail] = useState("");
@@ -78,6 +80,7 @@ function AddAccessForm({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
+    onBusyChange(true);
     try {
       await createMutation.mutateAsync({
         email: email.trim(),
@@ -87,6 +90,8 @@ function AddAccessForm({
       onClose();
     } catch {
       // Kept open with inline error
+    } finally {
+      onBusyChange(false);
     }
   };
 
@@ -185,7 +190,13 @@ function AddAccessForm({
   );
 }
 
-function BulkImportForm({ onClose }: { onClose: () => void }) {
+function BulkImportForm({
+  onClose,
+  onBusyChange,
+}: {
+  onClose: () => void;
+  onBusyChange: (busy: boolean) => void;
+}) {
   const importMutation = useImportAdminAccess();
   const [rawEmails, setRawEmails] = useState("");
   const [preview, setPreview] = useState<ImportAccessResponse | null>(null);
@@ -194,21 +205,27 @@ function BulkImportForm({ onClose }: { onClose: () => void }) {
 
   const runPreview = async () => {
     if (emails.length === 0) return;
+    onBusyChange(true);
     try {
       const res = await importMutation.mutateAsync({ emails, dryRun: true });
       setPreview(res);
     } catch {
       // Displayed inline
+    } finally {
+      onBusyChange(false);
     }
   };
 
   const commitImport = async () => {
     if (emails.length === 0) return;
+    onBusyChange(true);
     try {
       const res = await importMutation.mutateAsync({ emails, dryRun: false });
       setPreview(res);
     } catch {
       // Displayed inline
+    } finally {
+      onBusyChange(false);
     }
   };
 
@@ -273,6 +290,23 @@ function BulkImportForm({ onClose }: { onClose: () => void }) {
               <dd className="text-warning">{preview.counts.roleConflict}</dd>
             </div>
           </dl>
+          {preview.results.some((r) => r.outcome !== "CREATED") && (
+            <div className="max-h-36 space-y-1 overflow-y-auto border-t border-border pt-2">
+              {preview.results
+                .filter((r) => r.outcome !== "CREATED")
+                .map((row, idx) => (
+                  <div
+                    key={`${row.email}-${idx}`}
+                    className="flex items-center justify-between gap-2 font-mono text-[11px]"
+                  >
+                    <span className="truncate text-foreground">{row.email}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {row.outcome.replaceAll("_", " ").toLowerCase()}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -339,10 +373,12 @@ function RowActionModalForm({
   action,
   sponsors,
   onClose,
+  onBusyChange,
 }: {
   action: NonNullable<RowAction>;
   sponsors: SponsorDto[];
   onClose: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const emailMutation = useUpdateAdminAccessEmail();
   const roleMutation = useUpdateAdminAccessRole();
@@ -394,6 +430,7 @@ function RowActionModalForm({
     e.preventDefault();
     if (!canSubmit) return;
     const trimmedReason = reason.trim();
+    onBusyChange(true);
     try {
       if (action.kind === "email") {
         await emailMutation.mutateAsync({
@@ -433,6 +470,8 @@ function RowActionModalForm({
       onClose();
     } catch {
       // Kept open with inline error
+    } finally {
+      onBusyChange(false);
     }
   };
 
@@ -568,6 +607,7 @@ export function AdminAccessView() {
   const [addOpen, setAddOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [rowAction, setRowAction] = useState<RowAction>(null);
+  const [modalBusy, setModalBusy] = useState(false);
 
   const accessQuery = useAdminAccess({
     q: search,
@@ -842,21 +882,33 @@ export function AdminAccessView() {
         )}
       </main>
 
-      <Dialog open={addOpen} onOpenChange={setAddOpen}>
+      <Dialog
+        open={addOpen}
+        onOpenChange={(open) => {
+          if (!open && !modalBusy) setAddOpen(false);
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <AddAccessForm
             key={addOpen ? "open" : "closed"}
             sponsors={sponsorsQuery.data?.items ?? []}
             onClose={() => setAddOpen(false)}
+            onBusyChange={setModalBusy}
           />
         </DialogContent>
       </Dialog>
 
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+      <Dialog
+        open={importOpen}
+        onOpenChange={(open) => {
+          if (!open && !modalBusy) setImportOpen(false);
+        }}
+      >
         <DialogContent className="sm:max-w-lg">
           <BulkImportForm
             key={importOpen ? "open" : "closed"}
             onClose={() => setImportOpen(false)}
+            onBusyChange={setModalBusy}
           />
         </DialogContent>
       </Dialog>
@@ -864,7 +916,7 @@ export function AdminAccessView() {
       <Dialog
         open={rowAction !== null}
         onOpenChange={(open) => {
-          if (!open) setRowAction(null);
+          if (!open && !modalBusy) setRowAction(null);
         }}
       >
         <DialogContent className="sm:max-w-md">
@@ -874,6 +926,7 @@ export function AdminAccessView() {
               action={rowAction}
               sponsors={sponsorsQuery.data?.items ?? []}
               onClose={() => setRowAction(null)}
+              onBusyChange={setModalBusy}
             />
           )}
         </DialogContent>

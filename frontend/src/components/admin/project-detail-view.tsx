@@ -70,6 +70,7 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
   const reinstateMutation = useReinstateAdminProject(projectId);
 
   const [selectedPrizeId, setSelectedPrizeId] = useState("");
+  const [confirmAssignOpen, setConfirmAssignOpen] = useState(false);
   const [confirmRemoveAward, setConfirmRemoveAward] =
     useState<ProjectAwardDto | null>(null);
   const [modAction, setModAction] = useState<"disqualify" | "reinstate" | null>(
@@ -77,7 +78,7 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
   );
   const [reason, setReason] = useState("");
 
-  if (projectQuery.error?.status === 404) {
+  if (projectQuery.error?.status === 404 || projectQuery.error?.status === 400) {
     notFound();
   }
 
@@ -99,14 +100,28 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
     return options;
   }, [project?.awards, tracksQuery.data]);
 
-  const handleAssignAward = async (e: FormEvent) => {
+  const selectedPrizeLabel = useMemo(
+    () =>
+      availablePrizes.find((p) => p.id === selectedPrizeId)?.label ??
+      "selected prize",
+    [availablePrizes, selectedPrizeId],
+  );
+
+  const handleAssignAward = (e: FormEvent) => {
     e.preventDefault();
+    if (!selectedPrizeId) return;
+    assignAward.reset();
+    setConfirmAssignOpen(true);
+  };
+
+  const confirmAssignAward = async () => {
     if (!selectedPrizeId) return;
     try {
       await assignAward.mutateAsync({ prizeId: selectedPrizeId });
       setSelectedPrizeId("");
+      setConfirmAssignOpen(false);
     } catch {
-      // Displayed inline
+      // Kept open with inline error
     }
   };
 
@@ -258,7 +273,7 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
               </div>
 
               <div className="flex shrink-0 flex-wrap gap-2">
-                {project.status === "SUBMITTED" && (
+                {project.status !== "DISQUALIFIED" && (
                   <Button
                     type="button"
                     variant="destructive"
@@ -403,7 +418,7 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
                 </form>
               )}
 
-              {assignAward.error && (
+              {assignAward.error && !confirmAssignOpen && (
                 <p role="alert" className="text-xs text-destructive">
                   {assignAward.error.message}
                 </p>
@@ -611,6 +626,53 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
       </main>
 
       <Dialog
+        open={confirmAssignOpen}
+        onOpenChange={(open) => {
+          if (!open && !assignAward.isPending) setConfirmAssignOpen(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Assign award?</DialogTitle>
+            <DialogDescription>
+              Award &ldquo;{selectedPrizeLabel}&rdquo; to{" "}
+              {project?.name?.trim() || "this project"}?
+            </DialogDescription>
+          </DialogHeader>
+          {assignAward.error && (
+            <p role="alert" className="text-xs text-destructive">
+              {assignAward.error.message}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={assignAward.isPending}
+              onClick={() => setConfirmAssignOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={assignAward.isPending}
+              aria-busy={assignAward.isPending}
+              onClick={() => void confirmAssignAward()}
+            >
+              {assignAward.isPending && (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              )}
+              <span>Assign award</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
         open={confirmRemoveAward !== null}
         onOpenChange={(open) => {
           if (!open && !removeAward.isPending) setConfirmRemoveAward(null);
@@ -674,7 +736,9 @@ export function AdminProjectDetailView({ projectId }: { projectId: string }) {
               <DialogDescription>
                 {modAction === "disqualify"
                   ? "This removes the project from judging and public showcase."
-                  : "This restores the project back to submitted status."}
+                  : project?.submittedAt
+                    ? "This restores the project back to submitted status."
+                    : "This restores the project back to draft status."}
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2">

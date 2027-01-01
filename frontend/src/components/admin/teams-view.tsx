@@ -102,6 +102,12 @@ export function AdminTeamsView() {
           </p>
         )}
 
+        {exportTeams.data?.truncated && (
+          <p className="text-xs text-warning">
+            Export was truncated at the server row limit
+          </p>
+        )}
+
         {teamsQuery.isPending && (
           <div className="space-y-3" aria-busy="true" aria-label="Loading teams">
             {[0, 1, 2, 3, 4].map((row) => (

@@ -120,6 +120,12 @@ export function AdminProjectsView() {
           </p>
         )}
 
+        {exportProjects.data?.truncated && (
+          <p className="text-xs text-warning">
+            Export was truncated at the server row limit
+          </p>
+        )}
+
         {projectsQuery.isPending && (
           <div className="space-y-3" aria-busy="true" aria-label="Loading projects">
             {[0, 1, 2, 3, 4].map((row) => (

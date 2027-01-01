@@ -37,10 +37,12 @@ function TrackModalForm({
   editing,
   sponsors,
   onClose,
+  onBusyChange,
 }: {
   editing: TrackDto | null;
   sponsors: SponsorDto[];
   onClose: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const createMutation = useCreateAdminTrack();
   const updateMutation = useUpdateAdminTrack();
@@ -74,6 +76,7 @@ function TrackModalForm({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
+    onBusyChange(true);
     try {
       if (editing) {
         await updateMutation.mutateAsync({
@@ -98,6 +101,8 @@ function TrackModalForm({
       onClose();
     } catch {
       // Kept open with inline error
+    } finally {
+      onBusyChange(false);
     }
   };
 
@@ -169,6 +174,11 @@ function TrackModalForm({
               </option>
             ))}
           </select>
+          {sponsors.length === 0 && (
+            <p className="text-xs text-warning">
+              Create a sponsor organization first on the Sponsors page.
+            </p>
+          )}
         </div>
       )}
 
@@ -187,9 +197,18 @@ function TrackModalForm({
       </div>
 
       {activeError && (
-        <p role="alert" className="text-xs text-destructive">
-          {activeError.message}
-        </p>
+        <div role="alert" className="space-y-1 text-xs text-destructive">
+          <p>{activeError.message}</p>
+          {activeError.fields.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-4">
+              {activeError.fields.map((f, i) => (
+                <li key={`${f.path}-${i}`}>
+                  {f.path}: {f.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       <DialogFooter>
@@ -216,11 +235,13 @@ function PrizeModalForm({
   trackName,
   editing,
   onClose,
+  onBusyChange,
 }: {
   trackId: string;
   trackName: string;
   editing: TrackPrizeDto | null;
   onClose: () => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   const createMutation = useCreateAdminTrackPrize();
   const updateMutation = useUpdateAdminTrackPrize();
@@ -252,6 +273,7 @@ function PrizeModalForm({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
+    onBusyChange(true);
     try {
       if (editing) {
         await updateMutation.mutateAsync({
@@ -278,6 +300,8 @@ function PrizeModalForm({
       onClose();
     } catch {
       // Kept open with inline error
+    } finally {
+      onBusyChange(false);
     }
   };
 
@@ -343,9 +367,18 @@ function PrizeModalForm({
       </div>
 
       {activeError && (
-        <p role="alert" className="text-xs text-destructive">
-          {activeError.message}
-        </p>
+        <div role="alert" className="space-y-1 text-xs text-destructive">
+          <p>{activeError.message}</p>
+          {activeError.fields.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-4">
+              {activeError.fields.map((f, i) => (
+                <li key={`${f.path}-${i}`}>
+                  {f.path}: {f.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
 
       <DialogFooter>
@@ -384,6 +417,7 @@ export function AdminTracksView() {
     trackName: string;
     editing: TrackPrizeDto | null;
   } | null>(null);
+  const [modalBusy, setModalBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<
     | { type: "track"; track: TrackDto }
     | { type: "prize"; trackId: string; prize: TrackPrizeDto }
@@ -642,7 +676,7 @@ export function AdminTracksView() {
       <Dialog
         open={trackModal.open}
         onOpenChange={(open) => {
-          if (!open) setTrackModal({ open: false, editing: null });
+          if (!open && !modalBusy) setTrackModal({ open: false, editing: null });
         }}
       >
         <DialogContent className="sm:max-w-lg">
@@ -651,6 +685,7 @@ export function AdminTracksView() {
             editing={trackModal.editing}
             sponsors={sponsorsQuery.data?.items ?? []}
             onClose={() => setTrackModal({ open: false, editing: null })}
+            onBusyChange={setModalBusy}
           />
         </DialogContent>
       </Dialog>
@@ -658,7 +693,7 @@ export function AdminTracksView() {
       <Dialog
         open={prizeModal !== null}
         onOpenChange={(open) => {
-          if (!open) setPrizeModal(null);
+          if (!open && !modalBusy) setPrizeModal(null);
         }}
       >
         <DialogContent className="sm:max-w-lg">
@@ -669,6 +704,7 @@ export function AdminTracksView() {
               trackName={prizeModal.trackName}
               editing={prizeModal.editing}
               onClose={() => setPrizeModal(null)}
+              onBusyChange={setModalBusy}
             />
           )}
         </DialogContent>

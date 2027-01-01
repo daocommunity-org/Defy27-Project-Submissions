@@ -39,7 +39,7 @@ export function AdminTeamDetailView({ teamId }: { teamId: string }) {
   const [disbandOpen, setDisbandOpen] = useState(false);
   const [reason, setReason] = useState("");
 
-  if (teamQuery.error?.status === 404) {
+  if (teamQuery.error?.status === 404 || teamQuery.error?.status === 400) {
     notFound();
   }
 
@@ -318,7 +318,7 @@ export function AdminTeamDetailView({ teamId }: { teamId: string }) {
             <DialogHeader>
               <DialogTitle>Force-disband team?</DialogTitle>
               <DialogDescription>
-                This permanently deletes {team?.name}, its members, and any associated project.
+                This permanently deletes {team?.name}, its memberships, and any associated project.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2">

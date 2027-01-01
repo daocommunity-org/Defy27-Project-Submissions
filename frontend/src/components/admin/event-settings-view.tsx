@@ -100,18 +100,48 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
     const minSize = Number.parseInt(form.minTeamSize, 10);
     const maxSize = Number.parseInt(form.maxTeamSize, 10);
 
+    // Send only changed fields when updating so unchanged timestamps keep full sub-minute precision.
+    const payload =
+      event === null
+        ? {
+            name: form.name.trim(),
+            timezone: form.timezone.trim(),
+            rulesVersion: form.rulesVersion.trim(),
+            rulesMarkdown: form.rulesMarkdown,
+            ...(startIso ? { startAt: startIso } : {}),
+            ...(endIso ? { endAt: endIso } : {}),
+            ...(showcaseIso ? { showcaseReleaseAt: showcaseIso } : {}),
+            ...(Number.isFinite(minSize) ? { minTeamSize: minSize } : {}),
+            ...(Number.isFinite(maxSize) ? { maxTeamSize: maxSize } : {}),
+          }
+        : {
+            ...(form.name.trim() !== base.name ? { name: form.name.trim() } : {}),
+            ...(form.timezone.trim() !== base.timezone
+              ? { timezone: form.timezone.trim() }
+              : {}),
+            ...(form.rulesVersion.trim() !== base.rulesVersion
+              ? { rulesVersion: form.rulesVersion.trim() }
+              : {}),
+            ...(form.rulesMarkdown !== base.rulesMarkdown
+              ? { rulesMarkdown: form.rulesMarkdown }
+              : {}),
+            ...(form.startAt !== base.startAt && startIso
+              ? { startAt: startIso }
+              : {}),
+            ...(form.endAt !== base.endAt && endIso ? { endAt: endIso } : {}),
+            ...(form.showcaseReleaseAt !== base.showcaseReleaseAt && showcaseIso
+              ? { showcaseReleaseAt: showcaseIso }
+              : {}),
+            ...(form.minTeamSize !== base.minTeamSize && Number.isFinite(minSize)
+              ? { minTeamSize: minSize }
+              : {}),
+            ...(form.maxTeamSize !== base.maxTeamSize && Number.isFinite(maxSize)
+              ? { maxTeamSize: maxSize }
+              : {}),
+          };
+
     try {
-      await updateMutation.mutateAsync({
-        name: form.name.trim(),
-        timezone: form.timezone.trim(),
-        rulesVersion: form.rulesVersion.trim(),
-        rulesMarkdown: form.rulesMarkdown,
-        ...(startIso ? { startAt: startIso } : {}),
-        ...(endIso ? { endAt: endIso } : {}),
-        ...(showcaseIso ? { showcaseReleaseAt: showcaseIso } : {}),
-        ...(Number.isFinite(minSize) ? { minTeamSize: minSize } : {}),
-        ...(Number.isFinite(maxSize) ? { maxTeamSize: maxSize } : {}),
-      });
+      await updateMutation.mutateAsync(payload);
       setFormOverride(null);
       setSavedNotice(true);
       setConfirmOpen(false);
@@ -310,9 +340,15 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
           rows={8}
           maxLength={50000}
           value={form.rulesMarkdown}
+          aria-invalid={Boolean(fieldError("rulesMarkdown"))}
           placeholder="Outline eligibility, judging criteria, and submission requirements"
           onChange={(e) => patch({ rulesMarkdown: e.target.value })}
         />
+        {fieldError("rulesMarkdown") && (
+          <p role="alert" className="text-xs text-destructive">
+            {fieldError("rulesMarkdown")}
+          </p>
+        )}
       </section>
 
       {updateMutation.error && !confirmOpen && (
@@ -360,9 +396,18 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
             </DialogDescription>
           </DialogHeader>
           {updateMutation.error && (
-            <p role="alert" className="text-xs text-destructive">
-              {updateMutation.error.message}
-            </p>
+            <div role="alert" className="space-y-1 text-xs text-destructive">
+              <p>{updateMutation.error.message}</p>
+              {updateMutation.error.fields.length > 0 && (
+                <ul className="list-disc space-y-0.5 pl-4">
+                  {updateMutation.error.fields.map((f, i) => (
+                    <li key={`${f.path}-${i}`}>
+                      {f.path}: {f.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
           <DialogFooter>
             <Button
