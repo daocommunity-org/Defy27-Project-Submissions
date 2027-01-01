@@ -41,6 +41,7 @@ interface TeamWorkspaceProps {
 }
 
 type ConfirmAction =
+  | { kind: "rename"; nextName: string }
   | { kind: "leave" }
   | { kind: "disband" }
   | { kind: "rotate" }
@@ -91,17 +92,14 @@ export function TeamWorkspace({
     }
   };
 
-  const handleRename = async (e: FormEvent) => {
+  const handleRename = (e: FormEvent) => {
     e.preventDefault();
+    const trimmed = nameInput.trim();
+    if (!trimmed || trimmed === team.name) return;
     setActionError(null);
+    setConfirmError(null);
     setNameSaved(false);
-    try {
-      await updateTeamMutation.mutateAsync({ name: nameInput.trim() });
-      setNameDraft(null);
-      setNameSaved(true);
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Rename failed");
-    }
+    setConfirmAction({ kind: "rename", nextName: trimmed });
   };
 
   const runConfirmedAction = async () => {
@@ -109,7 +107,11 @@ export function TeamWorkspace({
     setActionError(null);
     setConfirmError(null);
     try {
-      if (confirmAction.kind === "leave") {
+      if (confirmAction.kind === "rename") {
+        await updateTeamMutation.mutateAsync({ name: confirmAction.nextName });
+        setNameDraft(null);
+        setNameSaved(true);
+      } else if (confirmAction.kind === "leave") {
         await leaveTeamMutation.mutateAsync();
       } else if (confirmAction.kind === "disband") {
         await disbandTeamMutation.mutateAsync();
@@ -207,7 +209,6 @@ export function TeamWorkspace({
                 <Button
                   type="submit"
                   variant="outline"
-                  size="sm"
                   disabled={
                     isLocked ||
                     anyBusy ||
@@ -488,13 +489,16 @@ export function TeamWorkspace({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {confirmAction?.kind === "leave" && "Leave team"}
-              {confirmAction?.kind === "disband" && "Disband team"}
-              {confirmAction?.kind === "rotate" && "Rotate invite code"}
-              {confirmAction?.kind === "remove" && "Remove member"}
-              {confirmAction?.kind === "transfer" && "Transfer leadership"}
+              {confirmAction?.kind === "rename" && "Rename team?"}
+              {confirmAction?.kind === "leave" && "Leave team?"}
+              {confirmAction?.kind === "disband" && "Disband team?"}
+              {confirmAction?.kind === "rotate" && "Rotate invite code?"}
+              {confirmAction?.kind === "remove" && "Remove member?"}
+              {confirmAction?.kind === "transfer" && "Transfer leadership?"}
             </DialogTitle>
             <DialogDescription>
+              {confirmAction?.kind === "rename" &&
+                `Update your team name from "${team.name}" to "${confirmAction.nextName}"?`}
               {confirmAction?.kind === "leave" &&
                 (team.memberCount === 1
                   ? "You are the last member. Leaving will disband the team and delete its draft project."

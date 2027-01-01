@@ -1,6 +1,17 @@
 "use client";
 
+import { useState } from "react";
+
 import { TagListInput } from "@/components/projects/tag-list-input";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -27,22 +38,40 @@ export function SponsorTracksStep({
   disabled,
   fieldError,
 }: SponsorTracksStepProps) {
-  const toggleTrack = (trackId: string) => {
+  const [removeTrack, setRemoveTrack] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+
+  const removeApplication = (trackId: string) => {
+    onChange({
+      sponsorApplications: draft.sponsorApplications.filter(
+        (app) => app.trackId !== trackId,
+      ),
+    });
+  };
+
+  const toggleTrack = (track: TrackDto) => {
     const existing = draft.sponsorApplications.find(
-      (app) => app.trackId === trackId,
+      (app) => app.trackId === track.id,
     );
     if (existing) {
-      onChange({
-        sponsorApplications: draft.sponsorApplications.filter(
-          (app) => app.trackId !== trackId,
-        ),
-      });
+      const hasContent =
+        Boolean(existing.integrationExplanation.trim()) ||
+        existing.codeReferenceUrls.length > 0 ||
+        existing.feedbackRating !== null ||
+        Boolean(existing.feedbackComment.trim());
+      if (hasContent) {
+        setRemoveTrack({ id: track.id, name: track.name });
+      } else {
+        removeApplication(track.id);
+      }
     } else if (draft.sponsorApplications.length < 10) {
       onChange({
         sponsorApplications: [
           ...draft.sponsorApplications,
           {
-            trackId,
+            trackId: track.id,
             integrationExplanation: "",
             codeReferenceUrls: [],
             feedbackRating: null,
@@ -132,12 +161,12 @@ export function SponsorTracksStep({
                       (!app && draft.sponsorApplications.length >= 10)
                     }
                     aria-pressed={Boolean(app)}
-                    onClick={() => toggleTrack(track.id)}
+                    onClick={() => toggleTrack(track)}
                     className={cn(
-                      "h-8 shrink-0 rounded-sm border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                      "h-9 shrink-0 rounded-sm border px-4 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                       app
                         ? "border-primary bg-primary text-primary-foreground"
-                        : "border-border bg-background text-foreground hover:border-foreground/40",
+                        : "border-border bg-card text-foreground hover:border-foreground/40",
                     )}
                   >
                     {app ? "Applied" : "Apply"}
@@ -267,6 +296,42 @@ export function SponsorTracksStep({
           })}
         </div>
       )}
+
+      <Dialog
+        open={removeTrack !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTrack(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove sponsor track?</DialogTitle>
+            <DialogDescription>
+              This removes your application and feedback for{" "}
+              {removeTrack?.name ?? "this track"} from your draft. Save your draft afterward to apply it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setRemoveTrack(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (removeTrack) removeApplication(removeTrack.id);
+                setRemoveTrack(null);
+              }}
+            >
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

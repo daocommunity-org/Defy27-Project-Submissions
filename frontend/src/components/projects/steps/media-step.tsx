@@ -1,9 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { ImageUploadField } from "@/components/projects/image-upload-field";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ProjectDraftState } from "@/components/projects/draft-state";
@@ -23,6 +32,8 @@ export function MediaStep({
   disabled,
   fieldError,
 }: MediaStepProps) {
+  const [removeIdx, setRemoveIdx] = useState<number | null>(null);
+
   const updateGalleryItem = (
     idx: number,
     patch: { url?: string; caption?: string },
@@ -44,6 +55,17 @@ export function MediaStep({
     onChange({
       galleryImages: draft.galleryImages.filter((_, i) => i !== idx),
     });
+  };
+
+  const requestRemoveGalleryItem = (idx: number) => {
+    const item = draft.galleryImages[idx];
+    const hasContent =
+      Boolean(item?.url.trim()) || Boolean(item?.caption?.trim());
+    if (hasContent) {
+      setRemoveIdx(idx);
+    } else {
+      removeGalleryItem(idx);
+    }
   };
 
   return (
@@ -125,8 +147,8 @@ export function MediaStep({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => removeGalleryItem(idx)}
-                      className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                      onClick={() => requestRemoveGalleryItem(idx)}
+                      className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2
                         className="size-3.5"
@@ -197,6 +219,41 @@ export function MediaStep({
           </p>
         )}
       </section>
+
+      <Dialog
+        open={removeIdx !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveIdx(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Remove screenshot?</DialogTitle>
+            <DialogDescription>
+              This removes the screenshot and its caption from your draft. Save your draft afterward to apply it.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setRemoveIdx(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (removeIdx !== null) removeGalleryItem(removeIdx);
+                setRemoveIdx(null);
+              }}
+            >
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
