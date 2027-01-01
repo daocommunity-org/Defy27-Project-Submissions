@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
 
 const SUBMISSION_STEPS = [
   {
@@ -23,12 +25,20 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1.15fr_0.85fr]">
       <aside className="hidden flex-col justify-between border-r border-border bg-background px-12 py-10 lg:flex">
-        <div className="flex items-center gap-2">
-          <span className="size-2 bg-primary" aria-hidden="true" />
-          <span className="text-base font-medium text-foreground">
-            Defy &apos;27
-          </span>
-        </div>
+        <Link
+          href="/"
+          className="inline-flex w-fit items-center gap-2.5 text-base font-medium text-foreground transition-colors hover:text-primary"
+        >
+          <Image
+            src="/defy27-log.png"
+            alt="Defy '27"
+            width={28}
+            height={28}
+            priority
+            className="size-7 object-contain"
+          />
+          <span>Defy &apos;27</span>
+        </Link>
 
         <div className="max-w-lg py-8">
           <h1 className="text-4xl font-medium leading-tight tracking-tight text-foreground">
@@ -67,12 +77,20 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </aside>
 
       <main className="flex flex-col justify-between bg-background px-6 py-10 sm:px-12">
-        <div className="flex items-center gap-2 lg:hidden">
-          <span className="size-2 bg-primary" aria-hidden="true" />
-          <span className="text-base font-medium text-foreground">
-            Defy &apos;27
-          </span>
-        </div>
+        <Link
+          href="/"
+          className="inline-flex w-fit items-center gap-2.5 text-base font-medium text-foreground transition-colors hover:text-primary lg:hidden"
+        >
+          <Image
+            src="/defy27-log.png"
+            alt="Defy '27"
+            width={28}
+            height={28}
+            priority
+            className="size-7 object-contain"
+          />
+          <span>Defy &apos;27</span>
+        </Link>
 
         <div className="mx-auto my-auto w-full max-w-sm py-12 lg:py-0">
           {children}

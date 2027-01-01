@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, Loader2 } from "lucide-react";
 
@@ -69,6 +70,14 @@ export function GoogleLoginCard() {
   return (
     <div className="w-full space-y-6">
       <div className="space-y-2">
+        <Image
+          src="/defy27-log.png"
+          alt="Defy '27"
+          width={40}
+          height={40}
+          priority
+          className="mb-3 size-10 object-contain"
+        />
         <h2 className="text-2xl font-medium tracking-tight text-foreground">
           Sign in
         </h2>

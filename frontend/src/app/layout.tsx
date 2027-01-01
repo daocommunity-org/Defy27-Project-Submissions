@@ -21,6 +21,11 @@ const ubuntuMono = Ubuntu_Mono({
 export const metadata: Metadata = {
   title: "Defy '27 — Project Submissions",
   description: "Hackathon project submissions platform for Defy '27.",
+  icons: {
+    icon: [{ url: "/defy27-log.png", type: "image/png" }],
+    shortcut: ["/defy27-log.png"],
+    apple: [{ url: "/defy27-log.png", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({
