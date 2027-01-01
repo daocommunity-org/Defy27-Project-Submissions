@@ -1,14 +1,15 @@
-import axios, { AxiosHeaders, type RawAxiosHeaders } from "axios";
+import { AxiosHeaders, type RawAxiosHeaders } from "axios";
 
 import { apiClient } from "@/lib/api/axios";
-import { ApiError } from "@/lib/api/error";
-import type { ErrorEnvelope } from "@/types/api/common";
 
 export interface CsvExportResult {
   truncated: boolean;
 }
 
-export type CsvQueryParams = Record<string, string | boolean | number | undefined>;
+export type QueryParamsInput = Record<
+  string,
+  string | boolean | number | undefined
+>;
 
 function extractFilename(
   headers: AxiosHeaders | RawAxiosHeaders | undefined,
@@ -36,45 +37,8 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function normalizeBlobError(err: unknown): Promise<ApiError> {
-  if (
-    axios.isAxiosError(err) &&
-    err.response &&
-    typeof Blob !== "undefined" &&
-    err.response.data instanceof Blob
-  ) {
-    const contentType = AxiosHeaders.from(
-      err.response.headers as AxiosHeaders | RawAxiosHeaders | undefined,
-    ).get("content-type");
-    if (
-      typeof contentType === "string" &&
-      contentType.toLowerCase().includes("json")
-    ) {
-      try {
-        const text = await err.response.data.text();
-        const parsed = JSON.parse(text) as Partial<ErrorEnvelope>;
-        if (parsed.error && typeof parsed.error.code === "string") {
-          return new ApiError({
-            status: err.response.status,
-            code: parsed.error.code,
-            message:
-              parsed.error.message || err.response.statusText || "Export failed",
-            fields: Array.isArray(parsed.error.fields)
-              ? parsed.error.fields
-              : [],
-            requestId: parsed.error.requestId,
-          });
-        }
-      } catch {
-        // Fall through to standard normalization
-      }
-    }
-  }
-  return ApiError.fromAxiosError(err);
-}
-
-function cleanParams(
-  params?: CsvQueryParams,
+export function cleanQueryParams(
+  params?: QueryParamsInput,
 ): Record<string, string | boolean | number> | undefined {
   if (!params) return undefined;
   const cleaned: Record<string, string | boolean | number> = {};
@@ -94,24 +58,21 @@ function cleanParams(
 export async function downloadCsv(
   path: string,
   fallbackFilename: string,
-  params?: CsvQueryParams,
+  params?: QueryParamsInput,
 ): Promise<CsvExportResult> {
-  try {
-    const response = await apiClient.get<Blob>(path, {
-      params: cleanParams(params),
-      responseType: "blob",
-      headers: { Accept: "text/csv" },
-    });
-    const headers = response.headers as
-      | AxiosHeaders
-      | RawAxiosHeaders
-      | undefined;
-    const filename = extractFilename(headers, fallbackFilename);
-    const truncated =
-      AxiosHeaders.from(headers).get("x-export-truncated") === "true";
-    triggerBlobDownload(response.data, filename);
-    return { truncated };
-  } catch (err) {
-    throw await normalizeBlobError(err);
-  }
+  // JSON ErrorEnvelope blobs are normalized inside apiClient's response interceptor.
+  const response = await apiClient.get<Blob>(path, {
+    params: cleanQueryParams(params),
+    responseType: "blob",
+    headers: { Accept: "text/csv" },
+  });
+  const headers = response.headers as
+    | AxiosHeaders
+    | RawAxiosHeaders
+    | undefined;
+  const filename = extractFilename(headers, fallbackFilename);
+  const truncated =
+    AxiosHeaders.from(headers).get("x-export-truncated") === "true";
+  triggerBlobDownload(response.data, filename);
+  return { truncated };
 }

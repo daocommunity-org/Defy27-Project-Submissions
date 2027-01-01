@@ -1,5 +1,10 @@
-import axios, { AxiosHeaders, type InternalAxiosRequestConfig } from "axios";
+import axios, {
+  AxiosHeaders,
+  type InternalAxiosRequestConfig,
+  type RawAxiosHeaders,
+} from "axios";
 
+import type { ErrorEnvelope } from "@/types/api/common";
 import { API_BASE_URL } from "./config";
 import { getCsrfToken, refreshCsrfToken } from "./csrf";
 import { ApiError } from "./error";
@@ -43,10 +48,49 @@ apiClient.interceptors.request.use(async (config) => {
   return retriable;
 });
 
+async function parseApiError(error: unknown): Promise<ApiError> {
+  if (
+    axios.isAxiosError(error) &&
+    error.response &&
+    typeof Blob !== "undefined" &&
+    error.response.data instanceof Blob
+  ) {
+    const contentType = AxiosHeaders.from(
+      error.response.headers as AxiosHeaders | RawAxiosHeaders | undefined,
+    ).get("content-type");
+    if (
+      typeof contentType === "string" &&
+      contentType.toLowerCase().includes("json")
+    ) {
+      try {
+        const text = await error.response.data.text();
+        const parsed = JSON.parse(text) as Partial<ErrorEnvelope>;
+        if (parsed.error && typeof parsed.error.code === "string") {
+          return new ApiError({
+            status: error.response.status,
+            code: parsed.error.code,
+            message:
+              parsed.error.message ||
+              error.response.statusText ||
+              "Request failed",
+            fields: Array.isArray(parsed.error.fields)
+              ? parsed.error.fields
+              : [],
+            requestId: parsed.error.requestId,
+          });
+        }
+      } catch {
+        // Fall through to standard normalization
+      }
+    }
+  }
+  return ApiError.fromAxiosError(error);
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: unknown) => {
-    const apiError = ApiError.fromAxiosError(error);
+    const apiError = await parseApiError(error);
 
     if (axios.isAxiosError(error) && error.config) {
       const config = error.config as RetriableAxiosConfig;

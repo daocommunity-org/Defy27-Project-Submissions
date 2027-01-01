@@ -258,6 +258,7 @@ export function ProfileView({ index = "04" }: { index?: string }) {
   const logoutMutation = useLogout();
   const logoutAllMutation = useLogoutAll();
   const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
+  const [failedOrgLogoUrl, setFailedOrgLogoUrl] = useState<string | null>(null);
 
   const sessionBusy = logoutMutation.isPending || logoutAllMutation.isPending;
 
@@ -313,17 +314,20 @@ export function ProfileView({ index = "04" }: { index?: string }) {
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
             <ProfileForm key={profile.id} profile={profile} />
 
-            <section
-              aria-labelledby="sessions-heading"
-              className="space-y-4 border-t border-border pt-8 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0"
-            >
+            <div className="space-y-4 lg:border-l lg:border-border lg:pl-10">
               {profile.sponsor && (() => {
                 const safeOrgWebsite = safeExternalUrl(profile.sponsor.websiteUrl);
                 const safeOrgLogo = safeExternalUrl(profile.sponsor.logoUrl);
                 return (
-                  <div className="space-y-3 border-b border-border pb-6">
+                  <section
+                    aria-labelledby="sponsor-org-heading"
+                    className="space-y-3 border-b border-border pb-6"
+                  >
                     <div className="space-y-1">
-                      <h2 className="text-sm font-medium text-foreground">
+                      <h2
+                        id="sponsor-org-heading"
+                        className="text-sm font-medium text-foreground"
+                      >
                         Sponsor organization
                       </h2>
                       <p className="text-xs text-muted-foreground">
@@ -331,12 +335,13 @@ export function ProfileView({ index = "04" }: { index?: string }) {
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      {safeOrgLogo && (
+                      {safeOrgLogo && failedOrgLogoUrl !== safeOrgLogo && (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
                           src={safeOrgLogo}
                           alt={profile.sponsor.name}
                           referrerPolicy="no-referrer"
+                          onError={() => setFailedOrgLogoUrl(safeOrgLogo)}
                           className="size-10 shrink-0 rounded-sm border border-border object-cover"
                         />
                       )}
@@ -361,11 +366,15 @@ export function ProfileView({ index = "04" }: { index?: string }) {
                         )}
                       </div>
                     </div>
-                  </div>
+                  </section>
                 );
               })()}
 
-              <div className="space-y-1 border-b border-border pb-4">
+              <section
+                aria-labelledby="sessions-heading"
+                className="space-y-4 border-t border-border pt-8 lg:border-t-0 lg:pt-0"
+              >
+                <div className="space-y-1 border-b border-border pb-4">
                 <h2
                   id="sessions-heading"
                   className="text-sm font-medium text-foreground"
@@ -410,7 +419,8 @@ export function ProfileView({ index = "04" }: { index?: string }) {
                   {logoutMutation.error.message}
                 </p>
               )}
-            </section>
+              </section>
+            </div>
           </div>
         )}
       </main>

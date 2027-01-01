@@ -1,13 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, useRouter } from "next/navigation";
 import { ArrowLeft, Award, ExternalLink, Loader2 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSponsorProject } from "@/hooks/queries/use-sponsor-projects";
+import { formatEventDate } from "@/lib/event-format";
 import { getInitials, safeExternalUrl } from "@/lib/url";
 import type { TechStackDto } from "@/types/api/projects";
 
@@ -43,11 +45,32 @@ const TECH_BUCKETS: { key: keyof TechStackDto; label: string }[] = [
 ];
 
 export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
+  const router = useRouter();
   const projectQuery = useSponsorProject(projectId);
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
 
-  if (projectQuery.error?.status === 404 || projectQuery.error?.status === 400) {
+  useEffect(() => {
+    if (projectQuery.error?.status === 401) {
+      router.replace("/login");
+    }
+  }, [projectQuery.error?.status, router]);
+
+  if (
+    projectQuery.error?.status === 404 ||
+    projectQuery.error?.status === 403 ||
+    projectQuery.error?.status === 400
+  ) {
     notFound();
   }
+
+  const markImageFailed = (url: string) => {
+    setFailedImages((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
 
   const project = projectQuery.data;
   const safeLogo = safeExternalUrl(project?.logoUrl);
@@ -86,6 +109,8 @@ export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
         {!projectQuery.isPending &&
           projectQuery.error &&
           projectQuery.error.status !== 404 &&
+          projectQuery.error.status !== 403 &&
+          projectQuery.error.status !== 401 &&
           projectQuery.error.status !== 400 && (
             <div
               role="alert"
@@ -116,12 +141,13 @@ export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
           <>
             <section className="flex flex-col gap-6 border-b border-border pb-8 lg:flex-row lg:items-start lg:justify-between">
               <div className="flex min-w-0 items-start gap-4">
-                {safeLogo && (
+                {safeLogo && !failedImages.has(safeLogo) && (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={safeLogo}
                     alt={project.name ?? "Project logo"}
                     referrerPolicy="no-referrer"
+                    onError={() => markImageFailed(safeLogo)}
                     className="size-16 shrink-0 rounded-sm border border-border object-cover"
                   />
                 )}
@@ -139,13 +165,7 @@ export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
                     )}
                     {project.submittedAt && (
                       <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                        Submitted{" "}
-                        {new Date(project.submittedAt).toLocaleString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
+                        Submitted {formatEventDate(project.submittedAt)}
                       </span>
                     )}
                   </div>
@@ -210,7 +230,7 @@ export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
                         <div className="flex flex-wrap gap-2">
                           {app.codeReferenceUrls.map((url, idx) => (
                             <ExternalLinkChip
-                              key={idx}
+                              key={`${app.id}-ref-${url}-${idx}`}
                               href={url}
                               label={`Code reference ${idx + 1}`}
                             />
@@ -256,13 +276,14 @@ export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
               <section className="space-y-4 border-b border-border pb-8">
                 <h2 className="text-sm font-medium text-foreground">Media</h2>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {safeCover && (
+                  {safeCover && !failedImages.has(safeCover) && (
                     <figure className="space-y-1.5">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={safeCover}
                         alt="Cover"
                         referrerPolicy="no-referrer"
+                        onError={() => markImageFailed(safeCover)}
                         className="aspect-video w-full rounded-sm border border-border object-cover"
                       />
                       <figcaption className="text-xs text-muted-foreground">
@@ -272,14 +293,15 @@ export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
                   )}
                   {project.galleryImages.map((img, idx) => {
                     const safeUrl = safeExternalUrl(img.url);
-                    if (!safeUrl) return null;
+                    if (!safeUrl || failedImages.has(safeUrl)) return null;
                     return (
-                      <figure key={idx} className="space-y-1.5">
+                      <figure key={`${safeUrl}-${idx}`} className="space-y-1.5">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={safeUrl}
                           alt={img.caption ?? `Screenshot ${idx + 1}`}
                           referrerPolicy="no-referrer"
+                          onError={() => markImageFailed(safeUrl)}
                           className="aspect-video w-full rounded-sm border border-border object-cover"
                         />
                         {img.caption && (
@@ -337,7 +359,7 @@ export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
                       const safeExplorer = safeExternalUrl(dep.explorerUrl);
                       return (
                         <div
-                          key={idx}
+                          key={`${dep.chain}-${dep.network}-${dep.contractAddress}-${idx}`}
                           className="flex flex-col gap-1 border-b border-border py-2.5 text-xs"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -396,12 +418,13 @@ export function SponsorProjectDetailView({ projectId }: { projectId: string }) {
                         className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 text-xs"
                       >
                         <div className="flex items-center gap-2.5">
-                          {safeAvatar ? (
+                          {safeAvatar && !failedImages.has(safeAvatar) ? (
                             /* eslint-disable-next-line @next/next/no-img-element */
                             <img
                               src={safeAvatar}
                               alt={member.displayName}
                               referrerPolicy="no-referrer"
+                              onError={() => markImageFailed(safeAvatar)}
                               className="size-7 shrink-0 rounded-sm border border-border object-cover"
                             />
                           ) : (
