@@ -1,7 +1,15 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight, FileText, Flag, Users, type LucideIcon } from "lucide-react";
+import {
+  ArrowUpRight,
+  Calendar,
+  FileText,
+  Flag,
+  Users,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 
 interface SubmissionStep {
   index: string;
@@ -44,7 +52,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         className="pointer-events-none select-none object-cover object-center"
       />
 
-      <header className="relative z-10 flex w-full items-center justify-between px-6 py-6 sm:px-12">
+      <header className="relative z-10 flex w-full items-center justify-between px-6 py-6 sm:px-14">
         <Link
           href="/"
           className="inline-flex w-fit items-center transition-opacity hover:opacity-85"
@@ -52,16 +60,16 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <Image
             src="/rectangle-logo.png"
             alt="Defy '27"
-            width={130}
-            height={28}
+            width={112}
+            height={24}
             preload
-            className="h-7 w-auto object-contain"
+            className="h-6 w-auto object-contain"
           />
         </Link>
 
         <Link
           href="/showcase"
-          className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50"
+          className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card/60 px-3.5 py-1.5 text-xs font-medium text-foreground backdrop-blur-sm transition-colors hover:border-primary/50"
         >
           <span
             className="size-1.5 rounded-full bg-primary"
@@ -71,14 +79,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </Link>
       </header>
 
-      <main className="relative z-10 mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-6 py-6 sm:px-12 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16">
-        <section className="space-y-8">
+      <main className="relative z-10 flex w-full flex-1 flex-col justify-center gap-12 px-6 py-6 sm:px-14 lg:flex-row lg:items-center lg:justify-between">
+        <section className="w-full max-w-[440px] space-y-7">
           <div className="space-y-4">
-            <h1 className="text-4xl font-medium leading-[1.08] tracking-tight text-foreground sm:text-5xl">
+            <h1 className="text-4xl font-semibold leading-[1.08] tracking-tight text-foreground sm:text-[42px]">
               Build, ship, and submit for
               <span className="mt-1 block text-primary">Defy &apos;27</span>
             </h1>
-            <p className="max-w-lg text-base leading-relaxed text-muted-foreground">
+            <p className="max-w-[400px] text-sm leading-relaxed text-muted-foreground">
               Register your team, document your project, and publish your work
               to the hackathon showcase
             </p>
@@ -90,13 +98,13 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
               return (
                 <li
                   key={step.index}
-                  className="flex items-center gap-4 rounded-xl border border-border bg-card/90 px-4 py-3.5"
+                  className="flex items-center gap-3.5 rounded-xl border border-border/70 bg-background/60 px-4 py-3.5 backdrop-blur-sm"
                 >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-secondary font-mono text-xs font-medium text-primary tabular-nums">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-secondary/80 font-mono text-xs font-medium text-primary tabular-nums">
                     {step.index}
                   </span>
                   <Icon
-                    className="size-4 shrink-0 text-foreground/85"
+                    className="size-4 shrink-0 text-foreground"
                     strokeWidth={1.75}
                     aria-hidden="true"
                   />
@@ -114,18 +122,32 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </ol>
         </section>
 
-        <section className="mx-auto w-full max-w-md lg:ml-auto lg:mr-0">
-          <div className="rounded-2xl border border-primary/25 bg-card/95 p-8 sm:p-10">
+        <section className="w-full max-w-[400px] self-center lg:self-auto">
+          <div className="rounded-2xl border border-primary/30 bg-card/70 p-8 shadow-[inset_0_1px_0_0_var(--border)] backdrop-blur-md sm:p-10">
             {children}
           </div>
         </section>
       </main>
 
-      <footer className="relative z-10 flex w-full flex-wrap items-center justify-between gap-4 border-t border-border/80 px-6 py-5 text-xs text-muted-foreground sm:px-12">
+      <footer className="relative z-10 flex w-full flex-wrap items-center justify-between gap-4 px-6 py-5 text-xs text-muted-foreground sm:px-14">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="font-mono tabular-nums">Defy &apos;27 Hackathon</span>
+          <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+            <Calendar
+              className="size-3.5 text-primary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>Defy &apos;27 Hackathon</span>
+          </span>
           <span className="h-3.5 w-px bg-border" aria-hidden="true" />
-          <span>Dream. Build. Defy.</span>
+          <span className="inline-flex items-center gap-1.5">
+            <Zap
+              className="size-3.5 text-primary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>Dream. Build. Defy.</span>
+          </span>
         </div>
         <span className="inline-flex items-center gap-1.5">
           <span>Need access? Contact the Defy &apos;27 team</span>
