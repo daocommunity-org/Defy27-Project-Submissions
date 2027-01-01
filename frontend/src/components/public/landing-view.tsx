@@ -2,9 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ExternalLink, Loader2 } from "lucide-react";
+import {
+  CalendarDays,
+  Flag,
+  GalleryHorizontalEnd,
+  UsersRound,
+  Loader2,
+  Globe,
+} from "lucide-react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import styles from "./landing.module.css";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEvent } from "@/hooks/queries/use-event";
 import { useMe } from "@/hooks/queries/use-me";
@@ -13,7 +21,7 @@ import { useTracks } from "@/hooks/queries/use-tracks";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { formatCountdown, formatEventDate } from "@/lib/event-format";
 import { safeExternalUrl } from "@/lib/url";
-import { cn } from "@/lib/utils";
+
 import { roleDashboardPath } from "@/types/api/common";
 
 export function PublicLandingView() {
@@ -65,7 +73,7 @@ export function PublicLandingView() {
       : event.phase === "UPCOMING"
         ? "Upcoming"
         : event.showcaseOpen
-          ? "Showcase live"
+          ? null
           : "Judging in progress"
     : null;
 
@@ -81,92 +89,59 @@ export function PublicLandingView() {
   const trackPreviews = (tracksQuery.data?.items ?? []).slice(0, 6);
   const sponsorPreviews = sponsorsQuery.data?.items ?? [];
 
+  const eventName = event?.name || "Defy ’27";
+  const primaryHref = event?.showcaseOpen
+    ? "/showcase"
+    : me
+      ? roleDashboardPath(me.role)
+      : "/login";
+  const primaryLabel = event?.showcaseOpen
+    ? "Explore showcase"
+    : me
+      ? "Open portal"
+      : "Sign in to submit";
+
   return (
-    <main className="w-full">
-      <section className="border-b border-border px-6 py-14 sm:px-8 sm:py-20">
-        <div className="flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl space-y-5">
-            {eventQuery.isPending ? (
-              <Skeleton className="h-5 w-36 rounded-sm bg-card" />
-            ) : (
-              phaseText && (
-                <div className="inline-flex items-center gap-2 font-mono text-xs text-primary">
-                  <span className="size-1.5 bg-primary" aria-hidden="true" />
-                  <span>{phaseText}</span>
-                </div>
-              )
-            )}
-
-            <h1 className="text-4xl font-medium tracking-tight text-foreground sm:text-5xl">
-              {event?.name || "Defy '27"}
+    <main>
+      <section className={styles.hero}>
+        <div className={`public-width ${styles.content}`}>
+          {eventQuery.isPending ? (
+            <Skeleton className="h-5 w-36" />
+          ) : (
+            phaseText && <p className={styles.status}>{phaseText}</p>
+          )}
+          {eventQuery.isPending ? (
+            <Skeleton className="h-28 w-full max-w-sm" />
+          ) : (
+            <h1 className={styles.title} data-long={eventName.length > 12}>
+              {eventName}
             </h1>
-
-            <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
-              Explore hackathon tracks, sponsor prizes, and submitted Web3
-              builds. Teams form, build, and submit projects before the hard
-              deadline; winning builds are featured in the public showcase.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              {event?.showcaseOpen ? (
-                <Link
-                  href="/showcase"
-                  className={cn(buttonVariants({ size: "lg" }))}
-                >
-                  <span>Explore showcase</span>
-                  <ArrowRight
-                    className="size-4"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                </Link>
-              ) : meQuery.isPending ? (
-                <Skeleton className="h-10 w-44 rounded-sm bg-card" />
-              ) : me ? (
-                <Link
-                  href={roleDashboardPath(me.role)}
-                  className={cn(buttonVariants({ size: "lg" }))}
-                >
-                  <span>Open portal</span>
-                  <ArrowRight
-                    className="size-4"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                </Link>
-              ) : (
-                <Link
-                  href="/login"
-                  className={cn(buttonVariants({ size: "lg" }))}
-                >
-                  <span>Sign in to participate</span>
-                  <ArrowRight
-                    className="size-4"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                </Link>
-              )}
-
-              <Link
-                href="/tracks"
-                className={cn(buttonVariants({ variant: "outline", size: "lg" }))}
-              >
-                <span>View tracks</span>
+          )}
+          <p className={styles.copy}>
+            {event?.showcaseOpen
+              ? "Explore the projects and meet the teams behind this year’s hackathon."
+              : "Choose your track, bring your team together, and submit your hackathon project."}
+          </p>
+          <div className={styles.actions}>
+            {eventQuery.isPending ||
+            (!event?.showcaseOpen && meQuery.isPending) ? (
+              <Skeleton className="h-13 w-44 rounded-full" />
+            ) : (
+              <Link href={primaryHref} className="public-action action-lime">
+                {primaryLabel}
               </Link>
-            </div>
+            )}
+            <Link href="/tracks" className="public-action action-glass">
+              Browse tracks
+            </Link>
           </div>
-
           {countdownLabel && (
-            <div className="space-y-1.5 border-l border-border pl-6">
-              <p className="text-xs text-muted-foreground">{countdownLabel}</p>
-              <p className="font-mono text-2xl font-medium text-foreground tabular-nums sm:text-3xl">
-                {remainingMs !== null ? formatCountdown(remainingMs) : "—"}
-              </p>
-              {countdownTargetIso && event && (
-                <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {formatEventDate(countdownTargetIso, event.timezone)}
-                </p>
+            <div className={styles.clock}>
+              <span>{countdownLabel}</span>
+              {remainingMs !== null ? (
+                <strong>{formatCountdown(remainingMs)}</strong>
+              ) : (
+                <Skeleton className="h-7 w-40" />
               )}
             </div>
           )}
@@ -175,10 +150,10 @@ export function PublicLandingView() {
 
       <section
         aria-label="Event schedule"
-        className="border-b border-border px-6 py-8 sm:px-8"
+        className={`public-width glass-surface ${styles.schedule}`}
       >
         {eventQuery.isPending ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-14 w-full rounded-sm bg-card" />
             ))}
@@ -209,32 +184,36 @@ export function PublicLandingView() {
             </Button>
           </div>
         ) : event ? (
-          <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1">
-              <dt className="text-xs text-muted-foreground">
+          <dl className={styles.facts}>
+            <div>
+              <dt>
+                <CalendarDays aria-hidden="true" />
                 Submissions open
               </dt>
-              <dd className="font-mono text-sm text-foreground tabular-nums">
-                {formatEventDate(event.startAt, event.timezone)}
-              </dd>
+              <dd>{formatEventDate(event.startAt, event.timezone)}</dd>
             </div>
-            <div className="space-y-1">
-              <dt className="text-xs text-muted-foreground">Hard deadline</dt>
-              <dd className="font-mono text-sm text-foreground tabular-nums">
-                {formatEventDate(event.endAt, event.timezone)}
-              </dd>
-            </div>
-            <div className="space-y-1">
-              <dt className="text-xs text-muted-foreground">
-                Showcase release
+            <div>
+              <dt>
+                <Flag aria-hidden="true" />
+                Submission deadline
               </dt>
-              <dd className="font-mono text-sm text-foreground tabular-nums">
+              <dd>{formatEventDate(event.endAt, event.timezone)}</dd>
+            </div>
+            <div>
+              <dt>
+                <GalleryHorizontalEnd aria-hidden="true" />
+                Showcase opens
+              </dt>
+              <dd>
                 {formatEventDate(event.showcaseReleaseAt, event.timezone)}
               </dd>
             </div>
-            <div className="space-y-1">
-              <dt className="text-xs text-muted-foreground">Team size</dt>
-              <dd className="font-mono text-sm text-foreground tabular-nums">
+            <div>
+              <dt>
+                <UsersRound aria-hidden="true" />
+                Team size
+              </dt>
+              <dd>
                 {event.minTeamSize}–{event.maxTeamSize} members
               </dd>
             </div>
@@ -246,72 +225,80 @@ export function PublicLandingView() {
         )}
       </section>
 
-      <section className="grid gap-12 px-6 py-12 sm:px-8 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-7">
-          <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
-            <h2 className="text-lg font-medium text-foreground">
+      <section className="public-width grid grid-cols-1 gap-14 py-16 lg:py-24 lg:grid-cols-12">
+        <div className="min-w-0 space-y-5 lg:col-span-7">
+          <div className="flex items-baseline justify-between gap-4 pb-2">
+            <h2 className="text-2xl text-foreground sm:text-4xl">
               Tracks &amp; prizes
             </h2>
             <Link
               href="/tracks"
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
+              className="public-action action-glass compact-action"
             >
-              <span>View all tracks</span>
-              <ArrowRight
-                className="size-3.5"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <span>All tracks</span>
             </Link>
           </div>
 
           {tracksQuery.isPending ? (
-            <div className="space-y-3" aria-busy="true" aria-label="Loading tracks">
+            <div
+              className="space-y-3"
+              aria-busy="true"
+              aria-label="Loading tracks"
+            >
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-14 w-full rounded-sm bg-card" />
               ))}
             </div>
           ) : tracksQuery.error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 text-sm text-destructive"
+            >
               {tracksQuery.error.message}
-            </p>
+              <Button
+                variant="outline"
+                disabled={tracksQuery.isFetching}
+                aria-busy={tracksQuery.isFetching}
+                onClick={() => void tracksQuery.refetch()}
+              >
+                {tracksQuery.isFetching && (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                )}
+                Retry
+              </Button>
+            </div>
           ) : trackPreviews.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Tracks will be published soon.
             </p>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="space-y-1">
               {trackPreviews.map((track) => (
                 <Link
                   key={track.id}
                   href={`/tracks/${encodeURIComponent(track.id)}`}
-                  className="group flex items-center justify-between gap-4 py-4 transition-colors hover:bg-card/40"
+                  className="group -mx-3 flex items-center justify-between gap-4 rounded-2xl px-3 py-4 transition-colors hover:bg-foreground/5"
                 >
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="font-medium text-foreground transition-colors group-hover:text-primary">
+                      <span className="text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
                         {track.name}
                       </span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="rounded-full bg-foreground/5 px-2.5 py-1 text-xs text-muted-foreground">
                         {track.kind === "MAIN" ? "Main" : "Sponsor"}
                       </span>
                     </div>
                     {track.description && (
-                      <p className="max-w-lg truncate text-xs text-muted-foreground">
+                      <p className="max-w-lg line-clamp-2 text-sm text-muted-foreground">
                         {track.description}
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 items-center gap-2 font-mono text-xs text-muted-foreground tabular-nums">
+                  <div className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground tabular-nums">
                     <span>
                       {track.prizes.length}{" "}
                       {track.prizes.length === 1 ? "prize" : "prizes"}
                     </span>
-                    <ArrowRight
-                      className="size-3.5 transition-colors group-hover:text-primary"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
                   </div>
                 </Link>
               ))}
@@ -319,38 +306,51 @@ export function PublicLandingView() {
           )}
         </div>
 
-        <div className="space-y-5 lg:col-span-5 lg:border-l lg:border-border lg:pl-10">
-          <div className="flex items-baseline justify-between gap-4 border-b border-border pb-3">
-            <h2 className="text-lg font-medium text-foreground">Sponsors</h2>
+        <div className="min-w-0 space-y-5 lg:col-span-5 lg:pl-8">
+          <div className="flex items-baseline justify-between gap-4 pb-2">
+            <h2 className="text-2xl text-foreground sm:text-4xl">Sponsors</h2>
             <Link
               href="/sponsors"
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
+              className="public-action action-glass compact-action"
             >
               <span>All sponsors</span>
-              <ArrowRight
-                className="size-3.5"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
             </Link>
           </div>
 
           {sponsorsQuery.isPending ? (
-            <div className="space-y-3" aria-busy="true" aria-label="Loading sponsors">
+            <div
+              className="space-y-3"
+              aria-busy="true"
+              aria-label="Loading sponsors"
+            >
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-12 w-full rounded-sm bg-card" />
               ))}
             </div>
           ) : sponsorsQuery.error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 text-sm text-destructive"
+            >
               {sponsorsQuery.error.message}
-            </p>
+              <Button
+                variant="outline"
+                disabled={sponsorsQuery.isFetching}
+                aria-busy={sponsorsQuery.isFetching}
+                onClick={() => void sponsorsQuery.refetch()}
+              >
+                {sponsorsQuery.isFetching && (
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                )}
+                Retry
+              </Button>
+            </div>
           ) : sponsorPreviews.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Sponsor organizations will be listed here soon.
             </p>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="space-y-1">
               {sponsorPreviews.map((sponsor) => {
                 const safeLogo = safeExternalUrl(sponsor.logoUrl);
                 const safeWebsite = safeExternalUrl(sponsor.websiteUrl);
@@ -361,17 +361,24 @@ export function PublicLandingView() {
                   >
                     <Link
                       href={`/sponsors/${encodeURIComponent(sponsor.id)}`}
-                      className="flex min-w-0 items-center gap-3 text-sm font-medium text-foreground transition-colors hover:text-primary"
+                      className="flex min-w-0 items-center gap-3 text-lg font-semibold text-foreground transition-colors hover:text-primary"
                     >
-                      {safeLogo && !failedLogos.has(safeLogo) && (
+                      {safeLogo && !failedLogos.has(safeLogo) ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
                           src={safeLogo}
                           alt={sponsor.name}
                           referrerPolicy="no-referrer"
                           onError={() => markLogoFailed(safeLogo)}
-                          className="size-8 shrink-0 rounded-sm border border-border object-cover"
+                          className="size-11 shrink-0 rounded-2xl bg-foreground object-contain p-1.5"
                         />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="grid size-11 shrink-0 place-items-center rounded-2xl bg-foreground/10 text-lg font-semibold text-primary"
+                        >
+                          {sponsor.name.slice(0, 1)}
+                        </span>
                       )}
                       <span className="truncate">{sponsor.name}</span>
                     </Link>
@@ -383,7 +390,7 @@ export function PublicLandingView() {
                         aria-label={`${sponsor.name} website`}
                         className="shrink-0 text-muted-foreground transition-colors hover:text-primary"
                       >
-                        <ExternalLink
+                        <Globe
                           className="size-3.5"
                           strokeWidth={1.5}
                           aria-hidden="true"

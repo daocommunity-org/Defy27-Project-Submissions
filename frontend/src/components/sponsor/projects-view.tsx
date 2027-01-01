@@ -12,11 +12,11 @@ import {
   X,
 } from "lucide-react";
 
-import { SELECT_CLASS } from "@/components/admin/form-styles";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDownloadSponsorProjectsCsv } from "@/hooks/mutations/use-sponsor-export-mutation";
 import { useSponsorProjects } from "@/hooks/queries/use-sponsor-projects";
@@ -218,46 +218,48 @@ export function SponsorProjectsView() {
             />
           </div>
 
-          <select
-            aria-label="Filter by sponsor application status"
+          <SimpleSelect
+            ariaLabel="Filter by sponsor application status"
             value={scopeFilter}
-            onChange={(e) =>
-              updateUrlParams({ appliedToUs: parseScopeFilter(e.target.value) })
+            onValueChange={(value) =>
+              updateUrlParams({ appliedToUs: parseScopeFilter(value) })
             }
-            className={SELECT_CLASS}
-          >
-            <option value="ALL">All submitted</option>
-            <option value="APPLIED">Applied to us</option>
-            <option value="NOT_APPLIED">Other projects</option>
-          </select>
+            options={[
+              { value: "ALL", label: "All submitted" },
+              { value: "APPLIED", label: "Applied to us" },
+              { value: "NOT_APPLIED", label: "Other projects" },
+            ]}
+          />
 
-          <select
-            aria-label="Filter by your sponsor track"
-            value={effectiveTrackId ?? ""}
-            onChange={(e) => updateUrlParams({ trackId: e.target.value })}
-            className={SELECT_CLASS}
-          >
-            <option value="">All your tracks</option>
-            {ownTracks.map((track) => (
-              <option key={track.trackId} value={track.trackId}>
-                {track.trackName}
-              </option>
-            ))}
-          </select>
+          <SimpleSelect
+            ariaLabel="Filter by your sponsor track"
+            value={effectiveTrackId ?? "ALL"}
+            onValueChange={(value) =>
+              updateUrlParams({ trackId: value === "ALL" ? "" : value })
+            }
+            options={[
+              { value: "ALL", label: "All your tracks" },
+              ...ownTracks.map((track) => ({
+                value: track.trackId,
+                label: track.trackName,
+              })),
+            ]}
+          />
 
-          <select
-            aria-label="Filter by main track"
-            value={mainTrackId}
-            onChange={(e) => updateUrlParams({ mainTrackId: e.target.value })}
-            className={SELECT_CLASS}
-          >
-            <option value="">All main tracks</option>
-            {mainTracks.map((track) => (
-              <option key={track.id} value={track.id}>
-                {track.name}
-              </option>
-            ))}
-          </select>
+          <SimpleSelect
+            ariaLabel="Filter by main track"
+            value={mainTrackId || "ALL"}
+            onValueChange={(value) =>
+              updateUrlParams({ mainTrackId: value === "ALL" ? "" : value })
+            }
+            options={[
+              { value: "ALL", label: "All main tracks" },
+              ...mainTracks.map((track) => ({
+                value: track.id,
+                label: track.name,
+              })),
+            ]}
+          />
 
           <Input
             value={chain}

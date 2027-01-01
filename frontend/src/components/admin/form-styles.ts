@@ -1,6 +1,3 @@
-export const SELECT_CLASS =
-  "h-9 rounded-sm border border-border bg-input px-3 text-sm text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50";
-
 export function toDatetimeLocalValue(iso: string | null | undefined): string {
   if (!iso) return "";
   const date = new Date(iso);

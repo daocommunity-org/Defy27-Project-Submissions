@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, ChevronDown } from "lucide-react";
 
 import { LoginCardSkeleton } from "@/components/auth/login-card-skeleton";
 import { Button } from "@/components/ui/button";
@@ -27,7 +26,7 @@ function resolveOAuthError(errorParam: string | null): string | null {
 
 function GoogleMark() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0">
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 shrink-0">
       <path
         fill="#4285F4"
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09Z"
@@ -78,51 +77,25 @@ export function GoogleLoginCard() {
         : error.message
       : null;
 
+  const notice = errorMessage ?? statusNotice;
+
   return (
-    <div className="w-full space-y-6">
-      <div className="space-y-2 text-center">
-        <Image
-          src="/logo.png"
-          alt="Defy '27"
-          width={40}
-          height={40}
-          preload
-          className="mx-auto mb-5 size-10 object-contain"
-        />
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
-          Sign in
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          Continue with your registered Google account
+    <>
+      <h1 className="text-[clamp(2rem,4vw,3.25rem)] leading-[1.1] font-semibold tracking-[-0.055em]">
+        Welcome back
+      </h1>
+      <p className="mt-4 max-w-[24rem] text-base leading-relaxed text-foreground/65">
+        Sign in with the Google account you used to register for Defy ’27.
+      </p>
+
+      {notice && (
+        <p
+          role="alert"
+          className="mt-5 flex items-start gap-2 text-sm leading-relaxed text-destructive"
+        >
+          <AlertCircle className="mt-1 size-4 shrink-0" aria-hidden="true" />
+          {notice}
         </p>
-      </div>
-
-      {errorMessage && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl border border-destructive/60 bg-background/80 p-4 text-sm text-destructive"
-        >
-          <AlertCircle
-            className="mt-0.5 size-4 shrink-0"
-            strokeWidth={1.5}
-            aria-hidden="true"
-          />
-          <span>{errorMessage}</span>
-        </div>
-      )}
-
-      {statusNotice && !errorMessage && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl border border-border bg-background/80 p-4 text-sm text-muted-foreground"
-        >
-          <AlertCircle
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-            strokeWidth={1.5}
-            aria-hidden="true"
-          />
-          <span>{statusNotice}</span>
-        </div>
       )}
 
       <Button
@@ -131,28 +104,29 @@ export function GoogleLoginCard() {
         disabled={redirecting}
         aria-busy={redirecting}
         onClick={handleContinueWithGoogle}
-        className="h-12 w-full justify-between rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+        className="public-action action-white mt-9 h-14 w-full gap-3 text-base"
       >
         {redirecting ? (
-          <Loader2
-            className="size-4 shrink-0 animate-spin"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
+          <Loader2 className="size-5 animate-spin" aria-hidden="true" />
         ) : (
           <GoogleMark />
         )}
-        <span>Continue with Google</span>
-        <ArrowRight
-          className="size-4 shrink-0"
-          strokeWidth={1.75}
-          aria-hidden="true"
-        />
+        Continue with Google
       </Button>
 
-      <div className="border-t border-border/80 pt-5 text-center text-xs text-muted-foreground">
-        Allowlisted hackathon accounts only
-      </div>
-    </div>
+      <details className="group mt-5 text-sm text-foreground/60">
+        <summary className="mx-auto flex w-fit cursor-pointer list-none items-center gap-1.5 py-2 transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+          Trouble signing in?
+          <ChevronDown
+            aria-hidden="true"
+            className="size-4 motion-safe:transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <p className="mt-2 text-center leading-relaxed">
+          Check which email received your Defy ’27 invitation. Choose that
+          account in Google, or contact the organizers if you need access.
+        </p>
+      </details>
+    </>
   );
 }

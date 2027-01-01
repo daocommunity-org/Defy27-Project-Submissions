@@ -4,11 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Download, Loader2, Search, Trophy } from "lucide-react";
 
-import { SELECT_CLASS } from "@/components/admin/form-styles";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SimpleSelect } from "@/components/ui/simple-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useExportAdminProjectsCsv } from "@/hooks/mutations/use-admin-export-mutations";
 import { useAdminProjects } from "@/hooks/queries/use-admin-projects";
@@ -94,34 +94,34 @@ export function AdminProjectsView({
             />
           </div>
 
-          <select
-            aria-label="Filter by status"
+          <SimpleSelect
+            ariaLabel="Filter by status"
             value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as ProjectStatus | "ALL");
+            onValueChange={(value) => {
+              setStatusFilter(value as ProjectStatus | "ALL");
               setPage(1);
             }}
-            className={SELECT_CLASS}
-          >
-            <option value="ALL">All statuses</option>
-            <option value="SUBMITTED">Submitted</option>
-            <option value="DRAFT">Draft</option>
-            <option value="DISQUALIFIED">Disqualified</option>
-          </select>
+            options={[
+              { value: "ALL", label: "All statuses" },
+              { value: "SUBMITTED", label: "Submitted" },
+              { value: "DRAFT", label: "Draft" },
+              { value: "DISQUALIFIED", label: "Disqualified" },
+            ]}
+          />
 
-          <select
-            aria-label="Filter by awards"
+          <SimpleSelect
+            ariaLabel="Filter by awards"
             value={awardsFilter}
-            onChange={(e) => {
-              setAwardsFilter(e.target.value as "ALL" | "WITH" | "WITHOUT");
+            onValueChange={(value) => {
+              setAwardsFilter(value as "ALL" | "WITH" | "WITHOUT");
               setPage(1);
             }}
-            className={SELECT_CLASS}
-          >
-            <option value="ALL">All awards</option>
-            <option value="WITH">With awards</option>
-            <option value="WITHOUT">No awards</option>
-          </select>
+            options={[
+              { value: "ALL", label: "All awards" },
+              { value: "WITH", label: "With awards" },
+              { value: "WITHOUT", label: "No awards" },
+            ]}
+          />
         </div>
 
         {exportProjects.error && (
