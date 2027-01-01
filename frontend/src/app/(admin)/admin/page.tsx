@@ -1,5 +1,5 @@
-import { SessionPortalShell } from "@/components/auth/session-portal-shell";
+import { AdminOverviewView } from "@/components/admin/overview-view";
 
 export default function AdminPage() {
-  return <SessionPortalShell expectedRole="ADMIN" title="Admin Console" />;
+  return <AdminOverviewView />;
 }

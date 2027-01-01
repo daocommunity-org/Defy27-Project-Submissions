@@ -253,7 +253,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
   );
 }
 
-export function ProfileView() {
+export function ProfileView({ index = "04" }: { index?: string }) {
   const { data: profile, error, isPending, isFetching, refetch } = useMyProfile();
   const logoutMutation = useLogout();
   const logoutAllMutation = useLogoutAll();
@@ -264,9 +264,9 @@ export function ProfileView() {
   return (
     <div>
       <PageHeader
-        index="04"
+        index={index}
         title="Profile"
-        description="Update your builder details and manage active sessions"
+        description="Update your profile details and manage active sessions"
       />
 
       <main className="w-full px-6 py-8 sm:px-8">
