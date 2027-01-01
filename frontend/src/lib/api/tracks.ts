@@ -1,4 +1,8 @@
-import type { ListTracksResponse, TrackKind } from "@/types/api/tracks";
+import type {
+  ListTracksResponse,
+  TrackDto,
+  TrackKind,
+} from "@/types/api/tracks";
 import { apiClient } from "./axios";
 
 export async function listTracks(params?: {
@@ -13,5 +17,12 @@ export async function listTracks(params?: {
       ...(params?.kind ? { kind: params.kind } : {}),
     },
   });
+  return data;
+}
+
+export async function getTrack(trackId: string): Promise<TrackDto> {
+  const { data } = await apiClient.get<TrackDto>(
+    `/api/v1/tracks/${encodeURIComponent(trackId)}`,
+  );
   return data;
 }
