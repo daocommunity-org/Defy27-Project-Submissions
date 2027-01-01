@@ -226,7 +226,14 @@ function SponsorModal({ open, editing, onClose }: SponsorModalProps) {
   );
 }
 
-export function AdminSponsorsView() {
+export function AdminSponsorsView({
+  mode = "ADMIN",
+  index = "04",
+}: {
+  mode?: "ADMIN" | "OC";
+  index?: string;
+}) {
+  const isAdmin = mode === "ADMIN";
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
@@ -237,21 +244,27 @@ export function AdminSponsorsView() {
   return (
     <div>
       <PageHeader
-        index="04"
+        index={index}
         title="Sponsors"
-        description="Create and manage sponsor organizations"
+        description={
+          isAdmin
+            ? "Create and manage sponsor organizations"
+            : "Browse sponsor organizations for invite assignment"
+        }
         actions={
-          <Button
-            type="button"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-            className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
-          >
-            <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>Add sponsor</span>
-          </Button>
+          isAdmin ? (
+            <Button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setModalOpen(true);
+              }}
+              className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
+            >
+              <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
+              <span>Add sponsor</span>
+            </Button>
+          ) : undefined
         }
       />
 
@@ -373,19 +386,21 @@ export function AdminSponsorsView() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setEditing(sponsor);
-                            setModalOpen(true);
-                          }}
-                        >
-                          Edit
-                        </Button>
-                      </div>
+                      {isAdmin && (
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setEditing(sponsor);
+                              setModalOpen(true);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -401,11 +416,13 @@ export function AdminSponsorsView() {
         )}
       </main>
 
-      <SponsorModal
-        open={modalOpen}
-        editing={editing}
-        onClose={() => setModalOpen(false)}
-      />
+      {isAdmin && (
+        <SponsorModal
+          open={modalOpen}
+          editing={editing}
+          onClose={() => setModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

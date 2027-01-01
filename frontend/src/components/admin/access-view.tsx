@@ -62,10 +62,12 @@ function AddAccessForm({
   sponsors,
   onClose,
   onBusyChange,
+  canAssignOc,
 }: {
   sponsors: SponsorDto[];
   onClose: () => void;
   onBusyChange: (busy: boolean) => void;
+  canAssignOc: boolean;
 }) {
   const createMutation = useCreateAdminAccess();
   const [email, setEmail] = useState("");
@@ -100,7 +102,9 @@ function AddAccessForm({
       <DialogHeader>
         <DialogTitle>Add access entry</DialogTitle>
         <DialogDescription>
-          Grant sign-in access to a participant, sponsor, or organizer email.
+          {canAssignOc
+            ? "Grant sign-in access to a participant, sponsor, or organizer email."
+            : "Grant sign-in access to a participant or sponsor email."}
         </DialogDescription>
       </DialogHeader>
 
@@ -127,7 +131,7 @@ function AddAccessForm({
         >
           <option value="PARTICIPANT">Participant</option>
           <option value="SPONSOR">Sponsor</option>
-          <option value="OC">Organizer</option>
+          {canAssignOc && <option value="OC">Organizer</option>}
         </select>
       </div>
 
@@ -148,11 +152,13 @@ function AddAccessForm({
               </option>
             ))}
           </select>
-          {sponsors.length === 0 && (
-            <p className="text-xs text-warning">
-              Create a sponsor organization first on the Sponsors page.
-            </p>
-          )}
+            {sponsors.length === 0 && (
+              <p className="text-xs text-warning">
+                {canAssignOc
+                  ? "Create a sponsor organization first on the Sponsors page."
+                  : "Ask an admin to create a sponsor organization first."}
+              </p>
+            )}
         </div>
       )}
 
@@ -596,7 +602,14 @@ function RowActionModalForm({
   );
 }
 
-export function AdminAccessView() {
+export function AdminAccessView({
+  mode = "ADMIN",
+  index = "03",
+}: {
+  mode?: "ADMIN" | "OC";
+  index?: string;
+}) {
+  const isAdmin = mode === "ADMIN";
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<PlatformRole | "ALL">("ALL");
   const [statusFilter, setStatusFilter] = useState<AccessStatusFilter | "ALL">(
@@ -629,7 +642,7 @@ export function AdminAccessView() {
   return (
     <div>
       <PageHeader
-        index="03"
+        index={index}
         title="Access"
         description="Manage invited emails, role assignments, and account status"
         actions={
@@ -685,7 +698,7 @@ export function AdminAccessView() {
             <option value="ALL">All roles</option>
             <option value="PARTICIPANT">Participant</option>
             <option value="SPONSOR">Sponsor</option>
-            <option value="OC">Organizer</option>
+            {isAdmin && <option value="OC">Organizer</option>}
           </select>
 
           <select
@@ -802,7 +815,7 @@ export function AdminAccessView() {
                                   Fix email
                                 </Button>
                               )}
-                              {!isRevoked && (
+                              {!isRevoked && isAdmin && (
                                 <Button
                                   type="button"
                                   variant="ghost"
@@ -838,7 +851,7 @@ export function AdminAccessView() {
                                   Restore
                                 </Button>
                               )}
-                              {isBound && (
+                              {isBound && isAdmin && (
                                 <>
                                   <Button
                                     type="button"
@@ -894,6 +907,7 @@ export function AdminAccessView() {
             sponsors={sponsorsQuery.data?.items ?? []}
             onClose={() => setAddOpen(false)}
             onBusyChange={setModalBusy}
+            canAssignOc={isAdmin}
           />
         </DialogContent>
       </Dialog>

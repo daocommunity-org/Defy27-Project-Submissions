@@ -14,7 +14,13 @@ import { useAdminStats } from "@/hooks/queries/use-admin-stats";
 import { useEvent } from "@/hooks/queries/use-event";
 import { formatEventDate } from "@/lib/event-format";
 
-export function AdminOverviewView() {
+export function AdminOverviewView({
+  mode = "ADMIN",
+}: {
+  mode?: "ADMIN" | "OC";
+}) {
+  const isAdmin = mode === "ADMIN";
+  const accessHref = isAdmin ? "/admin/access" : "/oc/access";
   const statsQuery = useAdminStats();
   const eventQuery = useEvent();
   const exportTeams = useExportAdminTeamsCsv();
@@ -192,17 +198,19 @@ export function AdminOverviewView() {
                   <h2 className="text-sm font-medium text-foreground">
                     Submitted projects by track
                   </h2>
-                  <Link
-                    href="/admin/tracks"
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
-                  >
-                    <span>Manage tracks</span>
-                    <ArrowRight
-                      className="size-3.5"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  </Link>
+                  {isAdmin && (
+                    <Link
+                      href="/admin/tracks"
+                      className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
+                    >
+                      <span>Manage tracks</span>
+                      <ArrowRight
+                        className="size-3.5"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  )}
                 </div>
 
                 {stats.projects.byTrack.length === 0 ? (
@@ -240,7 +248,7 @@ export function AdminOverviewView() {
                       Access breakdown
                     </h2>
                     <Link
-                      href="/admin/access"
+                      href={accessHref}
                       className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
                     >
                       <span>Manage access</span>
@@ -283,17 +291,19 @@ export function AdminOverviewView() {
                     <h2 className="text-sm font-medium text-foreground">
                       Event schedule
                     </h2>
-                    <Link
-                      href="/admin/event"
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
-                    >
-                      <span>Edit settings</span>
-                      <ArrowRight
-                        className="size-3.5"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                    </Link>
+                    {isAdmin && (
+                      <Link
+                        href="/admin/event"
+                        className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
+                      >
+                        <span>Edit settings</span>
+                        <ArrowRight
+                          className="size-3.5"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      </Link>
+                    )}
                   </div>
                   {eventQuery.isPending ? (
                     <div className="space-y-2 border-t border-border pt-3">

@@ -27,7 +27,17 @@ import { getInitials, safeExternalUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
 import type { TeamMemberDto } from "@/types/api/teams";
 
-export function AdminTeamDetailView({ teamId }: { teamId: string }) {
+export function AdminTeamDetailView({
+  teamId,
+  basePath = "/admin",
+  canManage = true,
+  index = "06",
+}: {
+  teamId: string;
+  basePath?: string;
+  canManage?: boolean;
+  index?: string;
+}) {
   const router = useRouter();
   const teamQuery = useAdminTeam(teamId);
   const transferMutation = useTransferAdminTeamLeader(teamId);
@@ -75,12 +85,16 @@ export function AdminTeamDetailView({ teamId }: { teamId: string }) {
   return (
     <div>
       <PageHeader
-        index="06"
+        index={index}
         title={team?.name ?? "Team detail"}
-        description="Full roster, invite code, and emergency admin controls"
+        description={
+          canManage
+            ? "Full roster, invite code, and emergency admin controls"
+            : "Full roster and invite code"
+        }
         actions={
           <Link
-            href="/admin/teams"
+            href={`${basePath}/teams`}
             className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/40"
           >
             <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />
@@ -197,7 +211,7 @@ export function AdminTeamDetailView({ teamId }: { teamId: string }) {
                         </div>
                       </div>
 
-                      {!member.isLeader && (
+                      {canManage && !member.isLeader && (
                         <Button
                           type="button"
                           variant="outline"
@@ -222,28 +236,30 @@ export function AdminTeamDetailView({ teamId }: { teamId: string }) {
               </div>
             </section>
 
-            <section className="flex flex-col gap-4 border-t border-destructive/40 pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1">
-                <h2 className="text-sm font-medium text-destructive">
-                  Emergency disband
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Permanently removes this team, its memberships, and its project regardless of event window
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => {
-                  disbandMutation.reset();
-                  setReason("");
-                  setDisbandOpen(true);
-                }}
-              >
-                <Trash2 className="size-4" strokeWidth={1.5} aria-hidden="true" />
-                <span>Disband team</span>
-              </Button>
-            </section>
+            {canManage && (
+              <section className="flex flex-col gap-4 border-t border-destructive/40 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-1">
+                  <h2 className="text-sm font-medium text-destructive">
+                    Emergency disband
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Permanently removes this team, its memberships, and its project regardless of event window
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => {
+                    disbandMutation.reset();
+                    setReason("");
+                    setDisbandOpen(true);
+                  }}
+                >
+                  <Trash2 className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                  <span>Disband team</span>
+                </Button>
+              </section>
+            )}
           </>
         )}
       </main>
