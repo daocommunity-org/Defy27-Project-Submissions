@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 
 import { LoginCardSkeleton } from "@/components/auth/login-card-skeleton";
 import { Button } from "@/components/ui/button";
@@ -69,14 +69,14 @@ export function GoogleLoginCard() {
 
   return (
     <div className="w-full space-y-6">
-      <div className="space-y-2">
+      <div className="space-y-2 text-center">
         <Image
           src="/logo.png"
           alt="Defy '27"
-          width={40}
-          height={40}
+          width={48}
+          height={48}
           preload
-          className="mb-3 size-10 object-contain"
+          className="mx-auto mb-5 size-12 object-contain"
         />
         <h2 className="text-2xl font-medium tracking-tight text-foreground">
           Sign in
@@ -89,7 +89,7 @@ export function GoogleLoginCard() {
       {errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-sm border border-destructive/60 bg-card p-4 text-sm text-destructive"
+          className="flex items-start gap-2 rounded-xl border border-destructive/60 bg-background p-4 text-sm text-destructive"
         >
           <AlertCircle
             className="mt-0.5 size-4 shrink-0"
@@ -103,7 +103,7 @@ export function GoogleLoginCard() {
       {statusNotice && !errorMessage && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground"
+          className="flex items-start gap-2 rounded-xl border border-border bg-background p-4 text-sm text-muted-foreground"
         >
           <AlertCircle
             className="mt-0.5 size-4 shrink-0 text-muted-foreground"
@@ -120,7 +120,7 @@ export function GoogleLoginCard() {
         disabled={redirecting}
         aria-busy={redirecting}
         onClick={handleContinueWithGoogle}
-        className="h-11 w-full gap-2 rounded-sm bg-primary text-sm font-medium text-primary-foreground shadow-[3px_3px_0_0_var(--accent)] transition-[background-color,transform] hover:bg-primary/90 active:translate-x-[1px] active:translate-y-[1px]"
+        className="h-12 w-full justify-between rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
       >
         {redirecting ? (
           <Loader2
@@ -132,7 +132,12 @@ export function GoogleLoginCard() {
           <GoogleMark />
         )}
         <span>Continue with Google</span>
+        <ArrowRight className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
       </Button>
+
+      <p className="border-t border-border pt-5 text-center text-xs text-muted-foreground">
+        Allowlisted hackathon accounts only
+      </p>
     </div>
   );
 }
