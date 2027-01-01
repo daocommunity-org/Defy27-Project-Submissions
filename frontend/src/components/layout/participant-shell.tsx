@@ -260,7 +260,7 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
         <div className="min-w-0 flex-1">
           {(isPending || (me && !authorizedMe) || error?.status === 401) && (
             <div
-              className="mx-auto w-full max-w-6xl space-y-8 px-6 py-8 sm:px-10"
+              className="w-full space-y-8 px-6 py-8 sm:px-8"
               aria-busy="true"
               aria-label="Loading workspace"
             >
@@ -276,7 +276,7 @@ export function ParticipantShell({ children }: { children: ReactNode }) {
           )}
 
           {!isPending && !me && error && error.status !== 401 && (
-            <div className="mx-auto w-full max-w-6xl px-6 py-10 sm:px-10">
+            <div className="w-full px-6 py-10 sm:px-8">
               <div
                 role="alert"
                 className="max-w-lg space-y-4 rounded-sm border border-destructive/60 bg-card p-6"

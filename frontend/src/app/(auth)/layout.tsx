@@ -22,7 +22,7 @@ const SUBMISSION_STEPS = [
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-screen bg-background text-foreground lg:grid-cols-[1.15fr_0.85fr]">
-      <aside className="bg-retro-grid hidden flex-col justify-between border-r border-border bg-card px-12 py-10 lg:flex">
+      <aside className="hidden flex-col justify-between border-r border-border bg-background px-12 py-10 lg:flex">
         <div className="flex items-center gap-2">
           <span className="size-2 bg-primary" aria-hidden="true" />
           <span className="text-base font-medium text-foreground">
@@ -30,7 +30,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </span>
         </div>
 
-        <div className="max-w-lg rounded-sm border border-border bg-card p-8">
+        <div className="max-w-lg py-8">
           <h1 className="text-4xl font-medium leading-tight tracking-tight text-foreground">
             Build, ship, and submit for Defy &apos;27
           </h1>

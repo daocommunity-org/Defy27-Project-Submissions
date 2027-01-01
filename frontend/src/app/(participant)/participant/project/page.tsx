@@ -8,7 +8,7 @@ export default function ParticipantProjectPage() {
     <Suspense
       fallback={
         <div
-          className="mx-auto w-full max-w-6xl space-y-8 px-6 py-8 sm:px-10"
+          className="w-full space-y-8 px-6 py-8 sm:px-8"
           aria-busy="true"
         >
           <Skeleton className="h-12 w-64 rounded-sm bg-card" />

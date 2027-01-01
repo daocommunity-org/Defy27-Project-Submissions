@@ -6,6 +6,14 @@ import { Check, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ImageUploadField } from "@/components/projects/image-upload-field";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -68,7 +76,7 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex items-center justify-between border-b border-border pb-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
         <div>
           <h2 className="text-sm font-medium text-foreground">
             Builder details
@@ -196,6 +204,8 @@ export function ProfileView() {
   const { data: profile, error, isPending, isFetching, refetch } = useMyProfile();
   const logoutMutation = useLogout();
   const logoutAllMutation = useLogoutAll();
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
+
   const sessionBusy = logoutMutation.isPending || logoutAllMutation.isPending;
 
   return (
@@ -206,20 +216,26 @@ export function ProfileView() {
         description="Update your builder details and manage active sessions"
       />
 
-      <main className="mx-auto w-full max-w-3xl space-y-12 px-6 py-8 sm:px-10">
+      <main className="w-full px-6 py-8 sm:px-8">
         {isPending && (
-          <div className="space-y-6" aria-busy="true" aria-label="Loading profile">
-            <Skeleton className="h-24 w-full rounded-sm bg-card" />
-            <Skeleton className="h-10 w-full rounded-sm bg-card" />
-            <Skeleton className="h-10 w-full rounded-sm bg-card" />
-            <Skeleton className="h-10 w-full rounded-sm bg-card" />
+          <div
+            className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]"
+            aria-busy="true"
+            aria-label="Loading profile"
+          >
+            <div className="space-y-6">
+              <Skeleton className="h-20 w-full rounded-sm bg-card" />
+              <Skeleton className="h-10 w-full rounded-sm bg-card" />
+              <Skeleton className="h-10 w-full rounded-sm bg-card" />
+            </div>
+            <Skeleton className="h-36 w-full rounded-sm bg-card" />
           </div>
         )}
 
         {!isPending && error && (
           <div
             role="alert"
-            className="flex flex-col gap-3 rounded-sm border border-destructive/60 bg-card p-6 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 border-b border-destructive/60 pb-6 sm:flex-row sm:items-center sm:justify-between"
           >
             <p className="text-sm text-destructive">{error.message}</p>
             <Button
@@ -242,25 +258,25 @@ export function ProfileView() {
         )}
 
         {profile && (
-          <>
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-12">
             <ProfileForm key={profile.id} profile={profile} />
 
             <section
               aria-labelledby="sessions-heading"
-              className="space-y-4 border-t border-border pt-8"
+              className="space-y-4 border-t border-border pt-8 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0"
             >
-              <div>
+              <div className="space-y-1 border-b border-border pb-4">
                 <h2
                   id="sessions-heading"
                   className="text-sm font-medium text-foreground"
                 >
                   Active sessions
                 </h2>
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Sign out of this browser or revoke every signed-in device
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col items-start gap-2.5">
                 <Button
                   variant="outline"
                   size="sm"
@@ -281,30 +297,82 @@ export function ProfileView() {
                   variant="outline"
                   size="sm"
                   disabled={sessionBusy}
-                  aria-busy={logoutAllMutation.isPending}
-                  onClick={() => logoutAllMutation.mutate()}
+                  onClick={() => {
+                    logoutAllMutation.reset();
+                    setConfirmLogoutAll(true);
+                  }}
                   className="border-border text-foreground hover:border-destructive/60 hover:text-destructive"
                 >
-                  {logoutAllMutation.isPending && (
-                    <Loader2
-                      className="size-4 animate-spin"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  )}
                   <span>Sign out all devices</span>
                 </Button>
               </div>
-              {(logoutMutation.error || logoutAllMutation.error) && (
-                <p role="alert" className="text-sm text-destructive">
-                  {logoutMutation.error?.message ??
-                    logoutAllMutation.error?.message}
+              {logoutMutation.error && (
+                <p role="alert" className="text-xs text-destructive">
+                  {logoutMutation.error.message}
                 </p>
               )}
             </section>
-          </>
+          </div>
         )}
       </main>
+
+      <Dialog
+        open={confirmLogoutAll}
+        onOpenChange={(open) => {
+          if (!open && !logoutAllMutation.isPending) {
+            setConfirmLogoutAll(false);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sign out all devices</DialogTitle>
+            <DialogDescription>
+              This revokes every active session across all browsers and devices, including this one. You will need to sign in again.
+            </DialogDescription>
+          </DialogHeader>
+          {logoutAllMutation.error && (
+            <p role="alert" className="text-xs text-destructive">
+              {logoutAllMutation.error.message}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={logoutAllMutation.isPending}
+              onClick={() => setConfirmLogoutAll(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={logoutAllMutation.isPending}
+              aria-busy={logoutAllMutation.isPending}
+              onClick={async () => {
+                try {
+                  await logoutAllMutation.mutateAsync();
+                  setConfirmLogoutAll(false);
+                } catch {
+                  // Kept open with inline error message
+                }
+              }}
+            >
+              {logoutAllMutation.isPending && (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              )}
+              <span>Confirm</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

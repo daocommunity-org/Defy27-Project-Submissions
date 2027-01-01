@@ -6,6 +6,14 @@ import { notFound, useRouter } from "next/navigation";
 import { LayoutGrid, Loader2, LogOut } from "lucide-react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLogout, useLogoutAll } from "@/hooks/mutations/use-logout";
 import { useMe } from "@/hooks/queries/use-me";
@@ -40,6 +48,7 @@ export function SessionPortalShell({
   const logoutMutation = useLogout();
   const logoutAllMutation = useLogoutAll();
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
 
   const isStaffPortal = expectedRole === "ADMIN" || expectedRole === "OC";
 
@@ -198,7 +207,7 @@ export function SessionPortalShell({
         </header>
 
         <div className="border-b border-border">
-          <div className="mx-auto w-full max-w-6xl px-6 py-6 sm:px-10">
+          <div className="w-full px-6 py-4 sm:px-8">
             {authorizedMe ? (
               <>
                 <h1 className="text-2xl font-medium tracking-tight text-foreground">
@@ -217,7 +226,7 @@ export function SessionPortalShell({
           </div>
         </div>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8 sm:px-10">
+        <main className="w-full flex-1 px-6 py-8 sm:px-8">
           {(isPending || (me && !authorizedMe)) && (
             <div
               className="space-y-10"
@@ -334,17 +343,12 @@ export function SessionPortalShell({
                     variant="outline"
                     size="sm"
                     disabled={busy}
-                    aria-busy={logoutAllMutation.isPending}
-                    onClick={() => logoutAllMutation.mutate()}
+                    onClick={() => {
+                      logoutAllMutation.reset();
+                      setConfirmLogoutAll(true);
+                    }}
                     className="shrink-0 border-border bg-card text-foreground hover:border-destructive/60 hover:text-destructive"
                   >
-                    {logoutAllMutation.isPending && (
-                      <Loader2
-                        className="size-4 animate-spin"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                    )}
                     <span>Sign out all devices</span>
                   </Button>
                 </div>
@@ -359,6 +363,64 @@ export function SessionPortalShell({
           )}
         </main>
       </div>
+
+      <Dialog
+        open={confirmLogoutAll}
+        onOpenChange={(open) => {
+          if (!open && !logoutAllMutation.isPending) {
+            setConfirmLogoutAll(false);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sign out all devices</DialogTitle>
+            <DialogDescription>
+              This revokes every active session across all browsers and devices, including this one. You will need to sign in again.
+            </DialogDescription>
+          </DialogHeader>
+          {logoutAllMutation.error && (
+            <p role="alert" className="text-xs text-destructive">
+              {logoutAllMutation.error.message}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={logoutAllMutation.isPending}
+              onClick={() => setConfirmLogoutAll(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={logoutAllMutation.isPending}
+              aria-busy={logoutAllMutation.isPending}
+              onClick={async () => {
+                try {
+                  await logoutAllMutation.mutateAsync();
+                  setConfirmLogoutAll(false);
+                } catch {
+                  // Kept open with inline error message
+                }
+              }}
+            >
+              {logoutAllMutation.isPending && (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              )}
+              <span>Confirm</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
