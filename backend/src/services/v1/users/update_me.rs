@@ -12,6 +12,7 @@ use crate::models::users;
 use crate::repositories::auth as auth_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
+use crate::services::common::storage::delete_unreferenced_urls;
 use crate::services::v1::users::resolve_sponsor_summary;
 use crate::state::AppState;
 use crate::utils::validation::{validate_nullable_http_url, validate_trimmed_required};
@@ -75,6 +76,7 @@ pub async fn update_my_profile(
         .filter(|u| u.disabled_at.is_none())
         .ok_or(AppError::Unauthenticated)?;
 
+    let old_avatar_url = existing.avatar_url.clone();
     let mut changed_fields: Vec<&'static str> = Vec::new();
     let mut active: users::ActiveModel = existing.into();
 
@@ -127,6 +129,10 @@ pub async fn update_my_profile(
     .await?;
 
     txn.commit().await?;
+
+    if let Some(old_url) = old_avatar_url {
+        delete_unreferenced_urls(state, vec![old_url], &[updated.avatar_url.as_deref()]).await;
+    }
 
     Ok(MyProfileDto {
         id: updated.id,

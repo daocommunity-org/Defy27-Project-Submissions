@@ -97,6 +97,20 @@ impl StorageClient {
         }
     }
 
+    /// Extracts the validated object key if `url` belongs to this storage client's
+    /// configured public URL prefix. Returns `None` for external URLs.
+    pub fn object_key_from_public_url<'a>(&self, url: &'a str) -> Option<&'a str> {
+        let prefix = match &self.public_base_url {
+            Some(base) => format!("{base}/"),
+            None => format!("{}/{}/", self.endpoint, self.bucket),
+        };
+        let key = url.strip_prefix(&prefix)?;
+        if key.is_empty() || validate_object_key(key).is_err() {
+            return None;
+        }
+        Some(key)
+    }
+
     /// Uploads verified bytes with canonical `Content-Type` and immutable caching,
     /// returning the public URL of the stored object.
     pub async fn put_object(

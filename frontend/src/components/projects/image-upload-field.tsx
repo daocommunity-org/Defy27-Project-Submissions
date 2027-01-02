@@ -14,11 +14,12 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useUploadImage } from "@/hooks/mutations/use-upload-image";
+import {
+  isAllowedImageFile,
+  MAX_RAW_IMAGE_BYTES,
+} from "@/lib/media/convert-to-webp";
 import { safeExternalUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
-
-const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 interface ImageUploadFieldProps {
   id: string;
@@ -54,7 +55,10 @@ export function ImageUploadField({
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!stagedFile) return;
+    if (!stagedFile) {
+      const frame = window.requestAnimationFrame(() => setObjectUrl(null));
+      return () => window.cancelAnimationFrame(frame);
+    }
     const url = URL.createObjectURL(stagedFile);
     const frame = window.requestAnimationFrame(() => setObjectUrl(url));
     return () => {
@@ -68,13 +72,13 @@ export function ImageUploadField({
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setLocalError(null);
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    if (!isAllowedImageFile(file)) {
       setLocalError("Only PNG, JPEG, or WebP images are supported");
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setLocalError("Image must be 5 MB or smaller");
+    if (file.size > MAX_RAW_IMAGE_BYTES) {
+      setLocalError("Image must be 20 MB or smaller before compression");
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
@@ -194,8 +198,8 @@ export function ImageUploadField({
 
           <p className="text-xs text-muted-foreground">
             {hint
-              ? `${hint} · PNG, JPEG, or WebP · Max 5 MB`
-              : "PNG, JPEG, or WebP · Max 5 MB"}
+              ? `${hint} · PNG, JPEG, or WebP · Max 5 MB after compression`
+              : "PNG, JPEG, or WebP · Max 5 MB after compression"}
           </p>
         </div>
       </div>

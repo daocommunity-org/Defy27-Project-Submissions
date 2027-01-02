@@ -18,6 +18,7 @@ use crate::repositories::tracks as tracks_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
 use crate::services::common::event::assert_event_window_open;
+use crate::services::common::storage::delete_unreferenced_urls;
 use crate::services::v1::projects::{
     build_project_detail, collect_submission_readiness_errors, normalize_deployments,
     normalize_gallery_images, normalize_sponsor_applications, normalize_tech_stack,
@@ -233,6 +234,23 @@ pub async fn update_my_project(
         .checked_add(1)
         .ok_or_else(|| AppError::Conflict("project revision exhausted".to_string()))?;
     let project_id = existing.id;
+    let mut old_media_urls: Vec<String> = Vec::new();
+    if let Some(ref url) = existing.logo_url {
+        old_media_urls.push(url.clone());
+    }
+    if let Some(ref url) = existing.cover_image_url {
+        old_media_urls.push(url.clone());
+    }
+    if let Ok(old_gallery) =
+        serde_json::from_value::<Vec<serde_json::Value>>(existing.gallery_images.clone())
+    {
+        for item in old_gallery {
+            if let Some(url) = item.get("url").and_then(|v| v.as_str()) {
+                old_media_urls.push(url.to_string());
+            }
+        }
+    }
+
     let mut changed_fields: Vec<&'static str> = Vec::new();
     let mut active: projects::ActiveModel = existing.into();
 
@@ -371,5 +389,27 @@ pub async fn update_my_project(
     .await?;
 
     txn.commit().await?;
+
+    if !old_media_urls.is_empty() {
+        let mut keep_owned: Vec<String> = Vec::new();
+        if let Some(ref url) = updated.logo_url {
+            keep_owned.push(url.clone());
+        }
+        if let Some(ref url) = updated.cover_image_url {
+            keep_owned.push(url.clone());
+        }
+        if let Ok(new_gallery) =
+            serde_json::from_value::<Vec<serde_json::Value>>(updated.gallery_images.clone())
+        {
+            for item in new_gallery {
+                if let Some(url) = item.get("url").and_then(|v| v.as_str()) {
+                    keep_owned.push(url.to_string());
+                }
+            }
+        }
+        let keep_refs: Vec<Option<&str>> = keep_owned.iter().map(|s| Some(s.as_str())).collect();
+        delete_unreferenced_urls(state, old_media_urls, &keep_refs).await;
+    }
+
     Ok(build_project_detail(updated, final_apps))
 }

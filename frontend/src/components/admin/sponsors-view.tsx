@@ -28,6 +28,7 @@ import {
   useCreateAdminSponsor,
   useUpdateAdminSponsor,
 } from "@/hooks/mutations/use-admin-sponsor-mutations";
+import { useUploadImage } from "@/hooks/mutations/use-upload-image";
 import { useAdminSponsors } from "@/hooks/queries/use-admin-sponsors";
 import { stripMarkdown } from "@/lib/markdown";
 import { nullableTrim, safeExternalUrl } from "@/lib/url";
@@ -50,9 +51,12 @@ function SponsorModalForm({
 }) {
   const createMutation = useCreateAdminSponsor();
   const updateMutation = useUpdateAdminSponsor();
+  const uploadLogoMutation = useUploadImage();
 
   const [name, setName] = useState(editing?.name ?? "");
   const [logoUrl, setLogoUrl] = useState(editing?.logoUrl ?? "");
+  const [stagedLogoFile, setStagedLogoFile] = useState<File | null>(null);
+  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
   const [websiteUrl, setWebsiteUrl] = useState(editing?.websiteUrl ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
   const [xUrl, setXUrl] = useState(editing?.xUrl ?? "");
@@ -66,6 +70,7 @@ function SponsorModalForm({
 
   const isDirty = editing
     ? name.trim() !== editing.name ||
+      stagedLogoFile !== null ||
       nullableTrim(logoUrl) !== editing.logoUrl ||
       nullableTrim(websiteUrl) !== editing.websiteUrl ||
       nullableTrim(description) !== editing.description ||
@@ -78,7 +83,10 @@ function SponsorModalForm({
     : name.trim().length > 0;
 
   const activeError = createMutation.error ?? updateMutation.error;
-  const busy = createMutation.isPending || updateMutation.isPending;
+  const busy =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    uploadLogoMutation.isPending;
 
   const fieldError = (path: string) =>
     activeError?.fields.find((f) => f.path === path)?.message;
@@ -87,13 +95,29 @@ function SponsorModalForm({
     e.preventDefault();
     if (!name.trim() || (editing && !isDirty)) return;
     onBusyChange(true);
+    setLogoUploadError(null);
     try {
+      let resolvedLogoUrl = logoUrl;
+      if (stagedLogoFile) {
+        try {
+          const uploaded = await uploadLogoMutation.mutateAsync(stagedLogoFile);
+          resolvedLogoUrl = uploaded.url;
+          setLogoUrl(uploaded.url);
+          setStagedLogoFile(null);
+        } catch (err) {
+          setLogoUploadError(
+            err instanceof Error ? err.message : "Logo upload failed",
+          );
+          return;
+        }
+      }
+
       if (editing) {
         await updateMutation.mutateAsync({
           sponsorId: editing.id,
           payload: {
             name: name.trim(),
-            logoUrl: nullableTrim(logoUrl),
+            logoUrl: nullableTrim(resolvedLogoUrl),
             websiteUrl: nullableTrim(websiteUrl),
             description: nullableTrim(description),
             xUrl: nullableTrim(xUrl),
@@ -107,7 +131,9 @@ function SponsorModalForm({
       } else {
         await createMutation.mutateAsync({
           name: name.trim(),
-          ...(logoUrl.trim() ? { logoUrl: logoUrl.trim() } : {}),
+          ...(resolvedLogoUrl.trim()
+            ? { logoUrl: resolvedLogoUrl.trim() }
+            : {}),
           ...(websiteUrl.trim() ? { websiteUrl: websiteUrl.trim() } : {}),
           ...(description.trim() ? { description: description.trim() } : {}),
           ...(xUrl.trim() ? { xUrl: xUrl.trim() } : {}),
@@ -146,8 +172,14 @@ function SponsorModalForm({
         label="Logo"
         value={logoUrl}
         onChange={setLogoUrl}
+        stagedFile={stagedLogoFile}
+        onFileSelect={(file) => {
+          setLogoUploadError(null);
+          setStagedLogoFile(file);
+        }}
+        disabled={busy}
         previewAspect="square"
-        error={fieldError("logoUrl")}
+        error={logoUploadError ?? fieldError("logoUrl")}
       />
 
       <div className="space-y-2">
