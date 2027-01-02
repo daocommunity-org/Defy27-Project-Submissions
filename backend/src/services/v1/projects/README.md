@@ -7,7 +7,7 @@ Business logic for `/api/v1/projects`:
 | [`create.rs`](./create.rs) | `create_project` | Creates team's single `DRAFT` with `SAVEPOINT` slug collision retries. |
 | [`get_me.rs`](./get_me.rs) | `get_my_project` | Loads caller's team project and completion checklist (works after `endAt`). |
 | [`update_me.rs`](./update_me.rs) | `update_my_project` | Multi-step partial update with `expectedRevision` locking and submitted-state validity rollback. |
-| [`submit.rs`](./submit.rs) | `submit_my_project` | Checks team size and readiness across Steps 1–5, transitioning `DRAFT -> SUBMITTED`. |
+| [`submit.rs`](./submit.rs) | `submit_my_project` | Checks team size and readiness across Steps 1–5, recording each valid submission while preserving the first submission time. |
 | [`build_detail.rs`](./build_detail.rs) | `build_project_detail` | Assembles `ProjectDetailDto` + computed `completion` checklist. |
 | [`validate_readiness.rs`](./validate_readiness.rs) | `collect_submission_readiness_errors` | Enforces all required-on-submit rules across Steps 1–5. |
 | [`validate_gallery.rs`](./validate_gallery.rs) | `normalize_gallery_images` | Validates `0..=6` gallery images (`https://` URL + optional caption). |

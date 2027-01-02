@@ -507,8 +507,8 @@ All responses include `Cache-Control: no-store`. `PARTICIPANT` only; writes requ
 
 - **Access**: `PARTICIPANT` (active team member) + CSRF (`64 KiB` limit)
 - **Body**: `{ "expectedRevision": 5 }`
-- **Behavior**: Enforces team size (`minTeamSize..=maxTeamSize`), verifies all tracks still exist with matching kinds, enforces all required fields across Steps 1–5, and transitions `DRAFT -> SUBMITTED`.
-- **Response**: `200 OK` `ProjectDetailDto`, `403`, `404`, `409` (already submitted / stale revision), or `422`.
+- **Behavior**: Enforces team size (`minTeamSize..=maxTeamSize`), verifies all tracks still exist with matching kinds, enforces all required fields across Steps 1–5, and accepts both initial submissions and resubmissions while open. Each success advances the revision and records an audit entry. `submittedAt` retains the first submission time.
+- **Response**: `200 OK` `ProjectDetailDto`, `403`, `404`, `409` (stale revision), or `422`.
 
 ---
 

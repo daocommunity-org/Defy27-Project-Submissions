@@ -634,6 +634,27 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
     assert!(edited["deployments"].as_array().unwrap().is_empty());
     assert!(edited["sponsorApplications"].as_array().unwrap().is_empty());
 
+    let resubmit = |revision| {
+        authed_json(
+            "POST",
+            "/api/v1/projects/me/submit",
+            &p2.session_token,
+            &p2.csrf_token,
+            json!({ "expectedRevision": revision }),
+        )
+    };
+    for revision in [8, 9] {
+        let (status, _, body) = common::send(app.clone(), resubmit(revision)).await;
+        assert_eq!(status, StatusCode::OK);
+        let result = common::parse_json(&body);
+        assert_eq!(result["revision"], revision + 1);
+        assert_eq!(result["status"], "SUBMITTED");
+        assert_eq!(result["tagline"], edited["tagline"]);
+        assert_eq!(result["submittedAt"], submitted["submittedAt"]);
+        let (status, _, _) = common::send(app.clone(), resubmit(revision)).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+    }
+
     // 6. Before startAt and after endAt: writes return 403, GET /me still returns 200.
     event_guard.update_window(&db, 2, 24, 2, 4).await;
     let (s, _, _) = common::send(
@@ -643,7 +664,7 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             "/api/v1/projects/me",
             &p1.session_token,
             &p1.csrf_token,
-            json!({ "expectedRevision": 8, "tagline": "Too early" }),
+            json!({ "expectedRevision": 10, "tagline": "Too early" }),
         ),
     )
     .await;
@@ -657,15 +678,18 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             "/api/v1/projects/me",
             &p1.session_token,
             &p1.csrf_token,
-            json!({ "expectedRevision": 8, "tagline": "Too late" }),
+            json!({ "expectedRevision": 10, "tagline": "Too late" }),
         ),
     )
     .await;
     assert_eq!(s, StatusCode::FORBIDDEN);
 
+    let (status, _, _) = common::send(app.clone(), resubmit(10)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
     let (s, _, b) = common::send(app, authed_get("/api/v1/projects/me", &p2.session_token)).await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(common::parse_json(&b)["revision"], 8);
+    assert_eq!(common::parse_json(&b)["revision"], 10);
 
     let audits = audit_logs::Entity::find()
         .filter(audit_logs::Column::TargetId.eq(project_id))
@@ -675,7 +699,13 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
     let actions: Vec<&str> = audits.iter().map(|a| a.action.as_str()).collect();
     assert!(actions.contains(&"PROJECT_CREATED"));
     assert!(actions.contains(&"PROJECT_UPDATED"));
-    assert!(actions.contains(&"PROJECT_SUBMITTED"));
+    assert_eq!(
+        actions
+            .iter()
+            .filter(|&&a| a == "PROJECT_SUBMITTED")
+            .count(),
+        3
+    );
 
     cleanup_all(
         &db,

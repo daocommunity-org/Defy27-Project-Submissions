@@ -31,6 +31,7 @@ import {
   describeMissingField,
   type ProjectStepId,
 } from "@/lib/projects/completion-labels";
+import { submissionShare } from "@/lib/projects/submission-share";
 import { cn } from "@/lib/utils";
 import type { ProjectDetailDto } from "@/types/api/projects";
 import type { TeamDetailDto } from "@/types/api/teams";
@@ -184,15 +185,20 @@ export function ProjectWizard({
     submitMutation.reset();
   };
 
-  const handleConfirmSubmit = async (): Promise<boolean> => {
+  const handleConfirmSubmit = async () => {
     setHasConflict(false);
     try {
-      await submitMutation.mutateAsync({
+      const submitted = await submitMutation.mutateAsync({
         expectedRevision,
       });
       setDraftOverride(null);
       setRevisionOverride(null);
-      return true;
+      setSavedNotice(false);
+      const track = mainTracks.find((item) => item.id === submitted.mainTrackId);
+      return {
+        name: submitted.name ?? "your project",
+        share: submissionShare(submitted, team.name, track?.name),
+      };
     } catch (err) {
       if (
         typeof err === "object" &&
@@ -202,7 +208,7 @@ export function ProjectWizard({
       ) {
         setHasConflict(true);
       }
-      return false;
+      return null;
     }
   };
 

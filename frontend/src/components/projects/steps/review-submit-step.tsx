@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { AlertCircle, Check, Loader2, Send } from "lucide-react";
 
+import { SubmissionCelebration } from "@/components/projects/submission-celebration";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,6 +21,8 @@ import { cn } from "@/lib/utils";
 import type { ProjectDetailDto } from "@/types/api/projects";
 import type { TeamDetailDto } from "@/types/api/teams";
 
+type Celebration = ComponentProps<typeof SubmissionCelebration>;
+
 interface ReviewSubmitStepProps {
   project: ProjectDetailDto;
   team: TeamDetailDto;
@@ -30,7 +33,7 @@ interface ReviewSubmitStepProps {
   submitError: string | null;
   onJumpToStep: (step: ProjectStepId) => void;
   onSaveDraft: () => Promise<boolean>;
-  onConfirmSubmit: () => Promise<boolean>;
+  onConfirmSubmit: () => Promise<Celebration | null>;
 }
 
 export function ReviewSubmitStep({
@@ -47,12 +50,17 @@ export function ReviewSubmitStep({
 }: ReviewSubmitStepProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const [celebration, setCelebration] = useState<Celebration | null>(null);
   const missing = project.completion.missingFields;
-  const isDraft = project.status === "DRAFT";
+  const eligible = project.status !== "DISQUALIFIED";
+  const submitLabel =
+    project.status === "SUBMITTED" ? "Resubmit project" : "Submit project";
+  const validTeamSize =
+    team.meetsMinSize && team.memberCount <= team.maxTeamSize;
   const canSubmit =
-    isDraft &&
+    eligible &&
     submissionsOpen &&
-    team.meetsMinSize &&
+    validTeamSize &&
     project.completion.readyToSubmit &&
     !isDirty;
 
@@ -63,7 +71,7 @@ export function ReviewSubmitStep({
           Review and submit
         </h2>
         <p className="text-sm text-muted-foreground">
-          Verify every requirement below before locking in your final submission
+          Check your team size and required fields before submitting
         </p>
       </div>
 
@@ -73,22 +81,30 @@ export function ReviewSubmitStep({
           <span
             className={cn(
               "font-mono text-xs tabular-nums",
-              team.meetsMinSize ? "text-primary" : "text-warning",
+              validTeamSize ? "text-primary" : "text-warning",
             )}
           >
             {team.memberCount}/{team.maxTeamSize} members
           </span>
         </div>
-        {team.meetsMinSize ? (
+        {validTeamSize ? (
           <div className="flex items-center gap-2 text-sm text-primary">
             <Check className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>Team meets the minimum size ({team.minTeamSize}–{team.maxTeamSize})</span>
+            <span>
+              Team size meets the requirement ({team.minTeamSize}–
+              {team.maxTeamSize})
+            </span>
           </div>
         ) : (
           <div className="flex items-center gap-2 text-sm text-warning">
-            <AlertCircle className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            <AlertCircle
+              className="size-4"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>
-              Your team needs at least {team.minTeamSize} members before submitting (currently {team.memberCount})
+              Your team needs {team.minTeamSize}–{team.maxTeamSize} members to
+              submit
             </span>
           </div>
         )}
@@ -105,14 +121,18 @@ export function ReviewSubmitStep({
               missing.length === 0 ? "text-primary" : "text-muted-foreground",
             )}
           >
-            {missing.length === 0 ? "All complete" : `${missing.length} missing`}
+            {missing.length === 0
+              ? "All complete"
+              : `${missing.length} missing`}
           </span>
         </div>
 
         {missing.length === 0 ? (
           <div className="flex items-center gap-2 rounded-sm border border-primary/40 bg-secondary/30 p-4 text-sm text-primary">
             <Check className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            <span>Every required project and sponsor track field is complete</span>
+            <span>
+              Every required project and sponsor track field is complete
+            </span>
           </div>
         ) : (
           <div className="border-t border-border">
@@ -138,10 +158,11 @@ export function ReviewSubmitStep({
         )}
       </section>
 
-      {isDirty && isDraft && (
+      {isDirty && eligible && submissionsOpen && (
         <div className="flex flex-col gap-3 rounded-sm border border-warning/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-warning">
-            Save your latest edits before submitting so the checklist reflects them
+            Save your latest edits before submitting so the checklist reflects
+            them
           </p>
           <Button
             type="button"
@@ -172,10 +193,10 @@ export function ReviewSubmitStep({
         </div>
       )}
 
-      {isDraft ? (
+      {eligible && submissionsOpen ? (
         <div className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-muted-foreground">
-            Submitting locks your project and makes it visible for judging
+            You can edit and resubmit until the deadline
           </p>
           <Button
             type="button"
@@ -193,67 +214,76 @@ export function ReviewSubmitStep({
             ) : (
               <Send className="size-4" strokeWidth={1.5} aria-hidden="true" />
             )}
-            <span>Submit project</span>
+            <span>{submitLabel}</span>
           </Button>
         </div>
       ) : (
         <div className="rounded-sm border border-border bg-card p-4 text-sm text-foreground">
-          {project.status === "SUBMITTED"
-            ? submissionsOpen
-              ? "Your project is submitted. You can still update details until the deadline as long as every required field stays complete."
-              : "Your project has been submitted and is locked for review."
+          {eligible
+            ? "Submissions are closed."
             : "This project is no longer eligible for judging."}
         </div>
       )}
 
       <Dialog
         open={confirmOpen}
+        onOpenChangeComplete={(open) => {
+          if (!open) setCelebration(null);
+        }}
         onOpenChange={(open) => {
           if (!open && !isSubmitting) setConfirmOpen(false);
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Submit project</DialogTitle>
-            <DialogDescription>
-              Once submitted, your project cannot be edited and your team cannot disband or drop below {team.minTeamSize} members. Ready to lock it in?
-            </DialogDescription>
-          </DialogHeader>
-          {submitError && (
-            <p role="alert" className="text-xs text-destructive">
-              {submitError}
-            </p>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isSubmitting}
-              onClick={() => setConfirmOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={isSubmitting}
-              aria-busy={isSubmitting}
-              onClick={async () => {
-                const ok = await onConfirmSubmit();
-                if (ok) setConfirmOpen(false);
-              }}
-            >
-              {isSubmitting && (
-                <Loader2
-                  className="size-4 animate-spin"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
+        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-sm bg-background">
+          {celebration ? (
+            <SubmissionCelebration {...celebration} />
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>{submitLabel}</DialogTitle>
+                <DialogDescription>
+                  Your saved project will be available for judging. You can edit
+                  and resubmit until the deadline. Your team cannot disband or
+                  drop below {team.minTeamSize} members after submission.
+                </DialogDescription>
+              </DialogHeader>
+              {submitError && (
+                <p role="alert" className="text-xs text-destructive">
+                  {submitError}
+                </p>
               )}
-              <span>Confirm submit</span>
-            </Button>
-          </DialogFooter>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={isSubmitting}
+                  onClick={() => setConfirmOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!canSubmit || isSaving || isSubmitting}
+                  aria-busy={isSubmitting}
+                  onClick={async () => {
+                    const result = await onConfirmSubmit();
+                    if (result) setCelebration(result);
+                  }}
+                >
+                  {isSubmitting && (
+                    <Loader2
+                      className="size-4 animate-spin"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>Confirm submit</span>
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>
