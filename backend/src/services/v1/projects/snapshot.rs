@@ -104,6 +104,39 @@ pub fn parse_submitted_snapshot(project: &projects::Model) -> Option<SubmittedPr
     serde_json::from_value(raw.clone()).ok()
 }
 
+/// Collects all media URLs (`logo_url`, `cover_image_url`, and `gallery_images[].url`)
+/// from both the working copy and `submitted_snapshot` (if present).
+pub fn collect_all_project_media_urls(project: &projects::Model) -> Vec<String> {
+    let mut urls = Vec::new();
+    let push_gallery = |value: &Json, out: &mut Vec<String>| {
+        if let Some(items) = value.as_array() {
+            for item in items {
+                if let Some(url) = item.get("url").and_then(Json::as_str) {
+                    out.push(url.to_string());
+                }
+            }
+        }
+    };
+    if let Some(ref url) = project.logo_url {
+        urls.push(url.clone());
+    }
+    if let Some(ref url) = project.cover_image_url {
+        urls.push(url.clone());
+    }
+    push_gallery(&project.gallery_images, &mut urls);
+
+    if let Some(snap) = parse_submitted_snapshot(project) {
+        if let Some(url) = snap.logo_url {
+            urls.push(url);
+        }
+        if let Some(url) = snap.cover_image_url {
+            urls.push(url);
+        }
+        push_gallery(&snap.gallery_images, &mut urls);
+    }
+    urls
+}
+
 /// Returns the revision captured inside `submitted_snapshot`, if any.
 pub fn submitted_snapshot_revision(project: &projects::Model) -> Option<i32> {
     parse_submitted_snapshot(project).map(|s| s.submitted_revision)

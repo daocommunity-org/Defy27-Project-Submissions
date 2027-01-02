@@ -13,6 +13,8 @@ use crate::repositories::teams as teams_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
 use crate::services::common::event::assert_event_window_open;
+use crate::services::common::storage::delete_unreferenced_urls;
+use crate::services::v1::projects::collect_all_project_media_urls;
 use crate::state::AppState;
 
 /// Disbands `team_id` and removes all memberships while the event window is open.
@@ -33,7 +35,7 @@ pub async fn disband_team(state: &AppState, auth: &AuthContext, team_id: Uuid) -
     }
 
     let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
-    if project.is_some_and(|p| {
+    if project.as_ref().is_some_and(|p| {
         p.status == ProjectStatus::Submitted
             || (p.status == ProjectStatus::Disqualified && p.submitted_at.is_some())
     }) {
@@ -41,6 +43,10 @@ pub async fn disband_team(state: &AppState, auth: &AuthContext, team_id: Uuid) -
             "cannot disband a team after its project has been submitted".to_string(),
         ));
     }
+    let old_media_urls = project
+        .as_ref()
+        .map(collect_all_project_media_urls)
+        .unwrap_or_default();
 
     let member_count = teams_repo::count_team_members(&txn, team.id).await?;
     teams_repo::delete_team(&txn, team.id).await?;
@@ -57,5 +63,8 @@ pub async fn disband_team(state: &AppState, auth: &AuthContext, team_id: Uuid) -
     .await?;
 
     txn.commit().await?;
+    if !old_media_urls.is_empty() {
+        delete_unreferenced_urls(state, old_media_urls, &[]).await;
+    }
     Ok(())
 }

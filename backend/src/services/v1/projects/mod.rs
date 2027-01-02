@@ -28,8 +28,8 @@ pub use map_public_members::map_public_team_members;
 pub use normalized_sponsor_app::NormalizedSponsorApp;
 pub use snapshot::{
     SubmittedProjectSnapshot, apply_submitted_snapshot, build_submitted_snapshot,
-    load_snapshot_enriched_sponsor_apps, overlay_snapshot_sponsor_apps, parse_submitted_snapshot,
-    submitted_snapshot_revision,
+    collect_all_project_media_urls, load_snapshot_enriched_sponsor_apps,
+    overlay_snapshot_sponsor_apps, parse_submitted_snapshot, submitted_snapshot_revision,
 };
 pub use submit::submit_my_project;
 pub use update_me::update_my_project;
