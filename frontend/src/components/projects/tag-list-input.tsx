@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, type ClipboardEvent, type KeyboardEvent } from "react";
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -17,9 +16,6 @@ interface TagListInputProps {
   maxLength: number;
   disabled?: boolean;
   error?: string;
-  hint?: string;
-  mono?: boolean;
-  splitOnComma?: boolean;
 }
 
 export function TagListInput({
@@ -32,9 +28,6 @@ export function TagListInput({
   maxLength,
   disabled = false,
   error,
-  hint,
-  mono = false,
-  splitOnComma = true,
 }: TagListInputProps) {
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,10 +36,14 @@ export function TagListInput({
     setNotice(null);
     const next = [...values];
     let duplicateFound = false;
+    let skipped = false;
     for (const raw of rawItems) {
       const trimmed = raw.trim();
       if (!trimmed) continue;
-      if (next.length >= maxItems || trimmed.length > maxLength) continue;
+      if (next.length >= maxItems || trimmed.length > maxLength) {
+        skipped = true;
+        continue;
+      }
       const exists = next.some(
         (item) => item.toLowerCase() === trimmed.toLowerCase(),
       );
@@ -59,25 +56,27 @@ export function TagListInput({
     if (next.length !== values.length) {
       onChange(next);
     }
-    if (duplicateFound && next.length === values.length) {
+    if (skipped)
+      setNotice(`Use up to ${maxItems} items of ${maxLength} characters each.`);
+    else if (duplicateFound && next.length === values.length) {
       setNotice("Already added");
     }
     setDraft("");
   };
 
   const addTag = () => {
-    appendTags(splitOnComma ? draft.split(",") : [draft]);
+    appendTags(draft.split(","));
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" || (splitOnComma && e.key === ",")) {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Enter" || e.key === ",") {
       e.preventDefault();
       addTag();
     }
   };
 
   const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
-    if (!splitOnComma) return;
     const pasted = e.clipboardData.getData("text");
     if (!pasted.includes(",")) return;
     e.preventDefault();
@@ -89,7 +88,7 @@ export function TagListInput({
   };
 
   return (
-    <div className="space-y-2">
+    <div className="min-w-0 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id} className="text-sm font-medium text-foreground">
           {label}
@@ -105,28 +104,24 @@ export function TagListInput({
           value={draft}
           maxLength={maxLength}
           disabled={disabled || values.length >= maxItems}
-          placeholder={placeholder}
-          className={mono ? "font-mono text-xs" : undefined}
+          placeholder={
+            values.length
+              ? values.length >= maxItems
+                ? "Limit reached"
+                : "Add another"
+              : placeholder
+          }
           onChange={(e) => {
             setNotice(null);
             setDraft(e.target.value);
           }}
+          aria-invalid={!!error}
+          onBlur={() => {
+            if (!disabled && draft.trim()) addTag();
+          }}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
         />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={
-            disabled || values.length >= maxItems || draft.trim().length === 0
-          }
-          onClick={addTag}
-          className="h-9 shrink-0"
-        >
-          <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
-          <span>Add</span>
-        </Button>
       </div>
 
       {values.length > 0 && (
@@ -134,15 +129,14 @@ export function TagListInput({
           {values.map((item) => (
             <li
               key={item}
-              className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-2 py-1 text-xs text-foreground"
+              className="inline-flex max-w-full items-center gap-1.5 wrap-anywhere rounded-sm border border-border bg-card px-2 py-1 text-xs text-foreground"
             >
-              <span className={mono ? "font-mono break-all" : undefined}>
-                {item}
-              </span>
+              <span>{item}</span>
               {!disabled && (
                 <button
                   type="button"
                   aria-label={`Remove ${item}`}
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() =>
                     onChange(values.filter((existing) => existing !== item))
                   }
@@ -156,12 +150,7 @@ export function TagListInput({
         </ul>
       )}
 
-      {notice && !error && (
-        <p className="text-xs text-warning">{notice}</p>
-      )}
-      {hint && !error && !notice && (
-        <p className="text-xs text-muted-foreground">{hint}</p>
-      )}
+      {notice && !error && <p className="text-xs text-warning">{notice}</p>}
       {error && (
         <p role="alert" className="text-xs text-destructive">
           {error}

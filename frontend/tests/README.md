@@ -29,3 +29,17 @@ Run `node --test tests/submission-share.mjs` with Node 24 from the frontend.
 4. Check reduced motion, narrow screens and a single full-width Post on X action.
 5. Check a description starting with a Markdown heading and a link. Verify the
    dialog and X draft use plain text.
+
+## Participant editor
+
+- At 320px and desktop widths, upload a logo, cover and screenshot. Check the
+  upload spinner, blocked navigation, failed upload retry, caption persistence
+  and confirmed removal of only the chosen image.
+- Add languages and chains with Enter, comma-separated paste and blur. Expand
+  optional tools, add two contracts, change networks, collapse and reopen a row.
+  Cancel removal and check that both contracts remain.
+- Delay or reject the sponsor request. Check the skeleton and retry. Choose two
+  tracks by name, edit each application, then switch back. Check that ratings,
+  feedback and links stay separate. No descriptions, prizes or IDs should show.
+- Save and reload. Verify selected entries, locked projects, missing sponsor
+  tracks and the limits of six screenshots, fifteen contracts and ten tracks.

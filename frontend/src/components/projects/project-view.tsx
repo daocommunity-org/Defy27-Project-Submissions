@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 export function ProjectView() {
   const eventQuery = useEvent();
   const teamQuery = useMyTeam();
-  const tracksQuery = useTracks();
+  const tracksQuery = useTracks("MAIN");
   const projectQuery = useMyProject(Boolean(teamQuery.data));
   const createMutation = useCreateProject();
 

@@ -75,6 +75,7 @@ export function ProjectWizard({
     null,
   );
   const [revisionOverride, setRevisionOverride] = useState<number | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
@@ -96,17 +97,17 @@ export function ProjectWizard({
   const expectedRevision = revisionOverride ?? project.revision;
 
   useEffect(() => {
-    if (!isDirty) return;
+    if (!isDirty && !uploading) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
+  }, [isDirty, uploading]);
 
   const readOnly = project.status === "DISQUALIFIED" || !submissionsOpen;
+  const busy = uploading || updateMutation.isPending || submitMutation.isPending;
   const mainTracks = tracks.filter((t) => t.kind === "MAIN");
-  const sponsorTracks = tracks.filter((t) => t.kind === "SPONSOR");
 
   const updateDraft = (
     patchOrUpdater:
@@ -185,6 +186,7 @@ export function ProjectWizard({
   }
 
   const handleSaveDraft = async (): Promise<boolean> => {
+    if (uploading) return false;
     if (readOnly) return true;
     setSavedNotice(false);
     setHasConflict(false);
@@ -318,9 +320,7 @@ export function ProjectWizard({
             type="button"
             variant="outline"
             size="sm"
-            disabled={
-              updateMutation.isPending || submitMutation.isPending || !isDirty
-            }
+            disabled={busy || !isDirty}
             aria-busy={updateMutation.isPending}
             onClick={() => void handleSaveDraft()}
           >
@@ -376,6 +376,7 @@ export function ProjectWizard({
               type="button"
               variant="outline"
               size="sm"
+              disabled={uploading}
               onClick={() => void handleReloadAfterConflict()}
             >
               <RefreshCw
@@ -425,7 +426,7 @@ export function ProjectWizard({
                 key={step.id}
                 type="button"
                 aria-current={active ? "step" : undefined}
-                disabled={updateMutation.isPending || submitMutation.isPending}
+                disabled={busy}
                 onClick={() => setActiveStep(step.id)}
                 className={cn(
                   "flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-sm transition-colors",
@@ -485,9 +486,11 @@ export function ProjectWizard({
           )}
           {activeStep === "media" && (
             <MediaStep
+              uploading={uploading}
+              onBusy={setUploading}
               draft={draft}
               onChange={updateDraft}
-              disabled={readOnly}
+              disabled={readOnly || updateMutation.isPending}
               fieldError={fieldError}
             />
           )}
@@ -503,7 +506,6 @@ export function ProjectWizard({
             <SponsorTracksStep
               draft={draft}
               onChange={updateDraft}
-              sponsorTracks={sponsorTracks}
               disabled={readOnly}
               fieldError={fieldError}
             />
@@ -533,9 +535,7 @@ export function ProjectWizard({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  disabled={
-                    updateMutation.isPending || submitMutation.isPending
-                  }
+                  disabled={busy}
                   onClick={() => setActiveStep(prevStep.id)}
                 >
                   <ChevronLeft
@@ -553,7 +553,7 @@ export function ProjectWizard({
                   type="button"
                   variant="default"
                   size="sm"
-                  disabled={updateMutation.isPending}
+                  disabled={uploading || updateMutation.isPending}
                   aria-busy={updateMutation.isPending}
                   onClick={async () => {
                     if (isDirty) {
@@ -578,9 +578,7 @@ export function ProjectWizard({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={
-                    updateMutation.isPending || submitMutation.isPending
-                  }
+                  disabled={busy}
                   onClick={() => setActiveStep(nextStep.id)}
                 >
                   <span>{nextStep.label}</span>
