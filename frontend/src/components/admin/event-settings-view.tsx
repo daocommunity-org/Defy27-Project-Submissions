@@ -237,6 +237,7 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
             <Label htmlFor="event-start-at">Submissions open</Label>
             <DateTimePicker
               id="event-start-at"
+              required
               value={form.startAt}
               ariaInvalid={Boolean(fieldError("startAt"))}
               onChange={(next) => patch({ startAt: next })}
@@ -252,6 +253,7 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
             <Label htmlFor="event-end-at">Submission deadline</Label>
             <DateTimePicker
               id="event-end-at"
+              required
               value={form.endAt}
               ariaInvalid={Boolean(fieldError("endAt"))}
               onChange={(next) => patch({ endAt: next })}
@@ -267,6 +269,7 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
             <Label htmlFor="event-showcase-at">Showcase release</Label>
             <DateTimePicker
               id="event-showcase-at"
+              required
               value={form.showcaseReleaseAt}
               ariaInvalid={Boolean(fieldError("showcaseReleaseAt"))}
               onChange={(next) => patch({ showcaseReleaseAt: next })}

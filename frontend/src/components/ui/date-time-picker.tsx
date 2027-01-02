@@ -45,6 +45,14 @@ function parseLocalDateTime(value: string): {
   if (month < 0 || month > 11 || day < 1 || day > 31 || hour > 23 || minute > 59) {
     return null;
   }
+  const check = new Date(year, month, day);
+  if (
+    check.getFullYear() !== year ||
+    check.getMonth() !== month ||
+    check.getDate() !== day
+  ) {
+    return null;
+  }
   return { year, month, day, hour, minute };
 }
 
@@ -82,6 +90,7 @@ export function DateTimePicker({
   value,
   onChange,
   ariaInvalid = false,
+  required = false,
   disabled = false,
   className,
 }: {
@@ -89,6 +98,7 @@ export function DateTimePicker({
   value: string;
   onChange: (next: string) => void;
   ariaInvalid?: boolean;
+  required?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
@@ -150,15 +160,22 @@ export function DateTimePicker({
   };
 
   const updateTime = (nextHour: number, nextMinute: number) => {
+    const daysInViewMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const base = parsed ?? {
       year: viewYear,
       month: viewMonth,
-      day: todayDay,
+      day: Math.min(todayDay, daysInViewMonth),
       hour: 9,
       minute: 0,
     };
-    const clampedH = Math.max(0, Math.min(23, Number.isFinite(nextHour) ? nextHour : 0));
-    const clampedM = Math.max(0, Math.min(59, Number.isFinite(nextMinute) ? nextMinute : 0));
+    const clampedH = Math.max(
+      0,
+      Math.min(23, Number.isFinite(nextHour) ? Math.trunc(nextHour) : 0),
+    );
+    const clampedM = Math.max(
+      0,
+      Math.min(59, Number.isFinite(nextMinute) ? Math.trunc(nextMinute) : 0),
+    );
     onChange(buildValue(base.year, base.month, base.day, clampedH, clampedM));
   };
 
@@ -172,6 +189,7 @@ export function DateTimePicker({
             variant="outline"
             disabled={disabled}
             aria-invalid={ariaInvalid}
+            aria-required={required}
             className={cn(
               "h-10 w-full justify-start gap-2.5 px-3 font-mono text-xs font-normal tabular-nums",
               !parsed && "text-muted-foreground",
@@ -265,6 +283,7 @@ export function DateTimePicker({
               type="number"
               min={0}
               max={23}
+              step={1}
               aria-label="Hour"
               value={pad2(parsed?.hour ?? 9)}
               onChange={(e) =>
@@ -277,6 +296,7 @@ export function DateTimePicker({
               type="number"
               min={0}
               max={59}
+              step={1}
               aria-label="Minute"
               value={pad2(parsed?.minute ?? 0)}
               onChange={(e) =>
