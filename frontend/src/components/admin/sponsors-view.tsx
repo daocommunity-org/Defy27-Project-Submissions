@@ -49,12 +49,26 @@ function SponsorModalForm({
   const [logoUrl, setLogoUrl] = useState(editing?.logoUrl ?? "");
   const [websiteUrl, setWebsiteUrl] = useState(editing?.websiteUrl ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
+  const [xUrl, setXUrl] = useState(editing?.xUrl ?? "");
+  const [linkedinUrl, setLinkedinUrl] = useState(editing?.linkedinUrl ?? "");
+  const [instagramUrl, setInstagramUrl] = useState(
+    editing?.instagramUrl ?? "",
+  );
+  const [githubUrl, setGithubUrl] = useState(editing?.githubUrl ?? "");
+  const [discordUrl, setDiscordUrl] = useState(editing?.discordUrl ?? "");
+  const [telegramUrl, setTelegramUrl] = useState(editing?.telegramUrl ?? "");
 
   const isDirty = editing
     ? name.trim() !== editing.name ||
       nullableTrim(logoUrl) !== editing.logoUrl ||
       nullableTrim(websiteUrl) !== editing.websiteUrl ||
-      nullableTrim(description) !== editing.description
+      nullableTrim(description) !== editing.description ||
+      nullableTrim(xUrl) !== editing.xUrl ||
+      nullableTrim(linkedinUrl) !== editing.linkedinUrl ||
+      nullableTrim(instagramUrl) !== editing.instagramUrl ||
+      nullableTrim(githubUrl) !== editing.githubUrl ||
+      nullableTrim(discordUrl) !== editing.discordUrl ||
+      nullableTrim(telegramUrl) !== editing.telegramUrl
     : name.trim().length > 0;
 
   const activeError = createMutation.error ?? updateMutation.error;
@@ -76,6 +90,12 @@ function SponsorModalForm({
             logoUrl: nullableTrim(logoUrl),
             websiteUrl: nullableTrim(websiteUrl),
             description: nullableTrim(description),
+            xUrl: nullableTrim(xUrl),
+            linkedinUrl: nullableTrim(linkedinUrl),
+            instagramUrl: nullableTrim(instagramUrl),
+            githubUrl: nullableTrim(githubUrl),
+            discordUrl: nullableTrim(discordUrl),
+            telegramUrl: nullableTrim(telegramUrl),
           },
         });
       } else {
@@ -84,6 +104,12 @@ function SponsorModalForm({
           ...(logoUrl.trim() ? { logoUrl: logoUrl.trim() } : {}),
           ...(websiteUrl.trim() ? { websiteUrl: websiteUrl.trim() } : {}),
           ...(description.trim() ? { description: description.trim() } : {}),
+          ...(xUrl.trim() ? { xUrl: xUrl.trim() } : {}),
+          ...(linkedinUrl.trim() ? { linkedinUrl: linkedinUrl.trim() } : {}),
+          ...(instagramUrl.trim() ? { instagramUrl: instagramUrl.trim() } : {}),
+          ...(githubUrl.trim() ? { githubUrl: githubUrl.trim() } : {}),
+          ...(discordUrl.trim() ? { discordUrl: discordUrl.trim() } : {}),
+          ...(telegramUrl.trim() ? { telegramUrl: telegramUrl.trim() } : {}),
         });
       }
       onClose();
@@ -176,6 +202,85 @@ function SponsorModalForm({
         )}
       </div>
 
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-foreground">
+          Social &amp; community links{" "}
+          <span className="font-normal text-muted-foreground">
+            (optional, https://)
+          </span>
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {[
+            {
+              id: "sponsor-x-url",
+              path: "xUrl",
+              label: "X",
+              placeholder: "https://x.com/...",
+              value: xUrl,
+              onChange: setXUrl,
+            },
+            {
+              id: "sponsor-linkedin-url",
+              path: "linkedinUrl",
+              label: "LinkedIn",
+              placeholder: "https://linkedin.com/company/...",
+              value: linkedinUrl,
+              onChange: setLinkedinUrl,
+            },
+            {
+              id: "sponsor-instagram-url",
+              path: "instagramUrl",
+              label: "Instagram",
+              placeholder: "https://instagram.com/...",
+              value: instagramUrl,
+              onChange: setInstagramUrl,
+            },
+            {
+              id: "sponsor-github-url",
+              path: "githubUrl",
+              label: "GitHub",
+              placeholder: "https://github.com/...",
+              value: githubUrl,
+              onChange: setGithubUrl,
+            },
+            {
+              id: "sponsor-discord-url",
+              path: "discordUrl",
+              label: "Discord",
+              placeholder: "https://discord.gg/...",
+              value: discordUrl,
+              onChange: setDiscordUrl,
+            },
+            {
+              id: "sponsor-telegram-url",
+              path: "telegramUrl",
+              label: "Telegram",
+              placeholder: "https://t.me/...",
+              value: telegramUrl,
+              onChange: setTelegramUrl,
+            },
+          ].map((field) => (
+            <div key={field.id} className="space-y-1.5">
+              <Label htmlFor={field.id}>{field.label}</Label>
+              <Input
+                id={field.id}
+                type="url"
+                maxLength={2048}
+                value={field.value}
+                aria-invalid={Boolean(fieldError(field.path))}
+                placeholder={field.placeholder}
+                onChange={(e) => field.onChange(e.target.value)}
+              />
+              {fieldError(field.path) && (
+                <p role="alert" className="text-xs text-destructive">
+                  {fieldError(field.path)}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
       {activeError && (
         <p role="alert" className="text-xs text-destructive">
           {activeError.message}
@@ -214,7 +319,7 @@ function SponsorModal({ open, editing, onClose }: SponsorModalProps) {
         if (!next && !busy) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
         <SponsorModalForm
           key={editing?.id ?? "new-sponsor"}
           editing={editing}
@@ -389,11 +494,40 @@ export function AdminSponsorsView({
                               </a>
                             )}
                           </div>
-                          {sponsor.description && (
-                            <p className="line-clamp-2 text-sm text-muted-foreground">
-                              {sponsor.description}
-                            </p>
-                          )}
+                            {sponsor.description && (
+                              <p className="line-clamp-2 text-sm text-muted-foreground">
+                                {sponsor.description}
+                              </p>
+                            )}
+                            {(() => {
+                              const socials = [
+                                ["X", sponsor.xUrl],
+                                ["LinkedIn", sponsor.linkedinUrl],
+                                ["Instagram", sponsor.instagramUrl],
+                                ["GitHub", sponsor.githubUrl],
+                                ["Discord", sponsor.discordUrl],
+                                ["Telegram", sponsor.telegramUrl],
+                              ].flatMap(([label, raw]) => {
+                                const href = safeExternalUrl(raw);
+                                return href ? [{ label, href }] : [];
+                              });
+                              if (socials.length === 0) return null;
+                              return (
+                                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                                  {socials.map(({ label, href }) => (
+                                    <a
+                                      key={label}
+                                      href={href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-muted-foreground transition-colors hover:text-primary"
+                                    >
+                                      {label}
+                                    </a>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                         </div>
                       </div>
 
