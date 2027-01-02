@@ -7,6 +7,7 @@ import {
   truncateDescription,
 } from "@/lib/seo/config";
 import { fetchShowcaseProject } from "@/lib/seo/server-fetch";
+import { safeExternalUrl } from "@/lib/url";
 
 export async function generateMetadata({
   params,
@@ -48,6 +49,8 @@ export default async function ShowcaseProjectDetailPage({
 }) {
   const { slug } = await params;
   const project = await fetchShowcaseProject(slug);
+  const safeSourceUrl = safeExternalUrl(project?.sourceCodeUrl);
+  const safeImageUrl = safeExternalUrl(project?.coverImageUrl);
   const jsonLd = project
     ? {
         "@context": "https://schema.org",
@@ -56,11 +59,9 @@ export default async function ShowcaseProjectDetailPage({
         description: truncateDescription(
           project.tagline || project.description,
         ),
-        url: `${SITE_URL}/showcase/${encodeURIComponent(slug)}`,
-        ...(project.sourceCodeUrl
-          ? { codeRepository: project.sourceCodeUrl }
-          : {}),
-        ...(project.coverImageUrl ? { image: project.coverImageUrl } : {}),
+        url: `${SITE_URL}/showcase/${encodeURIComponent(project.slug)}`,
+        ...(safeSourceUrl ? { codeRepository: safeSourceUrl } : {}),
+        ...(safeImageUrl ? { image: safeImageUrl } : {}),
       }
     : null;
 

@@ -8,6 +8,8 @@ import {
   fetchShowcaseProjectsPage,
 } from "@/lib/seo/server-fetch";
 
+export const revalidate = 60;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
     {

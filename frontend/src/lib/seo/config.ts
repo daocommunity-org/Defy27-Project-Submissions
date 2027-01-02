@@ -9,9 +9,13 @@ export const DEFAULT_DESCRIPTION =
   "Build, submit, and showcase hackathon projects for Defy '27.";
 export const DEFAULT_OG_IMAGE = "/logo.png";
 
-export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:5173"
-).replace(/\/+$/, "");
+function resolveSiteUrl(): string {
+  const safe = safeExternalUrl(process.env.NEXT_PUBLIC_SITE_URL);
+  if (!safe) return "http://localhost:5173";
+  return safe.replace(/\/+$/, "");
+}
+
+export const SITE_URL = resolveSiteUrl();
 
 /**
  * Converts optional Markdown text into a single-line plain-text meta description
@@ -28,7 +32,7 @@ export function truncateDescription(
   const sliced = clean.slice(0, maxLength - 1);
   const lastSpace = sliced.lastIndexOf(" ");
   const cut = lastSpace > maxLength * 0.6 ? sliced.slice(0, lastSpace) : sliced;
-  return `${cut.trimEnd()}…`;
+  return `${cut.replace(/[.,;:!?\s-]+$/, "")}…`;
 }
 
 /**
