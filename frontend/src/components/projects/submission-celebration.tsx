@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { ArrowUpRight, Check, Copy, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Copy, Loader2 } from "lucide-react";
 
+import { LinkedinIcon, XIcon } from "@/components/public/social-icons";
 import { SubmissionConfetti } from "@/components/projects/submission-confetti";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   DialogDescription,
   DialogHeader,
@@ -34,55 +35,64 @@ export function SubmissionCelebration({
   return (
     <>
       <SubmissionConfetti />
-      <DialogHeader className="min-w-0">
-        <div className="flex items-center gap-2 text-sm text-primary">
-          <Check aria-hidden className="size-4" strokeWidth={1.5} />
-          Defy ’27 · 100% complete
-        </div>
-        <DialogTitle
-          aria-live="polite"
-          className="text-xl font-medium sm:text-2xl"
+      <DialogHeader className="min-w-0 gap-2">
+        <div
+          className="mb-2 flex items-center gap-2 pr-6 text-sm text-primary"
+          role="status"
         >
-          Congratulations!
+          <Check aria-hidden className="size-4" strokeWidth={1.5} />
+          Congrats! Project submitted
+        </div>
+        <DialogTitle className="text-2xl leading-tight font-medium wrap-anywhere">
+          {name}
         </DialogTitle>
-        <DialogDescription className="wrap-anywhere text-base">
-          You submitted{" "}
-          <strong className="font-medium text-foreground">{name}</strong> for
-          judging.
+        <DialogDescription className="text-sm leading-relaxed wrap-anywhere">
+          {share.description}
         </DialogDescription>
       </DialogHeader>
-      <div className="grid gap-3 border-t border-border pt-5 sm:grid-cols-2">
+      <div className="grid gap-3 min-[420px]:grid-cols-2">
         {(
           [
-            ["X", share.x],
-            ["LinkedIn", share.linkedin],
+            ["X", share.x, XIcon],
+            ["LinkedIn", share.linkedin, LinkedinIcon],
           ] as const
-        ).map(([network, href]) => (
+        ).map(([network, href, Icon]) => (
           <a
             key={network}
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            className={buttonVariants({
-              variant: "outline",
-              className: "rounded-sm",
-            })}
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-foreground/20 bg-foreground/5 px-4 text-sm font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring"
           >
+            <Icon />
             Post on {network}
-            <ArrowUpRight aria-hidden strokeWidth={1.5} />
           </a>
         ))}
       </div>
-      <div className="space-y-2 text-xs text-muted-foreground">
-        <p>
-          To tag the organizer on LinkedIn, type @DAO Community and select its
+      <details className="group min-w-0 border-t border-border pt-4 text-sm text-muted-foreground">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-xs hover:text-foreground focus-visible:outline-ring">
+          Preview LinkedIn post
+          <ChevronDown
+            aria-hidden
+            className="size-4 group-open:rotate-180"
+            strokeWidth={1.5}
+          />
+        </summary>
+        <p
+          className="my-4 max-h-48 overflow-auto whitespace-pre-line wrap-anywhere text-foreground"
+          tabIndex={0}
+        >
+          {share.post}
+        </p>
+        <p className="text-xs">
+          To tag the organizer, type @DAO Community on LinkedIn and select its
           page.
         </p>
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          className="-ml-3 text-xs"
+          className="mt-2 -ml-3 text-xs"
           onClick={copyPost}
           disabled={copy === "pending"}
           aria-busy={copy === "pending"}
@@ -105,7 +115,7 @@ export function SubmissionCelebration({
             value={share.post}
           />
         )}
-      </div>
+      </details>
     </>
   );
 }

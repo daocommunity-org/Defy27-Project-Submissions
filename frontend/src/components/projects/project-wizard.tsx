@@ -31,6 +31,7 @@ import {
   describeMissingField,
   type ProjectStepId,
 } from "@/lib/projects/completion-labels";
+import { stripMarkdown } from "@/lib/markdown";
 import { submissionShare } from "@/lib/projects/submission-share";
 import { cn } from "@/lib/utils";
 import type { ProjectDetailDto } from "@/types/api/projects";
@@ -197,7 +198,12 @@ export function ProjectWizard({
       const track = mainTracks.find((item) => item.id === submitted.mainTrackId);
       return {
         name: submitted.name ?? "your project",
-        share: submissionShare(submitted, team.name, track?.name),
+        share: submissionShare(
+          submitted,
+          team.name,
+          track?.name,
+          stripMarkdown((submitted.description ?? "").replace(/^#{1,6}\s+.*$/gm, "")),
+        ),
       };
     } catch (err) {
       if (

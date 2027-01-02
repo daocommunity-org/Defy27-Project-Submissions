@@ -234,17 +234,26 @@ export function ReviewSubmitStep({
           if (!open && !isSubmitting) setConfirmOpen(false);
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-sm bg-background">
+        <DialogContent className="z-[61] max-h-[90dvh] gap-5 overflow-y-auto rounded-sm bg-card shadow-none backdrop-blur-none">
           {celebration ? (
             <SubmissionCelebration {...celebration} />
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle>{submitLabel}</DialogTitle>
+                <DialogTitle className="pr-6 text-lg leading-snug wrap-anywhere">
+                  {project.status === "SUBMITTED" ? "Resubmit" : "Submit"}{" "}
+                  {project.name}?
+                </DialogTitle>
                 <DialogDescription>
-                  Your saved project will be available for judging. You can edit
-                  and resubmit until the deadline. Your team cannot disband or
-                  drop below {team.minTeamSize} members after submission.
+                  Judges will see your latest saved version. You can still make
+                  changes until submissions close.
+                  {project.status === "DRAFT" && (
+                    <>
+                      {" "}
+                      After you submit, your team must stay together with at
+                      least {team.minTeamSize} members.
+                    </>
+                  )}
                 </DialogDescription>
               </DialogHeader>
               {submitError && (

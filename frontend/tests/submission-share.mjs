@@ -44,14 +44,12 @@ test("long Unicode content keeps attribution and falls back to the source", () =
   const text = new URL(x).searchParams.get("text");
   assert.ok(text.includes("@defy_2027"));
   assert.ok(text.includes(project.sourceCodeUrl));
-  assert.ok(
-    Array.from(text.replace(project.sourceCodeUrl, "").split("\n\n")[1])
-      .length *
-      2 +
-      40 +
-      23 <=
-      280,
-  );
+  const body = text.replace(project.sourceCodeUrl, "");
+  const unicode = Array.from(body).filter((char) => char.charCodeAt(0) > 127);
+  assert.ok(Array.from(body).length + unicode.length + 23 <= 280);
+  assert.ok(text.includes("界".repeat(80)));
+  assert.ok(text.includes("🚀"));
+  assert.ok(!text.includes("�"));
 });
 
 test("LinkedIn keeps complete links and the organizer when both URLs are long", () => {
@@ -67,4 +65,26 @@ test("LinkedIn keeps complete links and the organizer when both URLs are long", 
   assert.ok(!post.includes("Source code"));
   assert.ok(post.endsWith("https://www.linkedin.com/company/daovitcc/posts/"));
   assert.equal(new URL(linkedin).searchParams.get("text"), post);
+});
+
+test("the short description appears in the dialog and both drafts", () => {
+  const description = "Compare swap fees across chains before you sign.";
+  const share = submissionShare(
+    project,
+    "Builders",
+    "Tools",
+    description + " More details follow.",
+  );
+  assert.equal(share.description, description);
+  for (const url of [share.x, share.linkedin]) {
+    const text = new URL(url).searchParams.get("text");
+    assert.ok(text.includes(description));
+    assert.ok(!text.includes("More details"));
+  }
+});
+
+test("the tagline stands in for an empty description without repetition", () => {
+  const share = submissionShare(project, "Builders", "Tools", "");
+  assert.equal(share.description, project.tagline);
+  assert.equal(share.post.split(project.tagline).length, 2);
 });

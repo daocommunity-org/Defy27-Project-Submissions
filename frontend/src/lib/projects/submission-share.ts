@@ -9,6 +9,7 @@ export function submissionShare(
   project: ShareProject,
   team: string,
   track?: string,
+  plainDescription = "",
 ) {
   const name = project.name?.trim() || "our project";
   const tagline = project.tagline?.trim();
@@ -17,26 +18,46 @@ export function submissionShare(
   const link = demo || source;
   const organizer = "https://www.linkedin.com/company/daovitcc/posts/";
 
-  // Reserve 23 characters for X's shortened link and allow two per code point.
-  const intro = "We submitted to Defy '27! @defy_2027\n\n";
-  const budget = Math.floor((280 - intro.length - (link ? 25 : 0)) / 2);
-  const summary = Array.from([name, tagline].filter(Boolean).join(" — "));
-  const excerpt =
-    summary.length > budget
-      ? summary
-          .slice(0, budget - 1)
-          .join("")
-          .trimEnd() + "…"
-      : summary.join("");
-  const tweet = intro + excerpt + (link ? "\n\n" + link : "");
+  const firstSentence = new Intl.Segmenter("en", { granularity: "sentence" })
+    .segment(plainDescription.trim())
+    .containing(0)
+    ?.segment.trim();
+  const description =
+    firstSentence && firstSentence.length <= 180
+      ? firstSentence
+      : tagline || "";
+  const subtitle = tagline && tagline !== description ? tagline : "";
+  const intro = `We built ${name} for Defy ’27 @defy_2027`;
+  // Count non-ASCII conservatively and reserve X's shortened link plus spacing.
+  const budget = 280 - (link ? 25 : 0);
+  const weight = (text: string) =>
+    Array.from(text).reduce(
+      (sum, char) => sum + (char.charCodeAt(0) > 127 ? 2 : 1),
+      0,
+    );
+  const lines = [intro, subtitle, description].filter(Boolean);
+  if (weight(lines.join("\n\n")) > budget && subtitle) lines.splice(1, 1);
+  let tweet = lines.join("\n\n");
+  if (weight(tweet) > budget) {
+    const room = budget - weight(intro) - 4;
+    let excerpt = "";
+    for (const { segment } of new Intl.Segmenter("en").segment(description)) {
+      if (weight(excerpt + segment) > room) break;
+      excerpt += segment;
+    }
+    tweet = intro + "\n\n" + excerpt.replace(/\s+\S*$/, "").trimEnd() + "…";
+  }
+  if (link) tweet += "\n\n" + link;
+
+  const event = track ? `the ${track} track at Defy ’27` : "Defy ’27";
   const details = [
-    `Our team, ${team}, just submitted ${name} to Defy '27!`,
-    tagline,
-    track && `Track: ${track}`,
+    `My team, ${team}, built ${name} for ${event}.`,
+    subtitle,
+    description,
   ]
     .filter(Boolean)
     .join("\n\n");
-  const credit = `Thanks to DAO Community for organizing Defy '27!\n${organizer}`;
+  const credit = `Thanks to DAO Community for hosting Defy ’27.\n${organizer}`;
   let body = details;
   for (const line of [
     demo && `Try it: ${demo}`,
@@ -49,6 +70,7 @@ export function submissionShare(
   const post = body + "\n\n" + credit;
 
   return {
+    description,
     x:
       "https://twitter.com/intent/tweet?" +
       new URLSearchParams({ text: tweet }),

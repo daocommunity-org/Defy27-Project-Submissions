@@ -27,3 +27,5 @@ Run `node --test tests/submission-share.mjs` with Node 24 from the frontend.
 2. Close and resubmit twice. Confirm each time and check that the effect replays.
 3. Save, refresh, or simulate a rejected request. No celebration should appear.
 4. Check reduced motion, narrow screens and the LinkedIn copy fallback.
+5. Check a description starting with a Markdown heading and a link. Verify the
+   dialog and drafts use plain text. Expand the LinkedIn preview and copy it.
