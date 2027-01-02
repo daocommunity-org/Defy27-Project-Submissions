@@ -200,15 +200,23 @@ export function ShowcaseView() {
           <section className="glass-surface public-panel mx-auto flex max-w-xl flex-col items-center space-y-6 text-center">
             <div className="space-y-2">
               <h2 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-                Projects will be visible after submissions end
+                {event && remainingMs === 0
+                  ? "Opening soon"
+                  : "Projects will be visible after submissions end"}
               </h2>
               {event ? (
-                <p className="text-sm text-muted-foreground">
-                  Opens on{" "}
-                  <span className="font-mono text-foreground tabular-nums">
-                    {formatEventDate(event.showcaseReleaseAt, event.timezone)}
-                  </span>
-                </p>
+                remainingMs === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    The showcase will go live once the organizers open it.
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Opens on{" "}
+                    <span className="font-mono text-foreground tabular-nums">
+                      {formatEventDate(event.showcaseReleaseAt, event.timezone)}
+                    </span>
+                  </p>
+                )
               ) : (
                 <p className="text-sm text-muted-foreground">
                   The showcase release schedule has not been published yet.
@@ -216,7 +224,7 @@ export function ShowcaseView() {
               )}
             </div>
 
-            {event && remainingMs !== null && !lockedByApi && (
+            {event && remainingMs !== null && remainingMs > 0 && !lockedByApi && (
               <p className="font-mono text-3xl font-medium text-primary tabular-nums sm:text-4xl">
                 {formatCountdown(remainingMs)}
               </p>

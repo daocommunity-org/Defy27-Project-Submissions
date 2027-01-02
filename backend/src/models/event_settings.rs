@@ -27,6 +27,10 @@ pub struct Model {
     pub min_team_size: i32,
     /// Maximum allowed team size (defaults to `6`, capped at `20`).
     pub max_team_size: i32,
+    /// Manual switch controlling whether team and submission writes are allowed.
+    pub submissions_open: bool,
+    /// Manual switch controlling whether the public project showcase is accessible.
+    pub showcase_open: bool,
     /// Creation timestamp (UTC).
     pub created_at: DateTimeWithTimeZone,
     /// User who created the singleton settings row (nullable for system/CLI inserts).

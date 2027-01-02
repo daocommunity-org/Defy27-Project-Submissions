@@ -72,6 +72,8 @@ export interface UpdateEventSettingsRequest {
   showcaseReleaseAt?: string;
   minTeamSize?: number;
   maxTeamSize?: number;
+  submissionsOpen?: boolean;
+  showcaseOpen?: boolean;
 }
 
 // ── Sponsors ──────────────────────────────────────────────────────────────

@@ -36,4 +36,8 @@ pub struct UpdateEventSettingsRequest {
     /// Maximum allowed team size (`1..=20`, defaults to `6`).
     #[validate(range(min = 1, max = 20, message = "Must be between 1 and 20"))]
     pub max_team_size: Option<i32>,
+    /// Manual switch controlling whether team and submission writes are open.
+    pub submissions_open: Option<bool>,
+    /// Manual switch controlling whether the public project showcase is open.
+    pub showcase_open: Option<bool>,
 }

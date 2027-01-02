@@ -40,6 +40,8 @@ pub async fn update_event_settings(
         && req.showcase_release_at.is_none()
         && req.min_team_size.is_none()
         && req.max_team_size.is_none()
+        && req.submissions_open.is_none()
+        && req.showcase_open.is_none()
     {
         return Err(AppError::ValidationFailed {
             message: "At least one field must be provided".to_string(),
@@ -161,6 +163,14 @@ pub async fn update_event_settings(
             active.max_team_size = Set(max_team_size);
             changed_fields.push("maxTeamSize");
         }
+        if let Some(submissions_open) = req.submissions_open {
+            active.submissions_open = Set(submissions_open);
+            changed_fields.push("submissionsOpen");
+        }
+        if let Some(showcase_open) = req.showcase_open {
+            active.showcase_open = Set(showcase_open);
+            changed_fields.push("showcaseOpen");
+        }
 
         active.updated_at = Set(now);
         active.updated_by = Set(Some(auth.user.id));
@@ -246,6 +256,8 @@ pub async fn update_event_settings(
                 showcase_release_at: Set(showcase_release_at),
                 min_team_size: Set(min_team_size),
                 max_team_size: Set(max_team_size),
+                submissions_open: Set(req.submissions_open.unwrap_or(true)),
+                showcase_open: Set(req.showcase_open.unwrap_or(false)),
                 created_at: Set(now),
                 created_by: Set(Some(auth.user.id)),
                 updated_at: Set(now),
@@ -267,6 +279,8 @@ pub async fn update_event_settings(
                 "showcaseReleaseAt": created.showcase_release_at,
                 "minTeamSize": created.min_team_size,
                 "maxTeamSize": created.max_team_size,
+                "submissionsOpen": created.submissions_open,
+                "showcaseOpen": created.showcase_open,
             }),
         )
         .await?;

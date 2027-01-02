@@ -20,23 +20,23 @@ pub struct EventSettingsDto {
     pub rules_version: String,
     /// Event rules document in Markdown.
     pub rules_markdown: String,
-    /// Timestamp when team and submission actions open.
+    /// Display timestamp for when submissions open (used for `phase` and countdown timers).
     pub start_at: DateTime<FixedOffset>,
-    /// Hard deadline when team and submission actions lock.
+    /// Display deadline timestamp for submissions (used for `phase` and countdown timers).
     pub end_at: DateTime<FixedOffset>,
-    /// Mandatory timestamp when the public showcase opens.
+    /// Display release timestamp for the public showcase (used for countdown timers).
     pub showcase_release_at: DateTime<FixedOffset>,
     /// Minimum allowed team size.
     pub min_team_size: i32,
     /// Maximum allowed team size.
     pub max_team_size: i32,
-    /// Authoritative server timestamp used to compute `phase` and open flags.
+    /// Authoritative server timestamp used to compute `phase` and client countdown offsets.
     pub server_now: DateTime<FixedOffset>,
     /// Current lifecycle phase (`UPCOMING`, `ACTIVE`, or `ENDED`).
     pub phase: EventPhase,
-    /// Whether team and submission writes are currently open (`startAt <= serverNow < endAt`).
+    /// Whether team and submission writes are currently allowed (manual admin switch).
     pub submissions_open: bool,
-    /// Whether the public project showcase is currently open (`serverNow >= showcaseReleaseAt`).
+    /// Whether the public project showcase is currently open (manual admin switch).
     pub showcase_open: bool,
     /// Last update timestamp of the event settings.
     pub updated_at: DateTime<FixedOffset>,
@@ -58,8 +58,8 @@ impl EventSettingsDto {
             max_team_size: model.max_team_size,
             server_now: now,
             phase,
-            submissions_open: phase == EventPhase::Active,
-            showcase_open: now >= model.showcase_release_at,
+            submissions_open: model.submissions_open,
+            showcase_open: model.showcase_open,
             updated_at: model.updated_at,
         }
     }

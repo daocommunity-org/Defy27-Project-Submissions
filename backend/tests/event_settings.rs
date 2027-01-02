@@ -13,6 +13,7 @@ use project_submission::models::{audit_logs, event_settings};
 use project_submission::routes::create_router;
 use project_submission::services::common::event::{assert_event_window_open, assert_showcase_open};
 use project_submission::state::AppState;
+use sea_orm::QueryOrder;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectOptions, ConnectionTrait, Database, DatabaseConnection,
     EntityTrait, QueryFilter, Set,
@@ -74,6 +75,8 @@ impl EventSettingsGuard {
                 showcase_release_at: Set(prev.showcase_release_at),
                 min_team_size: Set(prev.min_team_size),
                 max_team_size: Set(prev.max_team_size),
+                submissions_open: Set(prev.submissions_open),
+                showcase_open: Set(prev.showcase_open),
                 created_at: Set(prev.created_at),
                 created_by: Set(prev.created_by),
                 updated_at: Set(prev.updated_at),
@@ -220,7 +223,7 @@ async fn event_settings_lifecycle_invariants_and_guards() {
     assert_eq!(created["minTeamSize"], 4);
     assert_eq!(created["maxTeamSize"], 6);
     assert_eq!(created["phase"], "UPCOMING");
-    assert_eq!(created["submissionsOpen"], false);
+    assert_eq!(created["submissionsOpen"], true);
     assert_eq!(created["showcaseOpen"], false);
     assert_eq!(created["createdBy"], admin_fx.user.id.to_string());
     assert_eq!(created["updatedBy"], admin_fx.user.id.to_string());
@@ -240,7 +243,7 @@ async fn event_settings_lifecycle_invariants_and_guards() {
     assert_eq!(headers.get(header::CACHE_CONTROL).unwrap(), "no-store");
     let public_json = common::parse_json(&body);
     assert_eq!(public_json["phase"], "UPCOMING");
-    assert_eq!(public_json["submissionsOpen"], false);
+    assert_eq!(public_json["submissionsOpen"], true);
     assert_eq!(public_json["showcaseOpen"], false);
     assert!(public_json.get("createdBy").is_none());
     assert!(public_json.get("updatedBy").is_none());
@@ -338,22 +341,23 @@ async fn event_settings_lifecycle_invariants_and_guards() {
     assert_eq!(active_public["submissionsOpen"], true);
     assert_eq!(active_public["showcaseOpen"], false);
 
-    // 6. Reusable time-window guards check exact boundaries.
-    assert!(matches!(
-        assert_event_window_open(&db, active_start - Duration::seconds(1)).await,
-        Err(AppError::Forbidden(_))
-    ));
+    // 6. Reusable guards enforce the manual switches independently of `now`.
+    assert!(
+        assert_event_window_open(&db, active_start - Duration::seconds(1))
+            .await
+            .is_ok()
+    );
     assert!(assert_event_window_open(&db, active_start).await.is_ok());
     assert!(assert_event_window_open(&db, now).await.is_ok());
-    assert!(matches!(
-        assert_event_window_open(&db, active_end).await,
-        Err(AppError::Forbidden(_))
-    ));
+    assert!(assert_event_window_open(&db, active_end).await.is_ok());
     assert!(matches!(
         assert_showcase_open(&db, later_showcase - Duration::seconds(1)).await,
         Err(AppError::Forbidden(_))
     ));
-    assert!(assert_showcase_open(&db, later_showcase).await.is_ok());
+    assert!(matches!(
+        assert_showcase_open(&db, later_showcase).await,
+        Err(AppError::Forbidden(_))
+    ));
 
     // Exact allowed boundaries (min=1, max=20, showcaseReleaseAt == endAt) and
     // multi-byte UTF-8 rulesMarkdown > 64 KiB (25,000 Devanagari chars ~75 KiB) succeed.
@@ -380,7 +384,7 @@ async fn event_settings_lifecycle_invariants_and_guards() {
     assert_eq!(boundary["maxTeamSize"], 20);
     assert_eq!(boundary["showcaseReleaseAt"], boundary["endAt"]);
 
-    // Ended phase with showcase open reflects ENDED + submissionsOpen=false + showcaseOpen=true.
+    // Moving timers into the past reports phase=ENDED without auto-flipping manual switches.
     let (status, _, body) = common::send(
         prod_app,
         patch_event_req(
@@ -397,8 +401,8 @@ async fn event_settings_lifecycle_invariants_and_guards() {
     assert_eq!(status, StatusCode::OK);
     let ended = common::parse_json(&body);
     assert_eq!(ended["phase"], "ENDED");
-    assert_eq!(ended["submissionsOpen"], false);
-    assert_eq!(ended["showcaseOpen"], true);
+    assert_eq!(ended["submissionsOpen"], true);
+    assert_eq!(ended["showcaseOpen"], false);
 
     event_guard.restore(&db).await;
     admin_fx.cleanup(&db).await;
@@ -522,5 +526,183 @@ async fn event_settings_admin_endpoint_enforces_rbac_csrf_unknown_fields_and_bod
     part_fx.cleanup(&db).await;
     sponsor_fx.cleanup(&db).await;
     oc_fx.cleanup(&db).await;
+    admin_fx.cleanup(&db).await;
+}
+
+#[tokio::test]
+async fn manual_switches_gate_submissions_and_showcase_independently_of_timers() {
+    let (db, config) = common::setup_test_db().await;
+    let app = create_router(AppState::new(db.clone(), config.clone()));
+    let event_guard = EventSettingsGuard::acquire(&db, &config.database_url).await;
+
+    let admin_fx = common::TestAdminSession::create(&db, &config.database_url).await;
+    let part_fx = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let now = Utc::now();
+
+    // 1. Timer ended in the past, but manual submissionsOpen=true and showcaseOpen=false.
+    let (status, _, _) = common::send(
+        app.clone(),
+        patch_event_req(
+            &admin_fx.session_token,
+            &admin_fx.csrf_token,
+            json!({
+                "startAt": (now - Duration::hours(10)).to_rfc3339(),
+                "endAt": (now - Duration::hours(2)).to_rfc3339(),
+                "showcaseReleaseAt": (now - Duration::hours(1)).to_rfc3339(),
+                "submissionsOpen": true,
+                "showcaseOpen": false
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _, body) = common::send(app.clone(), get_event_req()).await;
+    assert_eq!(status, StatusCode::OK);
+    let event_json = common::parse_json(&body);
+    assert_eq!(event_json["phase"], "ENDED");
+    assert_eq!(event_json["submissionsOpen"], true);
+    assert_eq!(event_json["showcaseOpen"], false);
+
+    // Team write succeeds after endAt while submissionsOpen=true.
+    let team_name = format!(
+        "LateTeam-{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    let create_team_req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/teams")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(
+            header::COOKIE,
+            format!("hackathon_session={}", part_fx.session_token),
+        )
+        .header("origin", "http://localhost:5173")
+        .header("x-csrf-token", &part_fx.csrf_token)
+        .body(Body::from(
+            serde_json::to_vec(&json!({ "name": team_name })).unwrap(),
+        ))
+        .unwrap();
+    let (status, _, team_body) = common::send(app.clone(), create_team_req).await;
+    assert_eq!(status, StatusCode::CREATED, "body={team_body}");
+    let team_id = uuid::Uuid::parse_str(
+        common::parse_json(&team_body)["id"]
+            .as_str()
+            .expect("team id"),
+    )
+    .unwrap();
+
+    // Showcase remains 403 after showcaseReleaseAt while showcaseOpen=false.
+    let (status, _, _) = common::send(
+        app.clone(),
+        Request::builder()
+            .method("GET")
+            .uri("/api/v1/showcase/projects")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // 2. Flip timer to the future, close submissions manually, open showcase manually.
+    let (status, _, _) = common::send(
+        app.clone(),
+        patch_event_req(
+            &admin_fx.session_token,
+            &admin_fx.csrf_token,
+            json!({
+                "startAt": (now - Duration::hours(1)).to_rfc3339(),
+                "endAt": (now + Duration::hours(12)).to_rfc3339(),
+                "showcaseReleaseAt": (now + Duration::hours(24)).to_rfc3339(),
+                "submissionsOpen": false,
+                "showcaseOpen": true
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _, body) = common::send(app.clone(), get_event_req()).await;
+    assert_eq!(status, StatusCode::OK);
+    let event_json = common::parse_json(&body);
+    assert_eq!(event_json["phase"], "ACTIVE");
+    assert_eq!(event_json["submissionsOpen"], false);
+    assert_eq!(event_json["showcaseOpen"], true);
+
+    // Team write fails (403) before endAt because submissionsOpen=false.
+    let leave_req = Request::builder()
+        .method("POST")
+        .uri("/api/v1/teams/leave")
+        .header(
+            header::COOKIE,
+            format!("hackathon_session={}", part_fx.session_token),
+        )
+        .header("origin", "http://localhost:5173")
+        .header("x-csrf-token", &part_fx.csrf_token)
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, _) = common::send(app.clone(), leave_req).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // Showcase is now 200 OK before showcaseReleaseAt because showcaseOpen=true.
+    let (status, _, _) = common::send(
+        app.clone(),
+        Request::builder()
+            .method("GET")
+            .uri("/api/v1/showcase/projects")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Verify audit log recorded both manual switch changes deterministically.
+    let audits = audit_logs::Entity::find()
+        .filter(audit_logs::Column::ActorId.eq(admin_fx.user.id))
+        .filter(audit_logs::Column::Action.eq("EVENT_SETTINGS_UPDATED"))
+        .order_by_asc(audit_logs::Column::CreatedAt)
+        .order_by_asc(audit_logs::Column::Id)
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(audits.len(), 1);
+    let last_fields = audits
+        .last()
+        .unwrap()
+        .metadata
+        .get("changedFields")
+        .and_then(|v| v.as_array())
+        .unwrap();
+    let names: Vec<&str> = last_fields.iter().filter_map(|v| v.as_str()).collect();
+    assert!(names.contains(&"submissionsOpen"), "names={names:?}");
+    assert!(names.contains(&"showcaseOpen"), "names={names:?}");
+
+    // Single-switch partial PATCH (matching Admin UI one-click button).
+    let (status, _, body) = common::send(
+        app.clone(),
+        patch_event_req(
+            &admin_fx.session_token,
+            &admin_fx.csrf_token,
+            json!({ "submissionsOpen": true }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let toggled = common::parse_json(&body);
+    assert_eq!(toggled["submissionsOpen"], true);
+    assert_eq!(toggled["showcaseOpen"], true);
+
+    // Cleanup team and fixtures.
+    project_submission::models::team_members::Entity::delete_many()
+        .filter(project_submission::models::team_members::Column::TeamId.eq(team_id))
+        .exec(&db)
+        .await
+        .unwrap();
+    project_submission::models::teams::Entity::delete_by_id(team_id)
+        .exec(&db)
+        .await
+        .unwrap();
+    event_guard.restore(&db).await;
+    part_fx.cleanup(&db).await;
     admin_fx.cleanup(&db).await;
 }
