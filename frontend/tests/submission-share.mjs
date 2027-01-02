@@ -53,3 +53,18 @@ test("long Unicode content keeps attribution and falls back to the source", () =
       280,
   );
 });
+
+test("LinkedIn keeps complete links and the organizer when both URLs are long", () => {
+  const liveDemoUrl = "https://demo.example/".padEnd(2048, "a");
+  const sourceCodeUrl = "https://github.com/example/".padEnd(2048, "b");
+  const { post, linkedin } = submissionShare(
+    { ...project, liveDemoUrl, sourceCodeUrl },
+    "Builders",
+    "Tools",
+  );
+  assert.ok(post.length <= 3000);
+  assert.ok(post.includes(liveDemoUrl));
+  assert.ok(!post.includes("Source code"));
+  assert.ok(post.endsWith("https://www.linkedin.com/company/daovitcc/posts/"));
+  assert.equal(new URL(linkedin).searchParams.get("text"), post);
+});

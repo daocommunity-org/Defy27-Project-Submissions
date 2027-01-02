@@ -29,20 +29,24 @@ export function submissionShare(
           .trimEnd() + "…"
       : summary.join("");
   const tweet = intro + excerpt + (link ? "\n\n" + link : "");
-  const post = [
+  const details = [
     `Our team, ${team}, just submitted ${name} to Defy '27!`,
     tagline,
-    [
-      track && `Track: ${track}`,
-      demo && `Try it: ${demo}`,
-      source && `Source code: ${source}`,
-    ]
-      .filter(Boolean)
-      .join("\n"),
-    `Thanks to DAO Community for organizing Defy '27!\n${organizer}`,
+    track && `Track: ${track}`,
   ]
     .filter(Boolean)
     .join("\n\n");
+  const credit = `Thanks to DAO Community for organizing Defy '27!\n${organizer}`;
+  let body = details;
+  for (const line of [
+    demo && `Try it: ${demo}`,
+    source && `Source code: ${source}`,
+  ]) {
+    if (line && body.length + line.length + credit.length + 4 <= 3000) {
+      body += "\n\n" + line;
+    }
+  }
+  const post = body + "\n\n" + credit;
 
   return {
     x:
