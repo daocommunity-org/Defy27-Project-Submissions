@@ -720,3 +720,195 @@ async fn admin_and_oc_projects_awards_disqualify_reinstate_and_concurrency() {
     oc.cleanup(&db).await;
     admin.cleanup(&db).await;
 }
+
+#[tokio::test]
+async fn award_enforces_single_winner_and_track_eligibility() {
+    let (db, mut config) = common::setup_test_db().await;
+    config.app_env = project_submission::config::AppEnv::Development;
+    let app = create_router(AppState::new(db.clone(), config.clone()));
+    let tag = &Uuid::new_v4().to_string()[..8];
+
+    let admin = common::TestAdminSession::create(&db, &config.database_url).await;
+    let sponsor = common::TestUserSession::create(&db, PlatformRole::Sponsor).await;
+    let p1 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let p2 = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+
+    let (main_track_1, main_prize_1) = insert_track_with_prize(
+        &db,
+        format!("M1-{tag}"),
+        TrackKind::Main,
+        None,
+        "Winner",
+        "$5,000",
+        admin.user.id,
+    )
+    .await;
+    let (main_track_2, main_prize_2) = insert_track_with_prize(
+        &db,
+        format!("M2-{tag}"),
+        TrackKind::Main,
+        None,
+        "Winner",
+        "$5,000",
+        admin.user.id,
+    )
+    .await;
+    let (sponsor_track, sponsor_prize) = insert_track_with_prize(
+        &db,
+        format!("SP-{tag}"),
+        TrackKind::Sponsor,
+        Some(sponsor.sponsor.as_ref().unwrap().id),
+        "1st Place",
+        "$3,000",
+        admin.user.id,
+    )
+    .await;
+
+    let (team1, proj1) = insert_team_and_project(
+        &db,
+        &format!("p1-{tag}"),
+        p1.user.id,
+        ProjectStatus::Submitted,
+        main_track_1.id,
+        vec!["Base"],
+    )
+    .await;
+    let (team2, proj2) = insert_team_and_project(
+        &db,
+        &format!("p2-{tag}"),
+        p2.user.id,
+        ProjectStatus::Submitted,
+        main_track_1.id,
+        vec!["Base"],
+    )
+    .await;
+
+    // 1. Wrong MAIN track prize -> 409 CONFLICT.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            &format!("/api/v1/admin/projects/{}/awards", proj1.id),
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({ "prizeId": main_prize_2.id }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "body={body}");
+    assert!(
+        body.contains("did not apply to this main track"),
+        "body={body}"
+    );
+
+    // 2. Unapplied SPONSOR track prize -> 409 CONFLICT.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            &format!("/api/v1/admin/projects/{}/awards", proj1.id),
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({ "prizeId": sponsor_prize.id }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "body={body}");
+    assert!(
+        body.contains("did not apply to this sponsor track"),
+        "body={body}"
+    );
+
+    // 3. Eligible MAIN track prize -> 201 CREATED.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            &format!("/api/v1/admin/projects/{}/awards", proj1.id),
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({ "prizeId": main_prize_1.id }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body={body}");
+
+    // 4. Same prize awarded again to the same project -> 409 CONFLICT.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            &format!("/api/v1/admin/projects/{}/awards", proj1.id),
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({ "prizeId": main_prize_1.id }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "body={body}");
+    assert!(
+        body.contains("project already has this prize awarded"),
+        "body={body}"
+    );
+
+    // 5. Same prize awarded to a DIFFERENT project -> 409 CONFLICT (single winner per prize).
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            &format!("/api/v1/admin/projects/{}/awards", proj2.id),
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({ "prizeId": main_prize_1.id }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT, "body={body}");
+    assert!(
+        body.contains("already been awarded to another project"),
+        "body={body}"
+    );
+
+    // Cleanup fixtures in reverse FK order.
+    audit_logs::Entity::delete_many()
+        .filter(audit_logs::Column::ActorId.eq(admin.user.id))
+        .exec(&db)
+        .await
+        .unwrap();
+    project_awards::Entity::delete_many()
+        .filter(project_awards::Column::ProjectId.is_in([proj1.id, proj2.id]))
+        .exec(&db)
+        .await
+        .unwrap();
+    projects::Entity::delete_many()
+        .filter(projects::Column::Id.is_in([proj1.id, proj2.id]))
+        .exec(&db)
+        .await
+        .unwrap();
+    for tid in [team1.id, team2.id] {
+        team_members::Entity::delete_many()
+            .filter(team_members::Column::TeamId.eq(tid))
+            .exec(&db)
+            .await
+            .unwrap();
+        teams::Entity::delete_by_id(tid).exec(&db).await.unwrap();
+    }
+    track_prizes::Entity::delete_many()
+        .filter(track_prizes::Column::TrackId.is_in([
+            main_track_1.id,
+            main_track_2.id,
+            sponsor_track.id,
+        ]))
+        .exec(&db)
+        .await
+        .unwrap();
+    tracks::Entity::delete_many()
+        .filter(tracks::Column::Id.is_in([main_track_1.id, main_track_2.id, sponsor_track.id]))
+        .exec(&db)
+        .await
+        .unwrap();
+    p2.cleanup(&db).await;
+    p1.cleanup(&db).await;
+    sponsor.cleanup(&db).await;
+    admin.cleanup(&db).await;
+}
