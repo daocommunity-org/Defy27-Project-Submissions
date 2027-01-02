@@ -20,7 +20,8 @@ use crate::services::v1::tracks::build_track_dto;
 use crate::state::AppState;
 use crate::utils::db::is_unique_violation;
 use crate::utils::validation::{
-    validate_nullable_text, validate_track_kind_and_sponsor, validate_trimmed_required,
+    validate_nullable_text, validate_string_list, validate_track_kind_and_sponsor,
+    validate_track_resources, validate_trimmed_required,
 };
 
 /// Partially updates a track under `FOR UPDATE` locking, validates the effective
@@ -35,6 +36,9 @@ pub async fn update_track(
         && req.kind.is_none()
         && req.sponsor_id.is_none()
         && req.description.is_none()
+        && req.qualification_requirements.is_none()
+        && req.extra_points.is_none()
+        && req.resources.is_none()
         && req.display_order.is_none()
     {
         return Err(AppError::ValidationFailed {
@@ -42,7 +46,7 @@ pub async fn update_track(
             fields: vec![FieldError {
                 path: "__all__".to_string(),
                 code: "empty_update".to_string(),
-                message: "Provide name, kind, sponsorId, description, or displayOrder".to_string(),
+                message: "Provide name, kind, sponsorId, description, qualificationRequirements, extraPoints, resources, or displayOrder".to_string(),
             }],
         });
     }
@@ -50,7 +54,16 @@ pub async fn update_track(
     let mut fields = Vec::new();
     let next_name = validate_trimmed_required(req.name, "name", 120, &mut fields);
     let next_description =
-        validate_nullable_text(req.description, "description", 2000, &mut fields);
+        validate_nullable_text(req.description, "description", 10_000, &mut fields);
+    let next_qualification_requirements = req.qualification_requirements.map(|items| {
+        validate_string_list(items, "qualificationRequirements", 20, 500, &mut fields)
+    });
+    let next_extra_points = req
+        .extra_points
+        .map(|items| validate_string_list(items, "extraPoints", 20, 500, &mut fields));
+    let next_resources = req
+        .resources
+        .map(|items| validate_track_resources(items, &mut fields));
     if !fields.is_empty() {
         return Err(AppError::ValidationFailed {
             message: "Invalid track update payload".to_string(),
@@ -114,6 +127,18 @@ pub async fn update_track(
     if let Some(description) = next_description {
         active.description = Set(description);
         changed_fields.push("description");
+    }
+    if let Some(qualification_requirements) = next_qualification_requirements {
+        active.qualification_requirements = Set(json!(qualification_requirements));
+        changed_fields.push("qualificationRequirements");
+    }
+    if let Some(extra_points) = next_extra_points {
+        active.extra_points = Set(json!(extra_points));
+        changed_fields.push("extraPoints");
+    }
+    if let Some(resources) = next_resources {
+        active.resources = Set(json!(resources));
+        changed_fields.push("resources");
     }
     if let Some(display_order) = req.display_order {
         active.display_order = Set(display_order);

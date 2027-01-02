@@ -952,7 +952,7 @@ async fn tracks_and_prizes_rbac_csrf_idor_validation_and_redaction() {
     assert!(!prod_msg.contains("sneaky") && !prod_msg.contains("unknown field"));
     assert!(dev_msg.contains("sneaky") || dev_msg.contains("unknown field"));
 
-    // Body limits: > 64 KiB on JSON write and > 4 KiB on DELETE -> 413.
+    // Body limits: > 256 KiB on track JSON write and > 4 KiB on DELETE -> 413.
     let (status, _, _) = common::send(
         prod_app.clone(),
         authed_json(
@@ -960,7 +960,7 @@ async fn tracks_and_prizes_rbac_csrf_idor_validation_and_redaction() {
             "/api/v1/admin/tracks",
             &admin_fx.session_token,
             &admin_fx.csrf_token,
-            json!({ "name": "x".repeat(70 * 1024), "kind": "MAIN" }),
+            json!({ "name": "x".repeat(260 * 1024), "kind": "MAIN" }),
         ),
     )
     .await;
@@ -986,4 +986,161 @@ async fn tracks_and_prizes_rbac_csrf_idor_validation_and_redaction() {
     sponsor_fx.cleanup(&db).await;
     oc_fx.cleanup(&db).await;
     admin_fx.cleanup(&db).await;
+}
+
+#[tokio::test]
+async fn track_challenge_details_crud_public_and_validation() {
+    let (db, config) = common::setup_test_db().await;
+    let admin = common::TestAdminSession::create(&db, &config.database_url).await;
+    let app = create_router(AppState::new(db.clone(), config));
+    let tag = Uuid::new_v4().simple().to_string()[..8].to_string();
+
+    // Create a sponsor org to verify GET /api/v1/sponsors/{id} exposes challenge fields too.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/admin/sponsors",
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({ "name": format!("HederaTest-{tag}") }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body={body}");
+    let sponsor_id = Uuid::parse_str(common::parse_json(&body)["id"].as_str().unwrap()).unwrap();
+
+    // 1. Validation rejects > 10000 description, blank items, > 20 items, and http:// resource URL.
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/admin/tracks",
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({
+                "name": format!("BadTrack-{tag}"),
+                "kind": "SPONSOR",
+                "sponsorId": sponsor_id,
+                "description": "a".repeat(10_001),
+                "qualificationRequirements": ["  "],
+                "extraPoints": vec!["ok"; 21],
+                "resources": [{ "label": "Insecure", "url": "http://docs.hedera.com" }],
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "body={body}");
+    assert_eq!(
+        common::parse_json(&body)["error"]["code"],
+        "VALIDATION_FAILED"
+    );
+
+    // 2. Create with > 2000 char Markdown description + structured challenge details.
+    let long_desc = format!(
+        "An agent that earns more than it costs is a business.\n\n{}",
+        "Build autonomous economic workflows on Hedera. ".repeat(55)
+    );
+    assert!(long_desc.len() > 2000 && long_desc.len() <= 10_000);
+
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/admin/tracks",
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({
+                "name": format!("HederaAgents-{tag}"),
+                "kind": "SPONSOR",
+                "sponsorId": sponsor_id,
+                "description": long_desc,
+                "qualificationRequirements": [
+                    "  An agent with its own Hedera account that both earns and spends.  ",
+                    "Public GitHub repo with a README."
+                ],
+                "extraPoints": ["Running on mainnet with real revenue."],
+                "resources": [
+                    { "label": "  Hedera Discord  ", "url": "https://hedera.com/discord" },
+                    { "label": "Hedera developer docs", "url": "https://docs.hedera.com/" }
+                ]
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "body={body}");
+    let created = common::parse_json(&body);
+    let track_id = Uuid::parse_str(created["id"].as_str().unwrap()).unwrap();
+    assert_eq!(created["description"], long_desc.trim());
+    assert_eq!(
+        created["qualificationRequirements"][0],
+        "An agent with its own Hedera account that both earns and spends."
+    );
+    assert_eq!(created["extraPoints"].as_array().unwrap().len(), 1);
+    assert_eq!(created["resources"][0]["label"], "Hedera Discord");
+    assert_eq!(created["resources"][0]["url"], "https://hedera.com/discord");
+
+    // 3. Public track detail and public sponsor detail both expose the new fields.
+    let (status, _, body) = common::send(
+        app.clone(),
+        public_get(&format!("/api/v1/tracks/{track_id}")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    let pub_track = common::parse_json(&body);
+    assert_eq!(
+        pub_track["qualificationRequirements"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(pub_track["resources"].as_array().unwrap().len(), 2);
+
+    let (status, _, body) = common::send(
+        app.clone(),
+        public_get(&format!("/api/v1/sponsors/{sponsor_id}")),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    let pub_sponsor = common::parse_json(&body);
+    assert_eq!(
+        pub_sponsor["tracks"][0]["extraPoints"][0],
+        "Running on mainnet with real revenue."
+    );
+    assert_eq!(
+        pub_sponsor["tracks"][0]["resources"][1]["url"],
+        "https://docs.hedera.com/"
+    );
+
+    // 4. PATCH updates extraPoints and clears resources with [].
+    let (status, _, body) = common::send(
+        app.clone(),
+        authed_json(
+            "PATCH",
+            &format!("/api/v1/admin/tracks/{track_id}"),
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({
+                "extraPoints": ["Mainnet revenue", "HCS ledger"],
+                "resources": [],
+            }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    let patched = common::parse_json(&body);
+    assert_eq!(patched["extraPoints"].as_array().unwrap().len(), 2);
+    assert_eq!(patched["resources"].as_array().unwrap().len(), 0);
+    // Omitted field stays intact.
+    assert_eq!(
+        patched["qualificationRequirements"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    cleanup_tracks_and_prizes(&db, &[track_id], &[], &[sponsor_id]).await;
+    admin.cleanup(&db).await;
 }
