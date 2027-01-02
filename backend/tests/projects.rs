@@ -1156,7 +1156,7 @@ async fn projects_rbac_csrf_validation_url_allowlists_and_redaction() {
     assert!(!prod_msg.contains("status") && !prod_msg.contains("unknown field"));
     assert!(dev_msg.contains("status") || dev_msg.contains("unknown field"));
 
-    // 6. Oversized PATCH (> 256 KiB) and submit (> 64 KiB) -> 413 PAYLOAD_TOO_LARGE.
+    // 6. Oversized PATCH (> 512 KiB) and submit (> 64 KiB) -> 413 PAYLOAD_TOO_LARGE.
     let (s, _, _) = common::send(
         prod_app.clone(),
         authed_json(
@@ -1164,7 +1164,7 @@ async fn projects_rbac_csrf_validation_url_allowlists_and_redaction() {
             "/api/v1/projects/me",
             &team_p.session_token,
             &team_p.csrf_token,
-            json!({ "expectedRevision": 0, "description": "x".repeat(270 * 1024) }),
+            json!({ "expectedRevision": 0, "description": "x".repeat(520 * 1024) }),
         ),
     )
     .await;

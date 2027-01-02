@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { ImageUploadField } from "@/components/projects/image-upload-field";
@@ -19,7 +19,11 @@ import type { ProjectDraftState } from "@/components/projects/draft-state";
 
 interface MediaStepProps {
   draft: ProjectDraftState;
-  onChange: (patch: Partial<ProjectDraftState>) => void;
+  onChange: (
+    patch:
+      | Partial<ProjectDraftState>
+      | ((prev: ProjectDraftState) => Partial<ProjectDraftState>),
+  ) => void;
   disabled: boolean;
   fieldError: (path: string) => string | undefined;
 }
@@ -33,28 +37,47 @@ export function MediaStep({
   fieldError,
 }: MediaStepProps) {
   const [removeIdx, setRemoveIdx] = useState<number | null>(null);
+  const nextSlotIdRef = useRef(draft.galleryImages.length);
+  const [slotIds, setSlotIds] = useState<number[]>(() =>
+    draft.galleryImages.map((_, i) => i),
+  );
+  const resolvedSlotIds: string[] = draft.galleryImages.map((_, idx) =>
+    idx < slotIds.length ? String(slotIds[idx]) : `slot-${idx}`,
+  );
 
   const updateGalleryItem = (
     idx: number,
     patch: { url?: string; caption?: string },
   ) => {
-    const next = draft.galleryImages.map((item, i) =>
-      i === idx ? { ...item, ...patch } : item,
-    );
-    onChange({ galleryImages: next });
+    onChange((prev) => ({
+      galleryImages: prev.galleryImages.map((item, i) =>
+        i === idx ? { ...item, ...patch } : item,
+      ),
+    }));
   };
 
   const addGallerySlot = () => {
     if (draft.galleryImages.length >= MAX_GALLERY_IMAGES) return;
-    onChange({
-      galleryImages: [...draft.galleryImages, { url: "", caption: "" }],
-    });
+    const base = slotIds.slice(0, draft.galleryImages.length);
+    while (base.length < draft.galleryImages.length) {
+      base.push(nextSlotIdRef.current++);
+    }
+    base.push(nextSlotIdRef.current++);
+    setSlotIds(base);
+    onChange((prev) => ({
+      galleryImages: [...prev.galleryImages, { url: "", caption: "" }],
+    }));
   };
 
   const removeGalleryItem = (idx: number) => {
-    onChange({
-      galleryImages: draft.galleryImages.filter((_, i) => i !== idx),
-    });
+    const base = slotIds.slice(0, draft.galleryImages.length);
+    while (base.length < draft.galleryImages.length) {
+      base.push(nextSlotIdRef.current++);
+    }
+    setSlotIds(base.filter((_, i) => i !== idx));
+    onChange((prev) => ({
+      galleryImages: prev.galleryImages.filter((_, i) => i !== idx),
+    }));
   };
 
   const requestRemoveGalleryItem = (idx: number) => {
@@ -136,8 +159,10 @@ export function MediaStep({
           </div>
         ) : (
           <div className="divide-y divide-border border-t border-border">
-            {draft.galleryImages.map((img, idx) => (
-              <div key={idx} className="space-y-4 py-5">
+            {draft.galleryImages.map((img, idx) => {
+              const slotId = resolvedSlotIds[idx];
+              return (
+              <div key={slotId} className="space-y-4 py-5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs text-muted-foreground tabular-nums">
                     Screenshot {idx + 1}
@@ -161,7 +186,7 @@ export function MediaStep({
                 </div>
 
                 <ImageUploadField
-                  id={`gallery-url-${idx}`}
+                  id={`gallery-url-${slotId}`}
                   label="Image"
                   value={img.url}
                   onChange={(url) => updateGalleryItem(idx, { url })}
@@ -170,11 +195,11 @@ export function MediaStep({
                 />
 
                 <div className="space-y-1.5">
-                  <Label htmlFor={`gallery-caption-${idx}`} className="text-xs text-muted-foreground">
+                  <Label htmlFor={`gallery-caption-${slotId}`} className="text-xs text-muted-foreground">
                     Caption (optional)
                   </Label>
                   <Input
-                    id={`gallery-caption-${idx}`}
+                    id={`gallery-caption-${slotId}`}
                     maxLength={200}
                     disabled={disabled}
                     value={img.caption ?? ""}
@@ -193,7 +218,8 @@ export function MediaStep({
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

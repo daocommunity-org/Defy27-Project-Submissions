@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -37,21 +37,36 @@ export function TagListInput({
   splitOnComma = true,
 }: TagListInputProps) {
   const [draft, setDraft] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const appendTags = (rawItems: string[]) => {
+    setNotice(null);
+    const next = [...values];
+    let duplicateFound = false;
+    for (const raw of rawItems) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+      if (next.length >= maxItems || trimmed.length > maxLength) continue;
+      const exists = next.some(
+        (item) => item.toLowerCase() === trimmed.toLowerCase(),
+      );
+      if (exists) {
+        duplicateFound = true;
+        continue;
+      }
+      next.push(trimmed);
+    }
+    if (next.length !== values.length) {
+      onChange(next);
+    }
+    if (duplicateFound && next.length === values.length) {
+      setNotice("Already added");
+    }
+    setDraft("");
+  };
 
   const addTag = () => {
-    const trimmed = draft.trim();
-    if (!trimmed) return;
-    if (values.length >= maxItems) return;
-    if (trimmed.length > maxLength) return;
-    const exists = values.some(
-      (item) => item.toLowerCase() === trimmed.toLowerCase(),
-    );
-    if (exists) {
-      setDraft("");
-      return;
-    }
-    onChange([...values, trimmed]);
-    setDraft("");
+    appendTags(splitOnComma ? draft.split(",") : [draft]);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -59,6 +74,15 @@ export function TagListInput({
       e.preventDefault();
       addTag();
     }
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    if (!splitOnComma) return;
+    const pasted = e.clipboardData.getData("text");
+    if (!pasted.includes(",")) return;
+    e.preventDefault();
+    const combined = `${draft}${pasted}`;
+    appendTags(combined.split(","));
   };
 
   return (
@@ -80,8 +104,12 @@ export function TagListInput({
           disabled={disabled || values.length >= maxItems}
           placeholder={placeholder}
           className={mono ? "font-mono text-xs" : undefined}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setNotice(null);
+            setDraft(e.target.value);
+          }}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
         />
         <Button
           type="button"
@@ -125,7 +153,10 @@ export function TagListInput({
         </ul>
       )}
 
-      {hint && !error && (
+      {notice && !error && (
+        <p className="text-xs text-warning">{notice}</p>
+      )}
+      {hint && !error && !notice && (
         <p className="text-xs text-muted-foreground">{hint}</p>
       )}
       {error && (

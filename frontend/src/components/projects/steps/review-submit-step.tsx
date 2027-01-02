@@ -31,6 +31,9 @@ interface ReviewSubmitStepProps {
   isSaving: boolean;
   isSubmitting: boolean;
   submitError: string | null;
+  hasConflict?: boolean;
+  reloadError?: string | null;
+  onReloadLatest?: () => Promise<void>;
   onJumpToStep: (step: ProjectStepId) => void;
   onSaveDraft: () => Promise<boolean>;
   onConfirmSubmit: () => Promise<Celebration | null>;
@@ -44,6 +47,9 @@ export function ReviewSubmitStep({
   isSaving,
   isSubmitting,
   submitError,
+  hasConflict = false,
+  reloadError = null,
+  onReloadLatest,
   onJumpToStep,
   onSaveDraft,
   onConfirmSubmit,
@@ -261,7 +267,31 @@ export function ReviewSubmitStep({
                   {submitError}
                 </p>
               )}
+              {hasConflict && (
+                <div className="space-y-2 rounded-sm border border-warning/60 bg-background p-3 text-xs text-warning">
+                  <p>
+                    A teammate saved a newer version of this project. Reload to
+                    get their latest changes before submitting.
+                  </p>
+                  {reloadError && (
+                    <p className="text-destructive">{reloadError}</p>
+                  )}
+                </div>
+              )}
               <DialogFooter>
+                {hasConflict && onReloadLatest ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      await onReloadLatest();
+                      setConfirmOpen(false);
+                    }}
+                  >
+                    Reload latest
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   variant="ghost"
@@ -274,7 +304,7 @@ export function ReviewSubmitStep({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!canSubmit || isSaving || isSubmitting}
+                  disabled={!canSubmit || isSaving || isSubmitting || hasConflict}
                   aria-busy={isSubmitting}
                   onClick={async () => {
                     const result = await onConfirmSubmit();

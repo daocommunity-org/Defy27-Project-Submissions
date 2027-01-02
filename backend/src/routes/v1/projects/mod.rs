@@ -13,14 +13,14 @@ use tower_http::limit::RequestBodyLimitLayer;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::middleware::auth::require_csrf_middleware;
-use crate::middleware::http::{MAX_EVENT_BODY_BYTES, MAX_JSON_BODY_BYTES};
+use crate::middleware::http::{MAX_BULK_IMPORT_BODY_BYTES, MAX_JSON_BODY_BYTES};
 use crate::middleware::rate_limit::{rate_limit_auth_read, rate_limit_auth_write};
 use crate::middleware::rbac::require_participant_middleware;
 use crate::state::AppState;
 
 /// Composes `/api/v1/projects` routes (`PARTICIPANT` only, `Cache-Control: no-store`):
 /// - `GET /me`: read caller's team project and readiness checklist (`AuthRead` limit).
-/// - `POST /`, `PATCH /me`: CSRF + `256 KiB` rich Markdown JSON body limit + `AuthWrite` limit.
+/// - `POST /`, `PATCH /me`: CSRF + `512 KiB` rich Markdown JSON body limit + `AuthWrite` limit.
 /// - `POST /me/submit`: CSRF + `64 KiB` body limit + `AuthWrite` limit.
 pub fn router(state: &AppState) -> Router<AppState> {
     let reads = Router::new()
@@ -40,7 +40,7 @@ pub fn router(state: &AppState) -> Router<AppState> {
             state.clone(),
             require_participant_middleware,
         ))
-        .layer(RequestBodyLimitLayer::new(MAX_EVENT_BODY_BYTES));
+        .layer(RequestBodyLimitLayer::new(MAX_BULK_IMPORT_BODY_BYTES));
 
     let submit_writes = Router::new()
         .merge(submit::router())

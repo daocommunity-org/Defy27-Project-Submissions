@@ -7,6 +7,7 @@ use sea_orm::{Set, TransactionTrait};
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::config::AppEnv;
 use crate::dto::v1::projects::{ProjectDetailDto, UpdateProjectRequest};
 use crate::errors::{AppError, AppResult, FieldError};
 use crate::middleware::auth::AuthContext;
@@ -100,12 +101,41 @@ pub async fn update_my_project(
         validate_google_drive_url,
         &mut fields,
     );
+    let dev_media_prefix: Option<String> = if state.config.app_env == AppEnv::Development {
+        let base = state.config.s3_public_base_url.trim().trim_end_matches('/');
+        if !base.is_empty() {
+            Some(format!("{base}/"))
+        } else {
+            let ep = state.config.s3_endpoint.trim().trim_end_matches('/');
+            let bucket = state.config.s3_bucket.trim();
+            if !ep.is_empty() && !bucket.is_empty() {
+                Some(format!("{ep}/{bucket}/"))
+            } else {
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    let validate_media_url = |raw: &str| -> Result<String, &'static str> {
+        let trimmed = raw.trim();
+        if let Some(ref prefix) = dev_media_prefix
+            && trimmed.starts_with(prefix.as_str())
+            && !trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+            && trimmed.len() <= 2048
+        {
+            return Ok(trimmed.to_string());
+        }
+        validate_https_url(raw)
+    };
+
     let next_logo_url =
-        validate_nullable_custom_url(req.logo_url, "logoUrl", validate_https_url, &mut fields);
+        validate_nullable_custom_url(req.logo_url, "logoUrl", validate_media_url, &mut fields);
     let next_cover_image_url = validate_nullable_custom_url(
         req.cover_image_url,
         "coverImageUrl",
-        validate_https_url,
+        validate_media_url,
         &mut fields,
     );
     let next_demo_video_url = validate_nullable_custom_url(
@@ -117,7 +147,7 @@ pub async fn update_my_project(
 
     let next_gallery = req
         .gallery_images
-        .map(|items| normalize_gallery_images(items, &mut fields));
+        .map(|items| normalize_gallery_images(items, dev_media_prefix.as_deref(), &mut fields));
     let next_tech_stack = req
         .tech_stack
         .map(|stack| normalize_tech_stack(stack, &mut fields));

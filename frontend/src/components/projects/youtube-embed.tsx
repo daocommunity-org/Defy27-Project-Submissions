@@ -17,7 +17,7 @@ const YOUTUBE_HOSTS = new Set([
 
 /**
  * Extracts a validated 11-character YouTube video ID from standard watch,
- * youtu.be, shorts, or embed URLs. Returns null for any untrusted host or path.
+ * youtu.be, or shorts URLs (matching backend `normalize_youtube_url`). Returns null for any untrusted host or path.
  */
 export function extractYouTubeVideoId(raw: string | null | undefined): string | null {
   const safe = safeExternalUrl(raw);
@@ -46,7 +46,7 @@ export function extractYouTubeVideoId(raw: string | null | undefined): string | 
   const segments = parsed.pathname.split("/").filter(Boolean);
   if (
     segments.length >= 2 &&
-    (segments[0] === "shorts" || segments[0] === "embed" || segments[0] === "live") &&
+    segments[0] === "shorts" &&
     VIDEO_ID_RE.test(segments[1])
   ) {
     return segments[1];

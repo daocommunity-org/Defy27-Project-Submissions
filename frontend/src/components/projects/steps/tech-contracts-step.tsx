@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { TagListInput } from "@/components/projects/tag-list-input";
@@ -40,6 +40,13 @@ export function TechContractsStep({
   fieldError,
 }: TechContractsStepProps) {
   const [removeIdx, setRemoveIdx] = useState<number | null>(null);
+  const nextDepIdRef = useRef(draft.deployments.length);
+  const [depIds, setDepIds] = useState<number[]>(() =>
+    draft.deployments.map((_, i) => i),
+  );
+  const resolvedDepIds: string[] = draft.deployments.map((_, idx) =>
+    idx < depIds.length ? String(depIds[idx]) : `dep-${idx}`,
+  );
 
   const updateStack = <K extends keyof TechStackDto>(
     key: K,
@@ -55,13 +62,19 @@ export function TechContractsStep({
 
   const addDeployment = () => {
     if (draft.deployments.length >= MAX_DEPLOYMENTS) return;
+    const base = depIds.slice(0, draft.deployments.length);
+    while (base.length < draft.deployments.length) {
+      base.push(nextDepIdRef.current++);
+    }
+    base.push(nextDepIdRef.current++);
+    setDepIds(base);
     onChange({
       deployments: [
         ...draft.deployments,
         {
           contractName: "",
           contractAddress: "",
-          chain: draft.chains[0] ?? "",
+          chain: "",
           network: "TESTNET",
           explorerUrl: "",
         },
@@ -81,6 +94,11 @@ export function TechContractsStep({
   };
 
   const removeDeployment = (idx: number) => {
+    const base = depIds.slice(0, draft.deployments.length);
+    while (base.length < draft.deployments.length) {
+      base.push(nextDepIdRef.current++);
+    }
+    setDepIds(base.filter((_, i) => i !== idx));
     onChange({
       deployments: draft.deployments.filter((_, i) => i !== idx),
     });
@@ -227,14 +245,22 @@ export function TechContractsStep({
           )}
         </div>
 
+        {fieldError("deployments") && (
+          <p role="alert" className="text-xs text-destructive">
+            {fieldError("deployments")}
+          </p>
+        )}
+
         {draft.deployments.length === 0 ? (
           <div className="rounded-sm border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
             No contract deployments listed
           </div>
         ) : (
           <div className="divide-y divide-border border-t border-border">
-            {draft.deployments.map((dep, idx) => (
-              <div key={idx} className="space-y-4 py-5">
+            {draft.deployments.map((dep, idx) => {
+              const depId = resolvedDepIds[idx];
+              return (
+              <div key={depId} className="space-y-4 py-5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs text-muted-foreground tabular-nums">
                     Contract {idx + 1}
@@ -336,7 +362,11 @@ export function TechContractsStep({
                     <span className="block text-xs text-muted-foreground">
                       Network
                     </span>
-                    <div className="flex gap-1">
+                    <div
+                      className="flex gap-1"
+                      role="group"
+                      aria-label={`Network for contract ${idx + 1}`}
+                    >
                       {NETWORKS.map((net) => {
                         const active = dep.network === net.value;
                         return (
@@ -387,7 +417,8 @@ export function TechContractsStep({
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

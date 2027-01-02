@@ -78,35 +78,49 @@ export function projectToDraft(project: ProjectDetailDto): ProjectDraftState {
   };
 }
 
-export function draftToUpdatePayload(
+export interface DraftPayloadWithIndexMaps {
+  payload: UpdateProjectRequest;
+  /** Maps backend `galleryImages[serverIdx]` back to original `draft.galleryImages[draftIdx]`. */
+  galleryIndexMap: number[];
+  /** Maps backend `deployments[serverIdx]` back to original `draft.deployments[draftIdx]`. */
+  deploymentIndexMap: number[];
+}
+
+export function draftToUpdatePayloadWithMaps(
   draft: ProjectDraftState,
   expectedRevision: number,
-): UpdateProjectRequest {
-  const galleryImages: GalleryImageDto[] = draft.galleryImages
-    .filter(
-      (img) =>
-        img.url.trim().length > 0 || (img.caption ?? "").trim().length > 0,
-    )
-    .map((img) => ({
-      url: img.url.trim(),
-      caption: nullableTrim(img.caption ?? ""),
-    }));
+): DraftPayloadWithIndexMaps {
+  const galleryIndexMap: number[] = [];
+  const galleryImages: GalleryImageDto[] = [];
+  draft.galleryImages.forEach((img, idx) => {
+    if (img.url.trim().length > 0 || (img.caption ?? "").trim().length > 0) {
+      galleryIndexMap.push(idx);
+      galleryImages.push({
+        url: img.url.trim(),
+        caption: nullableTrim(img.caption ?? ""),
+      });
+    }
+  });
 
-  const deployments: DeploymentDto[] = draft.deployments
-    .filter(
-      (d) =>
-        d.contractName.trim().length > 0 ||
-        d.contractAddress.trim().length > 0 ||
-        d.chain.trim().length > 0 ||
-        (d.explorerUrl ?? "").trim().length > 0,
-    )
-    .map((d) => ({
-      contractName: d.contractName.trim(),
-      contractAddress: d.contractAddress.trim(),
-      chain: d.chain.trim(),
-      network: d.network,
-      explorerUrl: nullableTrim(d.explorerUrl ?? ""),
-    }));
+  const deploymentIndexMap: number[] = [];
+  const deployments: DeploymentDto[] = [];
+  draft.deployments.forEach((d, idx) => {
+    if (
+      d.contractName.trim().length > 0 ||
+      d.contractAddress.trim().length > 0 ||
+      d.chain.trim().length > 0 ||
+      (d.explorerUrl ?? "").trim().length > 0
+    ) {
+      deploymentIndexMap.push(idx);
+      deployments.push({
+        contractName: d.contractName.trim(),
+        contractAddress: d.contractAddress.trim(),
+        chain: d.chain.trim(),
+        network: d.network,
+        explorerUrl: nullableTrim(d.explorerUrl ?? ""),
+      });
+    }
+  });
 
   const sponsorApplications: SponsorApplicationInput[] =
     draft.sponsorApplications.map((app) => ({
@@ -120,22 +134,33 @@ export function draftToUpdatePayload(
     }));
 
   return {
-    expectedRevision,
-    name: nullableTrim(draft.name),
-    tagline: nullableTrim(draft.tagline),
-    description: nullableTrim(draft.description),
-    howItsMade: nullableTrim(draft.howItsMade),
-    mainTrackId: nullableTrim(draft.mainTrackId),
-    sourceCodeUrl: nullableTrim(draft.sourceCodeUrl),
-    liveDemoUrl: nullableTrim(draft.liveDemoUrl),
-    pitchDeckUrl: nullableTrim(draft.pitchDeckUrl),
-    logoUrl: nullableTrim(draft.logoUrl),
-    coverImageUrl: nullableTrim(draft.coverImageUrl),
-    galleryImages,
-    demoVideoUrl: nullableTrim(draft.demoVideoUrl),
-    techStack: draft.techStack,
-    chains: draft.chains,
-    deployments,
-    sponsorApplications,
+    payload: {
+      expectedRevision,
+      name: nullableTrim(draft.name),
+      tagline: nullableTrim(draft.tagline),
+      description: nullableTrim(draft.description),
+      howItsMade: nullableTrim(draft.howItsMade),
+      mainTrackId: nullableTrim(draft.mainTrackId),
+      sourceCodeUrl: nullableTrim(draft.sourceCodeUrl),
+      liveDemoUrl: nullableTrim(draft.liveDemoUrl),
+      pitchDeckUrl: nullableTrim(draft.pitchDeckUrl),
+      logoUrl: nullableTrim(draft.logoUrl),
+      coverImageUrl: nullableTrim(draft.coverImageUrl),
+      galleryImages,
+      demoVideoUrl: nullableTrim(draft.demoVideoUrl),
+      techStack: draft.techStack,
+      chains: draft.chains,
+      deployments,
+      sponsorApplications,
+    },
+    galleryIndexMap,
+    deploymentIndexMap,
   };
+}
+
+export function draftToUpdatePayload(
+  draft: ProjectDraftState,
+  expectedRevision: number,
+): UpdateProjectRequest {
+  return draftToUpdatePayloadWithMaps(draft, expectedRevision).payload;
 }

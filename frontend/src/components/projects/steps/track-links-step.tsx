@@ -10,6 +10,7 @@ interface TrackLinksStepProps {
   draft: ProjectDraftState;
   onChange: (patch: Partial<ProjectDraftState>) => void;
   mainTracks: TrackDto[];
+  allowClearMainTrack?: boolean;
   disabled: boolean;
   fieldError: (path: string) => string | undefined;
 }
@@ -18,6 +19,7 @@ export function TrackLinksStep({
   draft,
   onChange,
   mainTracks,
+  allowClearMainTrack = false,
   disabled,
   fieldError,
 }: TrackLinksStepProps) {
@@ -49,7 +51,12 @@ export function TrackLinksStep({
                   type="button"
                   disabled={disabled}
                   aria-pressed={selected}
-                  onClick={() => onChange({ mainTrackId: track.id })}
+                  onClick={() =>
+                    onChange({
+                      mainTrackId:
+                        selected && allowClearMainTrack ? "" : track.id,
+                    })
+                  }
                   className={cn(
                     "flex flex-col items-start gap-2 rounded-sm border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                     selected

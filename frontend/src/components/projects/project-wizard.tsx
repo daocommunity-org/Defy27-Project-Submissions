@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 import {
-  draftToUpdatePayload,
+  draftToUpdatePayloadWithMaps,
   projectToDraft,
   type ProjectDraftState,
 } from "@/components/projects/draft-state";
@@ -79,12 +79,20 @@ export function ProjectWizard({
   const [hasConflict, setHasConflict] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
   const editVersionRef = useRef(0);
+  const [lastIndexMaps, setLastIndexMaps] = useState<{
+    galleryIndexMap: number[];
+    deploymentIndexMap: number[];
+  } | null>(null);
 
   const updateMutation = useUpdateMyProject();
   const submitMutation = useSubmitMyProject();
 
   const isDirty = draftOverride !== null;
   const draft = draftOverride ?? projectToDraft(project);
+  const draftRef = useRef<ProjectDraftState>(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
   const expectedRevision = revisionOverride ?? project.revision;
 
   useEffect(() => {
@@ -100,53 +108,95 @@ export function ProjectWizard({
   const mainTracks = tracks.filter((t) => t.kind === "MAIN");
   const sponsorTracks = tracks.filter((t) => t.kind === "SPONSOR");
 
-  const updateDraft = (patch: Partial<ProjectDraftState>) => {
+  const updateDraft = (
+    patchOrUpdater:
+      | Partial<ProjectDraftState>
+      | ((prev: ProjectDraftState) => Partial<ProjectDraftState>),
+  ) => {
     editVersionRef.current += 1;
     setSavedNotice(false);
-    const current = draftOverride ?? projectToDraft(project);
-    const arrayLengthChanged =
-      (patch.galleryImages !== undefined &&
-        patch.galleryImages.length !== current.galleryImages.length) ||
-      (patch.deployments !== undefined &&
-        patch.deployments.length !== current.deployments.length) ||
-      (patch.sponsorApplications !== undefined &&
-        patch.sponsorApplications.length !==
-          current.sponsorApplications.length);
-    if (arrayLengthChanged && updateMutation.error) {
+    if (updateMutation.error) {
       updateMutation.reset();
     }
-    setDraftOverride({
-      ...current,
-      ...patch,
-    });
+    if (submitMutation.error) {
+      submitMutation.reset();
+    }
+    const base = draftRef.current;
+    const patch =
+      typeof patchOrUpdater === "function"
+        ? patchOrUpdater(base)
+        : patchOrUpdater;
+    const next = { ...base, ...patch };
+    draftRef.current = next;
+    setDraftOverride(next);
     setRevisionOverride((prev) => prev ?? project.revision);
   };
 
+  const remapServerPath = (candidate: string): string => {
+    if (!lastIndexMaps) return candidate;
+    const galMatch = /^galleryImages\[(\d+)\](.*)$/.exec(candidate);
+    if (galMatch) {
+      const serverIdx = Number(galMatch[1]);
+      const draftIdx = lastIndexMaps.galleryIndexMap[serverIdx] ?? serverIdx;
+      return `galleryImages[${draftIdx}]${galMatch[2]}`;
+    }
+    const depMatch = /^deployments\[(\d+)\](.*)$/.exec(candidate);
+    if (depMatch) {
+      const serverIdx = Number(depMatch[1]);
+      const draftIdx = lastIndexMaps.deploymentIndexMap[serverIdx] ?? serverIdx;
+      return `deployments[${draftIdx}]${depMatch[2]}`;
+    }
+    return candidate;
+  };
+
   const fieldError = (path: string) => {
-    const matchesPath = (candidate: string) =>
-      candidate === path ||
-      candidate.startsWith(`${path}[`) ||
-      candidate.startsWith(`${path}.`);
-    return (
-      updateMutation.error?.fields.find((f) => matchesPath(f.path))?.message ??
-      submitMutation.error?.fields.find((f) => matchesPath(f.path))?.message
+    const matchesPath = (rawCandidate: string) => {
+      const candidate = remapServerPath(rawCandidate);
+      return (
+        candidate === path ||
+        candidate.startsWith(`${path}[`) ||
+        candidate.startsWith(`${path}.`)
+      );
+    };
+    const updateMatches = updateMutation.error?.fields.filter((f) =>
+      matchesPath(f.path),
     );
+    if (updateMatches && updateMatches.length > 0) {
+      return updateMatches.map((f) => f.message).join(" · ");
+    }
+    const submitMatches = submitMutation.error?.fields.filter((f) =>
+      matchesPath(f.path),
+    );
+    if (submitMatches && submitMatches.length > 0) {
+      return submitMatches.map((f) => f.message).join(" · ");
+    }
+    return undefined;
   };
 
   const missingByStep = new Set<ProjectStepId>(
     project.completion.missingFields.map((f) => describeMissingField(f).step),
   );
+  const errorByStep = new Set<ProjectStepId>();
+  for (const field of [
+    ...(updateMutation.error?.fields ?? []),
+    ...(submitMutation.error?.fields ?? []),
+  ]) {
+    errorByStep.add(describeMissingField(remapServerPath(field.path)).step);
+  }
 
   const handleSaveDraft = async (): Promise<boolean> => {
     if (readOnly) return true;
     setSavedNotice(false);
     setHasConflict(false);
     setReloadError(null);
+    submitMutation.reset();
     const startedEditVersion = editVersionRef.current;
+    const { payload, galleryIndexMap, deploymentIndexMap } =
+      draftToUpdatePayloadWithMaps(draftRef.current, expectedRevision);
+    setLastIndexMaps({ galleryIndexMap, deploymentIndexMap });
     try {
-      const updated = await updateMutation.mutateAsync(
-        draftToUpdatePayload(draft, expectedRevision),
-      );
+      const updated = await updateMutation.mutateAsync(payload);
+      setLastIndexMaps(null);
       if (editVersionRef.current === startedEditVersion) {
         setDraftOverride(null);
         setRevisionOverride(null);
@@ -357,10 +407,17 @@ export function ProjectWizard({
           </p>
           {STEPS.map((step) => {
             const active = activeStep === step.id;
+            const hasError = step.id !== "review" && errorByStep.has(step.id);
             const hasMissing =
               project.status === "DRAFT" &&
               step.id !== "review" &&
               missingByStep.has(step.id);
+            const showCompleteCheck =
+              !hasError &&
+              !hasMissing &&
+              !readOnly &&
+              step.id !== "review" &&
+              step.id !== "sponsors";
 
             return (
               <button
@@ -382,22 +439,25 @@ export function ProjectWizard({
                   </span>
                   <span className="truncate">{step.label}</span>
                 </span>
-                {hasMissing && (
+                {hasError && (
+                  <span
+                    className="size-1.5 shrink-0 rounded-full bg-destructive"
+                    aria-label="Has validation error"
+                  />
+                )}
+                {!hasError && hasMissing && (
                   <span
                     className="size-1.5 shrink-0 rounded-full bg-warning"
                     aria-label="Incomplete"
                   />
                 )}
-                {!hasMissing &&
-                  project.status === "DRAFT" &&
-                  step.id !== "review" &&
-                  step.id !== "sponsors" && (
-                    <Check
-                      className="size-3.5 shrink-0 text-primary"
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                  )}
+                {showCompleteCheck && (
+                  <Check
+                    className="size-3.5 shrink-0 text-primary"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                )}
               </button>
             );
           })}
@@ -417,6 +477,7 @@ export function ProjectWizard({
               draft={draft}
               onChange={updateDraft}
               mainTracks={mainTracks}
+              allowClearMainTrack={project.status === "DRAFT"}
               disabled={readOnly}
               fieldError={fieldError}
             />
@@ -455,6 +516,9 @@ export function ProjectWizard({
               isSaving={updateMutation.isPending}
               isSubmitting={submitMutation.isPending}
               submitError={submitMutation.error?.message ?? null}
+              hasConflict={hasConflict}
+              reloadError={reloadError}
+              onReloadLatest={handleReloadAfterConflict}
               onJumpToStep={setActiveStep}
               onSaveDraft={handleSaveDraft}
               onConfirmSubmit={handleConfirmSubmit}

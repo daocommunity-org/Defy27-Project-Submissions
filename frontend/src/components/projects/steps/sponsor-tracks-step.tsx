@@ -104,6 +104,51 @@ export function SponsorTracksStep({
         </p>
       </div>
 
+      {fieldError("sponsorApplications") && (
+        <p role="alert" className="text-xs text-destructive">
+          {fieldError("sponsorApplications")}
+        </p>
+      )}
+
+      {draft.sponsorApplications
+        .filter((app) => !sponsorTracks.some((t) => t.id === app.trackId))
+        .map((orphan) => {
+          const orphanIdx = draft.sponsorApplications.findIndex(
+            (a) => a.trackId === orphan.trackId,
+          );
+          return (
+            <div
+              key={orphan.trackId}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-warning/50 bg-card p-4"
+            >
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-medium text-foreground">
+                  Unavailable sponsor track
+                </p>
+                <p className="font-mono text-xs text-muted-foreground">
+                  Track ID: {orphan.trackId}
+                </p>
+                {fieldError(`sponsorApplications[${orphanIdx}].trackId`) && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {fieldError(`sponsorApplications[${orphanIdx}].trackId`)}
+                  </p>
+                )}
+              </div>
+              {!disabled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => removeApplication(orphan.trackId)}
+                  className="text-destructive hover:border-destructive/60"
+                >
+                  Remove
+                </Button>
+              )}
+            </div>
+          );
+        })}
+
       {sponsorTracks.length === 0 ? (
         <div className="rounded-sm border border-border bg-card p-6 text-sm text-muted-foreground">
           No sponsor tracks are published yet
@@ -175,6 +220,11 @@ export function SponsorTracksStep({
 
                 {app && (
                   <div className="space-y-5 border-t border-border p-4">
+                    {fieldError(`${prefix}.trackId`) && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldError(`${prefix}.trackId`)}
+                      </p>
+                    )}
                     <div className="space-y-2">
                       <Label htmlFor={`sp-exp-${track.id}`}>
                         How you integrated {track.sponsor?.name ?? track.name}

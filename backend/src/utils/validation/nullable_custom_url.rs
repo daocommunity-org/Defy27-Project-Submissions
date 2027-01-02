@@ -9,7 +9,7 @@ use crate::errors::FieldError;
 pub fn validate_nullable_custom_url(
     raw: Option<Option<String>>,
     field_path: &'static str,
-    checker: fn(&str) -> Result<String, &'static str>,
+    checker: impl Fn(&str) -> Result<String, &'static str>,
     fields: &mut Vec<FieldError>,
 ) -> Option<Option<String>> {
     match raw {
