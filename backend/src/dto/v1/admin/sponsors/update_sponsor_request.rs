@@ -24,4 +24,22 @@ pub struct UpdateSponsorRequest {
     /// Optional updated website URL (`null` clears).
     #[serde(default, deserialize_with = "deserialize_nullable_option")]
     pub website_url: Option<Option<String>>,
+    /// Optional updated X (Twitter) profile URL (`https://`, `null` clears).
+    #[serde(default, deserialize_with = "deserialize_nullable_option")]
+    pub x_url: Option<Option<String>>,
+    /// Optional updated LinkedIn profile/company URL (`https://`, `null` clears).
+    #[serde(default, deserialize_with = "deserialize_nullable_option")]
+    pub linkedin_url: Option<Option<String>>,
+    /// Optional updated Instagram profile URL (`https://`, `null` clears).
+    #[serde(default, deserialize_with = "deserialize_nullable_option")]
+    pub instagram_url: Option<Option<String>>,
+    /// Optional updated GitHub organization/profile URL (`https://`, `null` clears).
+    #[serde(default, deserialize_with = "deserialize_nullable_option")]
+    pub github_url: Option<Option<String>>,
+    /// Optional updated Discord invite/server URL (`https://`, `null` clears).
+    #[serde(default, deserialize_with = "deserialize_nullable_option")]
+    pub discord_url: Option<Option<String>>,
+    /// Optional updated Telegram group/channel URL (`https://`, `null` clears).
+    #[serde(default, deserialize_with = "deserialize_nullable_option")]
+    pub telegram_url: Option<Option<String>>,
 }

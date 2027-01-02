@@ -15,7 +15,9 @@ use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
 use crate::state::AppState;
 use crate::utils::db::is_unique_violation;
-use crate::utils::validation::normalize_optional_http_url;
+use crate::utils::validation::{
+    normalize_optional_http_url, validate_https_url, validate_nullable_custom_url,
+};
 
 /// Creates a sponsor organization with audit columns and writes a `SPONSOR_CREATED` audit log.
 pub async fn create_sponsor(
@@ -37,6 +39,55 @@ pub async fn create_sponsor(
 
     let logo_url = normalize_optional_http_url(req.logo_url, "logoUrl")?;
     let website_url = normalize_optional_http_url(req.website_url, "websiteUrl")?;
+    let mut url_fields = Vec::new();
+    let x_url = validate_nullable_custom_url(
+        req.x_url.map(Some),
+        "xUrl",
+        validate_https_url,
+        &mut url_fields,
+    )
+    .flatten();
+    let linkedin_url = validate_nullable_custom_url(
+        req.linkedin_url.map(Some),
+        "linkedinUrl",
+        validate_https_url,
+        &mut url_fields,
+    )
+    .flatten();
+    let instagram_url = validate_nullable_custom_url(
+        req.instagram_url.map(Some),
+        "instagramUrl",
+        validate_https_url,
+        &mut url_fields,
+    )
+    .flatten();
+    let github_url = validate_nullable_custom_url(
+        req.github_url.map(Some),
+        "githubUrl",
+        validate_https_url,
+        &mut url_fields,
+    )
+    .flatten();
+    let discord_url = validate_nullable_custom_url(
+        req.discord_url.map(Some),
+        "discordUrl",
+        validate_https_url,
+        &mut url_fields,
+    )
+    .flatten();
+    let telegram_url = validate_nullable_custom_url(
+        req.telegram_url.map(Some),
+        "telegramUrl",
+        validate_https_url,
+        &mut url_fields,
+    )
+    .flatten();
+    if !url_fields.is_empty() {
+        return Err(AppError::ValidationFailed {
+            message: "Invalid social URL".to_string(),
+            fields: url_fields,
+        });
+    }
     let description = req
         .description
         .map(|d| d.trim().to_string())
@@ -64,6 +115,12 @@ pub async fn create_sponsor(
             logo_url: Set(logo_url),
             description: Set(description),
             website_url: Set(website_url),
+            x_url: Set(x_url),
+            linkedin_url: Set(linkedin_url),
+            instagram_url: Set(instagram_url),
+            github_url: Set(github_url),
+            discord_url: Set(discord_url),
+            telegram_url: Set(telegram_url),
             created_at: Set(now),
             created_by: Set(auth.user.id),
             updated_at: Set(now),
