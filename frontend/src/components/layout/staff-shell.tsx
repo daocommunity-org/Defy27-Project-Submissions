@@ -4,8 +4,15 @@ import { useState, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, usePathname } from "next/navigation";
-import { Loader2, LogOut, type LucideIcon } from "lucide-react";
+import { Loader2, LogOut, Menu, type LucideIcon } from "lucide-react";
 
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import "./staff.css";
 import { SignOutDialog } from "@/components/auth/sign-out-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -64,7 +71,7 @@ export function StaffShell({
       >
         <div className="space-y-2 border-b border-border pb-6">
           <Skeleton className="h-7 w-48 rounded-sm bg-card" />
-          <Skeleton className="h-4 w-72 rounded-sm bg-card" />
+          <Skeleton className="h-4 w-72 max-w-full rounded-sm bg-card" />
         </div>
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
@@ -129,70 +136,48 @@ export function StaffShell({
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   };
 
+  const openSignOut = () => {
+    logoutMutation.reset();
+    setConfirmSignOut(true);
+  };
+  const brand = (
+    <Link href={homeHref} className="inline-flex items-center gap-3">
+      <Image
+        src="/rectangle-logo.png"
+        alt="Defy ’27"
+        width={112}
+        height={24}
+        preload
+        className="h-auto w-28"
+      />
+      <span className="text-xs text-muted-foreground">{badgeLabel}</span>
+    </Link>
+  );
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="sticky top-0 hidden h-screen w-52 shrink-0 flex-col justify-between border-r border-sidebar-border bg-sidebar px-3 py-4 md:flex">
-        <div className="space-y-5">
-          <div className="flex items-center justify-between px-2">
+    <div className="staff" data-view={pathname.split("/")[2] || "overview"}>
+      <aside className="staff-sidebar">
+        <div className="px-2">{brand}</div>
+        <nav aria-label={navLabel} className="mt-10 space-y-1">
+          {navItems.map((item) => (
             <Link
-              href={homeHref}
-              className="flex items-center transition-opacity hover:opacity-85"
+              key={item.href}
+              href={item.href}
+              aria-current={isNavActive(item) ? "page" : undefined}
             >
-              <Image
-                src="/rectangle-logo.png"
-                alt="Defy '27"
-                width={93}
-                height={20}
-                preload
-                className="h-5 w-auto object-contain"
+              <item.icon
+                className="size-[1.125rem]"
+                strokeWidth={1.6}
+                aria-hidden="true"
               />
+              {item.label}
             </Link>
-            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              {badgeLabel}
-            </span>
-          </div>
-
-          <nav aria-label={navLabel} className="space-y-0.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = isNavActive(item);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex h-8 items-center justify-between rounded-sm px-2.5 text-[13px] transition-colors",
-                    active
-                      ? "bg-card font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-card/50 hover:text-foreground",
-                  )}
-                >
-                  <span className="flex items-center gap-2">
-                    <Icon
-                      className={cn(
-                        "size-4 shrink-0",
-                        active ? "text-foreground" : "text-muted-foreground",
-                      )}
-                      strokeWidth={1.5}
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </span>
-                  {active && (
-                    <span
-                      className="size-1.5 shrink-0 bg-primary"
-                      aria-hidden="true"
-                    />
-                  )}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="space-y-2 border-t border-sidebar-border pt-3">
-          <div className="flex items-center gap-2 px-1.5">
+          ))}
+        </nav>
+        <div className="mt-auto space-y-4 pt-10">
+          <Link
+            href={homeHref + "/profile"}
+            className="flex min-w-0 items-center gap-3 px-1"
+          >
             {safeAvatarUrl && failedAvatarUrl !== safeAvatarUrl ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
@@ -200,10 +185,10 @@ export function StaffShell({
                 alt={me.user.displayName}
                 referrerPolicy="no-referrer"
                 onError={() => setFailedAvatarUrl(safeAvatarUrl)}
-                className="size-7 shrink-0 rounded-sm border border-border object-cover"
+                className="size-9 shrink-0 rounded-full border border-border object-cover"
               />
             ) : (
-              <div className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-border bg-secondary font-mono text-[11px] font-medium text-primary">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-secondary font-mono text-xs font-medium text-primary">
                 {getInitials(me.user.displayName)}
               </div>
             )}
@@ -211,104 +196,61 @@ export function StaffShell({
               <p className="truncate text-xs font-medium text-foreground">
                 {me.user.displayName}
               </p>
-              <p className="truncate text-[11px] text-muted-foreground">
+              <p className="truncate text-xs text-muted-foreground">
                 {me.user.email}
               </p>
             </div>
-          </div>
-
-          <button
-            type="button"
+          </Link>
+          <Button
+            variant="ghost"
+            className="w-full justify-start text-muted-foreground"
             disabled={busy}
             aria-busy={busy}
-            onClick={() => {
-              logoutMutation.reset();
-              setConfirmSignOut(true);
-            }}
-            className="flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={openSignOut}
           >
             {busy ? (
-              <Loader2
-                className="size-4 shrink-0 animate-spin"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <Loader2 className="size-4 animate-spin" />
             ) : (
-              <LogOut
-                className="size-4 shrink-0"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
+              <LogOut className="size-4" />
             )}
-            <span>Sign out</span>
-          </button>
+            Sign out
+          </Button>
         </div>
       </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-border bg-background/95 md:hidden">
-          <div className="flex h-12 items-center justify-between px-4">
-            <Image
-              src="/rectangle-logo.png"
-              alt="Defy '27"
-              width={93}
-              height={20}
-              preload
-              className="h-5 w-auto object-contain"
-            />
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              aria-busy={busy}
-              onClick={() => {
-                logoutMutation.reset();
-                setConfirmSignOut(true);
-              }}
-              className="text-muted-foreground hover:text-foreground"
+      <div className="min-w-0">
+        <header className="staff-mobile">
+          {brand}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button variant="outline" size="icon" aria-label={navLabel} />
+              }
             >
-              {busy ? (
-                <Loader2
-                  className="size-4 animate-spin"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              ) : (
-                <LogOut
-                  className="size-4"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              )}
-              <span>Sign out</span>
-            </Button>
-          </div>
-          <nav
-            aria-label={`Mobile ${navLabel.toLowerCase()}`}
-            className="flex gap-1 overflow-x-auto border-t border-border px-3 py-2"
-          >
-            {navItems.map((item) => {
-              const active = isNavActive(item);
-              return (
-                <Link
+              <Menu />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="staff-menu w-60">
+              {navItems.map((item) => (
+                <DropdownMenuItem
                   key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "shrink-0 rounded-sm px-2.5 py-1 text-xs transition-colors",
-                    active
-                      ? "bg-card font-medium text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
+                  render={
+                    <Link
+                      href={item.href}
+                      aria-current={isNavActive(item) ? "page" : undefined}
+                    />
+                  }
                 >
+                  <item.icon />
                   {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+                </DropdownMenuItem>
+              ))}
+              <DropdownMenuItem disabled={busy} onClick={openSignOut}>
+                {busy ? <Loader2 className="animate-spin" /> : <LogOut />}Sign
+                out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </header>
-
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="staff-content">{children}</div>
       </div>
       <SignOutDialog
         open={confirmSignOut}

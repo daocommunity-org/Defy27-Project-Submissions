@@ -2,7 +2,7 @@ import type { ProjectAwardDto, ProjectTrackSummaryDto } from "./admin";
 import type { PaginationDto, PlatformRole } from "./common";
 import type { DeploymentDto, GalleryImageDto, TechStackDto } from "./projects";
 import type { PublicTeamMemberDto } from "./sponsor";
-import type { TrackPrizeDto } from "./tracks";
+import type { TrackPrizeDto, TrackResourceDto } from "./tracks";
 import type { SponsorSummaryDto } from "./users";
 
 export interface ShowcaseProjectSummaryDto {
@@ -55,6 +55,12 @@ export interface PublicSponsorDto {
   logoUrl: string | null;
   description: string | null;
   websiteUrl: string | null;
+  xUrl: string | null;
+  linkedinUrl: string | null;
+  instagramUrl: string | null;
+  githubUrl: string | null;
+  discordUrl: string | null;
+  telegramUrl: string | null;
 }
 
 export interface ListPublicSponsorsResponse {
@@ -66,6 +72,9 @@ export interface PublicSponsorTrackDto {
   id: string;
   name: string;
   description: string | null;
+  qualificationRequirements: string[];
+  extraPoints: string[];
+  resources: TrackResourceDto[];
   displayOrder: number;
   prizes: TrackPrizeDto[];
 }

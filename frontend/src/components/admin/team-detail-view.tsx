@@ -6,7 +6,7 @@ import { notFound, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, Trash2, UserRoundCheck } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -89,15 +89,19 @@ export function AdminTeamDetailView({
         title={team?.name ?? "Team detail"}
         description={
           canManage
-            ? "Full roster, invite code, and emergency admin controls"
-            : "Full roster and invite code"
+            ? "Review membership and manage team leadership."
+            : "View members and the team invite code."
         }
         actions={
           <Link
             href={`${basePath}/teams`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-foreground/40"
+            className={buttonVariants({ variant: "outline" })}
           >
-            <ArrowLeft className="size-4" strokeWidth={1.5} aria-hidden="true" />
+            <ArrowLeft
+              className="size-4"
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
             <span>Back to teams</span>
           </Link>
         }
@@ -106,8 +110,24 @@ export function AdminTeamDetailView({
       <main className="w-full space-y-8 px-6 py-8 sm:px-8">
         {teamQuery.isPending && (
           <div className="space-y-4" aria-busy="true" aria-label="Loading team">
-            <Skeleton className="h-24 w-full rounded-sm bg-card" />
-            <Skeleton className="h-48 w-full rounded-sm bg-card" />
+            <div className="staff-team-stats">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="space-y-3">
+                  <Skeleton className="h-4 w-24" />
+                  <Skeleton className="h-7 w-32" />
+                </div>
+              ))}
+            </div>
+            <Skeleton className="h-6 w-36" />
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="flex gap-3">
+                <Skeleton className="size-10" />
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-4 w-44" />
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -142,7 +162,7 @@ export function AdminTeamDetailView({
 
         {team && (
           <>
-            <section className="grid divide-y divide-border border-b border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <section className="staff-team-stats">
               <div className="pb-6 sm:pr-6">
                 <p className="text-xs text-muted-foreground">Invite code</p>
                 <p className="mt-1 font-mono text-2xl font-medium text-primary tabular-nums">
@@ -159,14 +179,14 @@ export function AdminTeamDetailView({
                 </p>
               </div>
               <div className="pt-6 sm:pl-6 sm:pt-0 sm:pb-6">
-                <p className="text-xs text-muted-foreground">Compliance</p>
+                <p className="text-xs text-muted-foreground">Team size</p>
                 <p
                   className={cn(
                     "mt-1 font-mono text-lg font-medium",
                     team.meetsMinSize ? "text-primary" : "text-warning",
                   )}
                 >
-                  {team.meetsMinSize ? "Valid size" : "Below minimum"}
+                  {team.meetsMinSize ? "Meets minimum" : "Below minimum"}
                 </p>
               </div>
             </section>
@@ -188,7 +208,7 @@ export function AdminTeamDetailView({
                             src={safeAvatar}
                             alt={member.displayName}
                             referrerPolicy="no-referrer"
-                            className="size-9 shrink-0 rounded-sm border border-border object-cover"
+                            className="size-10 shrink-0 rounded-full border border-border object-cover"
                           />
                         ) : (
                           <div className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-border bg-card font-mono text-xs font-medium text-primary">
@@ -206,7 +226,7 @@ export function AdminTeamDetailView({
                               </span>
                             )}
                           </div>
-                          <p className="truncate font-mono text-xs text-muted-foreground">
+                          <p className="text-sm text-muted-foreground">
                             {member.email}
                           </p>
                         </div>
@@ -244,7 +264,8 @@ export function AdminTeamDetailView({
                     Emergency disband
                   </h2>
                   <p className="text-xs text-muted-foreground">
-                    Permanently removes this team, its memberships, and its project regardless of event window
+                    Permanently removes this team, its memberships, and its
+                    project regardless of event window
                   </p>
                 </div>
                 <Button
@@ -256,7 +277,11 @@ export function AdminTeamDetailView({
                     setDisbandOpen(true);
                   }}
                 >
-                  <Trash2 className="size-4" strokeWidth={1.5} aria-hidden="true" />
+                  <Trash2
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
                   <span>Disband team</span>
                 </Button>
               </section>
@@ -269,122 +294,124 @@ export function AdminTeamDetailView({
         <>
           <Dialog
             open={transferTarget !== null}
-        onOpenChange={(open) => {
-          if (!open && !transferMutation.isPending) setTransferTarget(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <form onSubmit={submitTransfer} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>Force-transfer leadership?</DialogTitle>
-              <DialogDescription>
-                Make {transferTarget?.displayName} the leader of {team?.name}.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="transfer-reason">Reason</Label>
-              <Textarea
-                id="transfer-reason"
-                required
-                rows={2}
-                maxLength={500}
-                value={reason}
-                placeholder="Reason for emergency override"
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </div>
-            {transferMutation.error && (
-              <p role="alert" className="text-xs text-destructive">
-                {transferMutation.error.message}
-              </p>
-            )}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={transferMutation.isPending}
-                onClick={() => setTransferTarget(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={!reason.trim() || transferMutation.isPending}
-                aria-busy={transferMutation.isPending}
-              >
-                {transferMutation.isPending && (
-                  <Loader2
-                    className="size-4 animate-spin"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
+            onOpenChange={(open) => {
+              if (!open && !transferMutation.isPending) setTransferTarget(null);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <form onSubmit={submitTransfer} className="space-y-4">
+                <DialogHeader>
+                  <DialogTitle>Force-transfer leadership?</DialogTitle>
+                  <DialogDescription>
+                    Make {transferTarget?.displayName} the leader of{" "}
+                    {team?.name}.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-2">
+                  <Label htmlFor="transfer-reason">Reason</Label>
+                  <Textarea
+                    id="transfer-reason"
+                    required
+                    rows={2}
+                    maxLength={500}
+                    value={reason}
+                    placeholder="Reason for emergency override"
+                    onChange={(e) => setReason(e.target.value)}
                   />
+                </div>
+                {transferMutation.error && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {transferMutation.error.message}
+                  </p>
                 )}
-                <span>Confirm transfer</span>
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={transferMutation.isPending}
+                    onClick={() => setTransferTarget(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={!reason.trim() || transferMutation.isPending}
+                    aria-busy={transferMutation.isPending}
+                  >
+                    {transferMutation.isPending && (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>Confirm transfer</span>
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
 
-      <Dialog
-        open={disbandOpen}
-        onOpenChange={(open) => {
-          if (!open && !disbandMutation.isPending) setDisbandOpen(false);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <form onSubmit={submitDisband} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>Force-disband team?</DialogTitle>
-              <DialogDescription>
-                This permanently deletes {team?.name}, its memberships, and any associated project.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-2">
-              <Label htmlFor="disband-reason">Reason</Label>
-              <Textarea
-                id="disband-reason"
-                required
-                rows={2}
-                maxLength={500}
-                value={reason}
-                placeholder="Reason for force-disbanding"
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </div>
-            {disbandMutation.error && (
-              <p role="alert" className="text-xs text-destructive">
-                {disbandMutation.error.message}
-              </p>
-            )}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={disbandMutation.isPending}
-                onClick={() => setDisbandOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="destructive"
-                disabled={!reason.trim() || disbandMutation.isPending}
-                aria-busy={disbandMutation.isPending}
-              >
-                {disbandMutation.isPending && (
-                  <Loader2
-                    className="size-4 animate-spin"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
+          <Dialog
+            open={disbandOpen}
+            onOpenChange={(open) => {
+              if (!open && !disbandMutation.isPending) setDisbandOpen(false);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <form onSubmit={submitDisband} className="space-y-4">
+                <DialogHeader>
+                  <DialogTitle>Force-disband team?</DialogTitle>
+                  <DialogDescription>
+                    This permanently deletes {team?.name}, its memberships, and
+                    any associated project.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-2">
+                  <Label htmlFor="disband-reason">Reason</Label>
+                  <Textarea
+                    id="disband-reason"
+                    required
+                    rows={2}
+                    maxLength={500}
+                    value={reason}
+                    placeholder="Reason for force-disbanding"
+                    onChange={(e) => setReason(e.target.value)}
                   />
+                </div>
+                {disbandMutation.error && (
+                  <p role="alert" className="text-xs text-destructive">
+                    {disbandMutation.error.message}
+                  </p>
                 )}
-                <span>Disband team</span>
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={disbandMutation.isPending}
+                    onClick={() => setDisbandOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="destructive"
+                    disabled={!reason.trim() || disbandMutation.isPending}
+                    aria-busy={disbandMutation.isPending}
+                  >
+                    {disbandMutation.isPending && (
+                      <Loader2
+                        className="size-4 animate-spin"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>Disband team</span>
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </div>

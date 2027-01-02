@@ -1,146 +1,167 @@
 "use client";
-
-import { useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
-
-import { DirectorySkeleton } from "./directory-skeleton";
-import { PublicHeading } from "./public-heading";
+import { useState } from "react";
+import { PaginationBar } from "@/components/layout/pagination-bar";
 import { Button } from "@/components/ui/button";
-
-import { useTracks } from "@/hooks/queries/use-tracks";
+import { usePublicTracks } from "@/hooks/queries/use-tracks";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { TrackKind } from "@/types/api/tracks";
+import { DirectoryHeader } from "./directory-header";
+import { DirectorySkeleton } from "./directory-skeleton";
+import { DirectoryEmpty, DirectoryError } from "./directory-controls";
+import { SponsorMark } from "./sponsor-mark";
+import styles from "./directory.module.css";
 
-type KindFilter = "ALL" | TrackKind;
-
-const KIND_OPTIONS: { value: KindFilter; label: string }[] = [
-  { value: "ALL", label: "All" },
-  { value: "MAIN", label: "Main" },
-  { value: "SPONSOR", label: "Sponsor" },
-];
-
+const categories = [
+  ["ALL", "All tracks"],
+  ["MAIN", "Main"],
+  ["SPONSOR", "Sponsor"],
+] as const;
 export function PublicTracksView() {
-  const [kindFilter, setKindFilter] = useState<KindFilter>("ALL");
-  const tracksQuery = useTracks(kindFilter === "ALL" ? undefined : kindFilter);
+  const [kind, setKind] = useState<TrackKind | "ALL">("ALL");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const term = useDebouncedValue(search, 250).trim();
+  const query = usePublicTracks({
+    kind: kind === "ALL" ? undefined : kind,
+    q: term || undefined,
+    page,
+    limit: 24,
+  });
+  const pending = query.isPending || query.isPlaceholderData;
+  const total = query.data?.pagination.totalItems;
+  const tracks = query.data?.items;
+
+  function changeKind(next: TrackKind | "ALL") {
+    setKind(next);
+    setPage(1);
+  }
+
+  function changeSearch(value: string) {
+    setSearch(value);
+    setPage(1);
+  }
 
   return (
-    <div>
-      <PublicHeading
+    <main className={`public-width ${styles.page}`}>
+      <DirectoryHeader
+        kind="tracks"
         title="Tracks & prizes"
-        description="Explore main hackathon tracks and sponsor bounties"
-      />
-
-      <main className="public-width space-y-6 pt-9 pb-16">
+        count={pending ? undefined : (total ?? 0)}
+        search={search}
+        onSearch={changeSearch}
+      >
         <div
-          className="track-switch glass-surface w-fit"
+          className={`track-switch ${styles.filters}`}
           role="group"
           aria-label="Track category"
         >
-          {KIND_OPTIONS.map((option) => (
+          {categories.map(([value, label]) => (
             <Button
-              key={option.value}
+              key={value}
               type="button"
               variant="ghost"
               size="sm"
-              aria-pressed={kindFilter === option.value}
-              onClick={() => setKindFilter(option.value)}
+              aria-pressed={value === kind}
+              onClick={() => changeKind(value)}
             >
-              {option.label}
+              {label}
             </Button>
           ))}
         </div>
-
-        {tracksQuery.isPending && <DirectorySkeleton kind="tracks" />}
-
-        {!tracksQuery.isPending && tracksQuery.error && (
-          <div
-            role="alert"
-            className="flex flex-col gap-3 border-b border-destructive/60 pb-6 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <p className="text-sm text-destructive">
-              {tracksQuery.error.message}
-            </p>
-            <Button
-              variant="outline"
-              disabled={tracksQuery.isFetching}
-              aria-busy={tracksQuery.isFetching}
-              onClick={() => void tracksQuery.refetch()}
-            >
-              {tracksQuery.isFetching && (
-                <Loader2
-                  className="size-4 animate-spin"
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              )}
-              <span>Retry</span>
-            </Button>
-          </div>
-        )}
-
-        {tracksQuery.data && (
+      </DirectoryHeader>
+      {pending ? (
+        <DirectorySkeleton kind="tracks" />
+      ) : query.error ? (
+        <DirectoryError
+          busy={query.isFetching}
+          retry={() => void query.refetch()}
+        />
+      ) : (
+        tracks && query.data && (
           <>
-            {tracksQuery.data.items.length === 0 ? (
-              <div className="py-14 text-center text-sm text-muted-foreground">
-                {kindFilter === "ALL"
-                  ? "Tracks will appear here once announced"
-                  : "No tracks in this category yet"}
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {tracksQuery.data.items.map((track) => (
-                  <div
-                    key={track.id}
-                    className="glass-surface public-panel flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0 max-w-2xl space-y-3">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <h2 className="text-2xl tracking-tight text-foreground">
-                          <Link
-                            href={`/tracks/${encodeURIComponent(track.id)}`}
-                            className="transition-colors hover:text-primary"
-                          >
-                            {track.name}
-                          </Link>
-                        </h2>
-                        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">
-                          {track.kind === "MAIN" ? "Main" : "Sponsor"}
-                        </span>
-                        {track.sponsor && (
-                          <Link
-                            href={`/sponsors/${encodeURIComponent(track.sponsor.id)}`}
-                            className="text-sm text-primary hover:underline"
-                          >
-                            {track.sponsor.name}
-                          </Link>
+            {!tracks.length && (
+              <DirectoryEmpty
+                message={
+                  term
+                    ? "No tracks match your search"
+                    : kind === "ALL"
+                      ? "Tracks haven’t been announced yet"
+                      : "No tracks in this category yet"
+                }
+                reset={
+                  term || kind !== "ALL"
+                    ? () => {
+                        setSearch("");
+                        setKind("ALL");
+                        setPage(1);
+                      }
+                    : undefined
+                }
+              />
+            )}
+            {tracks.length > 0 && (
+              <div className={styles.results}>
+                {tracks.map((track) => (
+                  <article key={track.id} className={styles.entry}>
+                    <div className={styles.track}>
+                      <div className={styles.trackIdentity}>
+                        {track.sponsor ? (
+                          <SponsorMark sponsor={track.sponsor} />
+                        ) : (
+                          track.kind === "MAIN" && (
+                            <span
+                              aria-hidden
+                              className="size-12 shrink-0 bg-[url(/logo.png)] bg-contain bg-center bg-no-repeat sm:size-14"
+                            />
+                          )
                         )}
+                        <div className="min-w-0">
+                          <h2>
+                            <Link
+                              href={`/tracks/${encodeURIComponent(track.id)}`}
+                            >
+                              {track.name}
+                            </Link>
+                          </h2>
+                          <p className="mt-1 text-sm font-normal text-muted-foreground">
+                            {track.sponsor ? (
+                              <Link
+                                className="relative z-10 hover:text-primary"
+                                href={`/sponsors/${encodeURIComponent(track.sponsor.id)}`}
+                              >
+                                {track.sponsor.name}
+                              </Link>
+                            ) : track.kind === "MAIN" ? (
+                              "Main track"
+                            ) : (
+                              "Sponsor track"
+                            )}
+                          </p>
+                        </div>
                       </div>
-                      {track.description && (
-                        <p className="text-sm leading-relaxed text-muted-foreground">
-                          {track.description}
-                        </p>
+                      {track.prizes.length > 0 && (
+                        <span className="whitespace-nowrap text-sm font-normal text-muted-foreground tabular-nums">
+                          {track.prizes.length}{" "}
+                          {track.prizes.length === 1 ? "prize" : "prizes"}
+                        </span>
                       )}
                     </div>
-
-                    <div className="flex shrink-0 items-center justify-between gap-5 text-sm">
-                      <span className="font-mono text-muted-foreground tabular-nums">
-                        {track.prizes.length}{" "}
-                        {track.prizes.length === 1 ? "prize" : "prizes"}
-                      </span>
-                      <Link
-                        href={`/tracks/${encodeURIComponent(track.id)}`}
-                        className="public-action action-glass compact-action"
-                      >
-                        <span>View prizes</span>
-                      </Link>
-                    </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             )}
+            <PaginationBar
+              pagination={query.data.pagination}
+              disabled={query.isFetching}
+              onPageChange={(next) => {
+                setPage(next);
+                window.scrollTo(0, 0);
+              }}
+            />
           </>
-        )}
-      </main>
-    </div>
+        )
+      )}
+    </main>
   );
 }

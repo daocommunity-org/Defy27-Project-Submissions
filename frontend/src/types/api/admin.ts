@@ -7,7 +7,7 @@ import type {
   TechStackDto,
 } from "./projects";
 import type { TeamMemberDto } from "./teams";
-import type { TrackKind } from "./tracks";
+import type { TrackKind, TrackResourceDto } from "./tracks";
 
 export interface ReasonRequest {
   reason: string;
@@ -82,6 +82,12 @@ export interface SponsorDto {
   logoUrl: string | null;
   description: string | null;
   websiteUrl: string | null;
+  xUrl: string | null;
+  linkedinUrl: string | null;
+  instagramUrl: string | null;
+  githubUrl: string | null;
+  discordUrl: string | null;
+  telegramUrl: string | null;
   createdAt: string;
   createdBy: string;
   updatedAt: string;
@@ -98,6 +104,12 @@ export interface CreateSponsorRequest {
   logoUrl?: string;
   description?: string;
   websiteUrl?: string;
+  xUrl?: string;
+  linkedinUrl?: string;
+  instagramUrl?: string;
+  githubUrl?: string;
+  discordUrl?: string;
+  telegramUrl?: string;
 }
 
 export interface UpdateSponsorRequest {
@@ -105,6 +117,12 @@ export interface UpdateSponsorRequest {
   logoUrl?: string | null;
   description?: string | null;
   websiteUrl?: string | null;
+  xUrl?: string | null;
+  linkedinUrl?: string | null;
+  instagramUrl?: string | null;
+  githubUrl?: string | null;
+  discordUrl?: string | null;
+  telegramUrl?: string | null;
 }
 
 // ── Tracks & Prizes ───────────────────────────────────────────────────────
@@ -114,6 +132,9 @@ export interface CreateTrackRequest {
   kind: TrackKind;
   sponsorId?: string;
   description?: string;
+  qualificationRequirements?: string[];
+  extraPoints?: string[];
+  resources?: TrackResourceDto[];
   displayOrder?: number;
 }
 
@@ -122,6 +143,9 @@ export interface UpdateTrackRequest {
   kind?: TrackKind;
   sponsorId?: string | null;
   description?: string | null;
+  qualificationRequirements?: string[];
+  extraPoints?: string[];
+  resources?: TrackResourceDto[];
   displayOrder?: number;
 }
 

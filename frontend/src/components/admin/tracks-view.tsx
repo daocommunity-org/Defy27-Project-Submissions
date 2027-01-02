@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListLoading } from "./list-loading";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useCreateAdminTrack,
@@ -29,9 +29,32 @@ import {
 import { useAdminSponsors } from "@/hooks/queries/use-admin-sponsors";
 import { useTracks } from "@/hooks/queries/use-tracks";
 import { nullableTrim } from "@/lib/url";
-import { cn } from "@/lib/utils";
+
 import type { SponsorDto } from "@/types/api/admin";
-import type { TrackDto, TrackKind, TrackPrizeDto } from "@/types/api/tracks";
+import type {
+  TrackDto,
+  TrackKind,
+  TrackPrizeDto,
+  TrackResourceDto,
+} from "@/types/api/tracks";
+
+function linesToList(raw: string): string[] {
+  return raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function sameStringList(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
+}
+
+function sameResources(a: TrackResourceDto[], b: TrackResourceDto[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((item, i) => item.label === b[i].label && item.url === b[i].url)
+  );
+}
 
 function TrackModalForm({
   editing,
@@ -51,6 +74,15 @@ function TrackModalForm({
   const [kind, setKind] = useState<TrackKind>(editing?.kind ?? "MAIN");
   const [sponsorId, setSponsorId] = useState(editing?.sponsor?.id ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
+  const [qualificationText, setQualificationText] = useState(
+    (editing?.qualificationRequirements ?? []).join("\n"),
+  );
+  const [extraPointsText, setExtraPointsText] = useState(
+    (editing?.extraPoints ?? []).join("\n"),
+  );
+  const [resources, setResources] = useState<TrackResourceDto[]>(
+    editing?.resources ?? [],
+  );
   const [displayOrder, setDisplayOrder] = useState(
     String(editing?.displayOrder ?? 0),
   );
@@ -58,12 +90,23 @@ function TrackModalForm({
   const busy = createMutation.isPending || updateMutation.isPending;
   const activeError = createMutation.error ?? updateMutation.error;
   const parsedOrder = Number.parseInt(displayOrder, 10);
+  const parsedQualifications = linesToList(qualificationText);
+  const parsedExtraPoints = linesToList(extraPointsText);
+  const cleanedResources = resources
+    .map((item) => ({ label: item.label.trim(), url: item.url.trim() }))
+    .filter((item) => item.label.length > 0 || item.url.length > 0);
 
   const isDirty = editing
     ? name.trim() !== editing.name ||
       kind !== editing.kind ||
       (kind === "SPONSOR" ? sponsorId : "") !== (editing.sponsor?.id ?? "") ||
       nullableTrim(description) !== editing.description ||
+      !sameStringList(
+        parsedQualifications,
+        editing.qualificationRequirements,
+      ) ||
+      !sameStringList(parsedExtraPoints, editing.extraPoints) ||
+      !sameResources(cleanedResources, editing.resources) ||
       (Number.isFinite(parsedOrder) ? parsedOrder : 0) !== editing.displayOrder
     : name.trim().length > 0;
 
@@ -86,6 +129,9 @@ function TrackModalForm({
             kind,
             sponsorId: kind === "SPONSOR" ? sponsorId : null,
             description: nullableTrim(description),
+            qualificationRequirements: parsedQualifications,
+            extraPoints: parsedExtraPoints,
+            resources: cleanedResources,
             displayOrder: Number.isFinite(parsedOrder) ? parsedOrder : 0,
           },
         });
@@ -95,6 +141,15 @@ function TrackModalForm({
           kind,
           ...(kind === "SPONSOR" ? { sponsorId } : {}),
           ...(description.trim() ? { description: description.trim() } : {}),
+          ...(parsedQualifications.length > 0
+            ? { qualificationRequirements: parsedQualifications }
+            : {}),
+          ...(parsedExtraPoints.length > 0
+            ? { extraPoints: parsedExtraPoints }
+            : {}),
+          ...(cleanedResources.length > 0
+            ? { resources: cleanedResources }
+            : {}),
           displayOrder: Number.isFinite(parsedOrder) ? parsedOrder : 0,
         });
       }
@@ -181,15 +236,127 @@ function TrackModalForm({
       <div className="space-y-2">
         <Label htmlFor="track-desc">
           Description{" "}
-          <span className="font-normal text-muted-foreground">(optional)</span>
+          <span className="font-normal text-muted-foreground">
+            (optional, Markdown supported)
+          </span>
         </Label>
         <Textarea
           id="track-desc"
-          rows={3}
-          maxLength={2000}
+          rows={5}
+          maxLength={10000}
           value={description}
+          placeholder="Challenge overview and ideas to get builders started"
           onChange={(e) => setDescription(e.target.value)}
         />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="track-qualifications">
+          Qualification requirements{" "}
+          <span className="font-normal text-muted-foreground">
+            (optional, one per line, max 20)
+          </span>
+        </Label>
+        <Textarea
+          id="track-qualifications"
+          rows={4}
+          value={qualificationText}
+          placeholder="One requirement per line"
+          onChange={(e) => setQualificationText(e.target.value)}
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="track-extra-points">
+          Extra points{" "}
+          <span className="font-normal text-muted-foreground">
+            (optional, one per line, max 20)
+          </span>
+        </Label>
+        <Textarea
+          id="track-extra-points"
+          rows={3}
+          value={extraPointsText}
+          placeholder="Bonus criteria, one per line"
+          onChange={(e) => setExtraPointsText(e.target.value)}
+        />
+      </div>
+
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <Label>
+            Links &amp; resources{" "}
+            <span className="font-normal text-muted-foreground">
+              (optional, https://, max 20)
+            </span>
+          </Label>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy || resources.length >= 20}
+            onClick={() =>
+              setResources((prev) => [...prev, { label: "", url: "" }])
+            }
+          >
+            <Plus className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+            <span>Add link</span>
+          </Button>
+        </div>
+        {resources.length > 0 && (
+          <div className="space-y-2">
+            {resources.map((item, idx) => (
+              <div
+                key={idx}
+                className="grid gap-2 sm:grid-cols-[1fr_1.4fr_auto] sm:items-center"
+              >
+                <Input
+                  maxLength={120}
+                  value={item.label}
+                  aria-label={`Resource ${idx + 1} label`}
+                  placeholder="Docs / Discord"
+                  onChange={(e) =>
+                    setResources((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, label: e.target.value } : row,
+                      ),
+                    )
+                  }
+                />
+                <Input
+                  type="url"
+                  maxLength={2048}
+                  value={item.url}
+                  aria-label={`Resource ${idx + 1} URL`}
+                  placeholder="https://..."
+                  onChange={(e) =>
+                    setResources((prev) =>
+                      prev.map((row, i) =>
+                        i === idx ? { ...row, url: e.target.value } : row,
+                      ),
+                    )
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove resource ${idx + 1}`}
+                  onClick={() =>
+                    setResources((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2
+                    className="size-4"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {activeError && (
@@ -306,7 +473,9 @@ function PrizeModalForm({
       <DialogHeader>
         <DialogTitle>{editing ? "Edit prize" : "Add prize"}</DialogTitle>
         <DialogDescription>
-          {editing ? `Update prize under ${trackName}.` : `Add a prize tier under ${trackName}.`}
+          {editing
+            ? `Update prize under ${trackName}.`
+            : `Add a prize tier under ${trackName}.`}
         </DialogDescription>
       </DialogHeader>
 
@@ -450,7 +619,6 @@ export function AdminTracksView() {
           <Button
             type="button"
             onClick={() => setTrackModal({ open: true, editing: null })}
-            className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
           >
             <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Add track</span>
@@ -459,36 +627,32 @@ export function AdminTracksView() {
       />
 
       <main className="w-full space-y-6 px-6 py-8 sm:px-8">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter tracks by kind">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter tracks by kind"
+        >
           {(["ALL", "MAIN", "SPONSOR"] as const).map((tab) => {
             const active = kindFilter === tab;
             return (
-              <button
+              <Button
+                size="sm"
+                variant={active ? "secondary" : "ghost"}
                 key={tab}
                 type="button"
                 aria-pressed={active}
                 onClick={() => setKindFilter(tab)}
-                className={cn(
-                  "h-8 rounded-sm border px-3 text-xs transition-colors",
-                  active
-                    ? "border-primary bg-secondary/40 font-medium text-primary"
-                    : "border-border bg-card text-muted-foreground hover:text-foreground",
-                )}
+                className={active ? "text-primary" : "text-muted-foreground"}
               >
                 {tab === "ALL" ? "All" : tab === "MAIN" ? "Main" : "Sponsor"}
-              </button>
+              </Button>
             );
           })}
         </div>
 
-        {tracksQuery.isPending && (
-          <div className="space-y-4" aria-busy="true" aria-label="Loading tracks">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-28 w-full rounded-sm bg-card" />
-            ))}
-          </div>
+        {(tracksQuery.isPending || tracksQuery.isPlaceholderData) && (
+          <ListLoading label="Loading tracks" compact />
         )}
-
         {!tracksQuery.isPending && tracksQuery.error && (
           <div
             role="alert"
@@ -515,7 +679,7 @@ export function AdminTracksView() {
           </div>
         )}
 
-        {tracksQuery.data && (
+        {tracksQuery.data && !tracksQuery.isPlaceholderData && (
           <>
             {tracksQuery.data.items.length === 0 ? (
               <div className="border-t border-border py-12 text-center text-sm text-muted-foreground">
@@ -524,33 +688,55 @@ export function AdminTracksView() {
             ) : (
               <div className="divide-y divide-border border-y border-border">
                 {tracksQuery.data.items.map((track) => (
-                  <section key={track.id} className="space-y-4 py-6">
+                  <section
+                    key={track.id}
+                    className="staff-track space-y-5 py-7"
+                  >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2.5">
                           <h2 className="text-base font-medium text-foreground">
                             {track.name}
                           </h2>
-                          <span className="font-mono text-[11px] text-muted-foreground">
+                          <span className="text-sm text-muted-foreground">
                             {track.kind === "MAIN" ? "Main" : "Sponsor"}
                           </span>
                           {track.sponsor && (
-                            <span className="font-mono text-[11px] text-primary">
+                            <span className="text-sm text-primary">
                               {track.sponsor.name}
                             </span>
                           )}
-                          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-sm text-muted-foreground tabular-nums">
                             Order {track.displayOrder}
                           </span>
                         </div>
                         {track.description && (
-                          <p className="text-sm text-muted-foreground">
+                          <p className="line-clamp-2 text-sm text-muted-foreground">
                             {track.description}
+                          </p>
+                        )}
+                        {(track.qualificationRequirements.length > 0 ||
+                          track.extraPoints.length > 0 ||
+                          track.resources.length > 0) && (
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            {[
+                              track.qualificationRequirements.length > 0
+                                ? `${track.qualificationRequirements.length} requirements`
+                                : null,
+                              track.extraPoints.length > 0
+                                ? `${track.extraPoints.length} extra points`
+                                : null,
+                              track.resources.length > 0
+                                ? `${track.resources.length} links`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </p>
                         )}
                       </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           variant="outline"
@@ -602,7 +788,7 @@ export function AdminTracksView() {
                     </div>
 
                     {track.prizes.length > 0 && (
-                      <div className="border-t border-border/60 pl-4">
+                      <div className="space-y-1 pl-0 sm:pl-5">
                         {track.prizes.map((prize) => (
                           <div
                             key={prize.id}
@@ -613,7 +799,7 @@ export function AdminTracksView() {
                                 <span className="font-medium text-foreground">
                                   {prize.prizeName}
                                 </span>
-                                <span className="font-mono text-xs text-primary tabular-nums">
+                                <span className="font-mono text-sm text-primary tabular-nums">
                                   {prize.prize}
                                 </span>
                               </div>
@@ -672,10 +858,11 @@ export function AdminTracksView() {
       <Dialog
         open={trackModal.open}
         onOpenChange={(open) => {
-          if (!open && !modalBusy) setTrackModal({ open: false, editing: null });
+          if (!open && !modalBusy)
+            setTrackModal({ open: false, editing: null });
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
           <TrackModalForm
             key={trackModal.editing?.id ?? "new-track"}
             editing={trackModal.editing}

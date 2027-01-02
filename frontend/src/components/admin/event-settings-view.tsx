@@ -115,7 +115,9 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
             ...(Number.isFinite(maxSize) ? { maxTeamSize: maxSize } : {}),
           }
         : {
-            ...(form.name.trim() !== base.name ? { name: form.name.trim() } : {}),
+            ...(form.name.trim() !== base.name
+              ? { name: form.name.trim() }
+              : {}),
             ...(form.timezone.trim() !== base.timezone
               ? { timezone: form.timezone.trim() }
               : {}),
@@ -132,10 +134,12 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
             ...(form.showcaseReleaseAt !== base.showcaseReleaseAt && showcaseIso
               ? { showcaseReleaseAt: showcaseIso }
               : {}),
-            ...(form.minTeamSize !== base.minTeamSize && Number.isFinite(minSize)
+            ...(form.minTeamSize !== base.minTeamSize &&
+            Number.isFinite(minSize)
               ? { minTeamSize: minSize }
               : {}),
-            ...(form.maxTeamSize !== base.maxTeamSize && Number.isFinite(maxSize)
+            ...(form.maxTeamSize !== base.maxTeamSize &&
+            Number.isFinite(maxSize)
               ? { maxTeamSize: maxSize }
               : {}),
           };
@@ -151,79 +155,83 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form onSubmit={handleSubmit} className="staff-settings space-y-10">
       {!event && (
         <div className="border-b border-warning/60 pb-4 text-sm text-warning">
-          No event window is configured yet. Set start, deadline, and showcase release dates to open submissions.
+          No event window is configured yet. Set start, deadline, and showcase
+          release dates to open submissions.
         </div>
       )}
 
-      <section className="grid gap-6 sm:grid-cols-3">
-        <div className="space-y-2 sm:col-span-1">
-          <Label htmlFor="event-name">Event name</Label>
-          <Input
-            id="event-name"
-            required
-            maxLength={120}
-            value={form.name}
-            aria-invalid={Boolean(fieldError("name"))}
-            onChange={(e) => patch({ name: e.target.value })}
-          />
-          {fieldError("name") && (
-            <p role="alert" className="text-xs text-destructive">
-              {fieldError("name")}
-            </p>
-          )}
-        </div>
+      <section>
+        <h2>Event details</h2>
+        <div className="staff-fields">
+          <div className="space-y-2 sm:col-span-1">
+            <Label htmlFor="event-name">Event name</Label>
+            <Input
+              id="event-name"
+              required
+              maxLength={120}
+              value={form.name}
+              aria-invalid={Boolean(fieldError("name"))}
+              onChange={(e) => patch({ name: e.target.value })}
+            />
+            {fieldError("name") && (
+              <p role="alert" className="text-xs text-destructive">
+                {fieldError("name")}
+              </p>
+            )}
+          </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="event-timezone">Timezone</Label>
-          <Input
-            id="event-timezone"
-            required
-            maxLength={64}
-            value={form.timezone}
-            placeholder="Asia/Kolkata"
-            aria-invalid={Boolean(fieldError("timezone"))}
-            onChange={(e) => patch({ timezone: e.target.value })}
-          />
-          {fieldError("timezone") && (
-            <p role="alert" className="text-xs text-destructive">
-              {fieldError("timezone")}
-            </p>
-          )}
-        </div>
+          <div className="space-y-2">
+            <Label htmlFor="event-timezone">Timezone</Label>
+            <Input
+              id="event-timezone"
+              required
+              maxLength={64}
+              value={form.timezone}
+              placeholder="Asia/Kolkata"
+              aria-invalid={Boolean(fieldError("timezone"))}
+              onChange={(e) => patch({ timezone: e.target.value })}
+            />
+            {fieldError("timezone") && (
+              <p role="alert" className="text-xs text-destructive">
+                {fieldError("timezone")}
+              </p>
+            )}
+          </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="event-rules-version">Rules version</Label>
-          <Input
-            id="event-rules-version"
-            required
-            maxLength={40}
-            value={form.rulesVersion}
-            placeholder="1.0"
-            aria-invalid={Boolean(fieldError("rulesVersion"))}
-            onChange={(e) => patch({ rulesVersion: e.target.value })}
-          />
-          {fieldError("rulesVersion") && (
-            <p role="alert" className="text-xs text-destructive">
-              {fieldError("rulesVersion")}
-            </p>
-          )}
+          <div className="space-y-2">
+            <Label htmlFor="event-rules-version">Rules version</Label>
+            <Input
+              id="event-rules-version"
+              required
+              maxLength={40}
+              value={form.rulesVersion}
+              placeholder="1.0"
+              aria-invalid={Boolean(fieldError("rulesVersion"))}
+              onChange={(e) => patch({ rulesVersion: e.target.value })}
+            />
+            {fieldError("rulesVersion") && (
+              <p role="alert" className="text-xs text-destructive">
+                {fieldError("rulesVersion")}
+              </p>
+            )}
+          </div>
         </div>
       </section>
 
       <section className="space-y-4 border-t border-border pt-6">
         <div>
           <h2 className="text-sm font-medium text-foreground">
-            Schedule window
+            Submission schedule
           </h2>
           <p className="text-xs text-muted-foreground">
-            Times are entered in your browser&apos;s local timezone and saved as UTC
+            Enter times in your local time zone.
           </p>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-3">
+        <div className="staff-fields">
           <div className="space-y-2">
             <Label htmlFor="event-start-at">Submissions open</Label>
             <Input
@@ -284,7 +292,7 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
       </section>
 
       <section className="space-y-4 border-t border-border pt-6">
-        <h2 className="text-sm font-medium text-foreground">Team size limits</h2>
+        <h2 className="text-sm font-medium text-foreground">Team size</h2>
         <div className="grid max-w-md gap-6 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="event-min-size">Minimum members</Label>
@@ -329,26 +337,32 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
       </section>
 
       <section className="space-y-2 border-t border-border pt-6">
-        <div className="flex items-center justify-between">
-          <Label htmlFor="event-rules-md">Event rules</Label>
+        <div>
+          <h2>
+            <Label htmlFor="event-rules-md" className="text-[inherit]">
+              Event rules
+            </Label>
+          </h2>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {form.rulesMarkdown.length}/50000
           </span>
         </div>
-        <Textarea
-          id="event-rules-md"
-          rows={8}
-          maxLength={50000}
-          value={form.rulesMarkdown}
-          aria-invalid={Boolean(fieldError("rulesMarkdown"))}
-          placeholder="Outline eligibility, judging criteria, and submission requirements"
-          onChange={(e) => patch({ rulesMarkdown: e.target.value })}
-        />
-        {fieldError("rulesMarkdown") && (
-          <p role="alert" className="text-xs text-destructive">
-            {fieldError("rulesMarkdown")}
-          </p>
-        )}
+        <div>
+          <Textarea
+            id="event-rules-md"
+            rows={8}
+            maxLength={50000}
+            value={form.rulesMarkdown}
+            aria-invalid={Boolean(fieldError("rulesMarkdown"))}
+            placeholder="Outline eligibility, judging criteria, and submission requirements"
+            onChange={(e) => patch({ rulesMarkdown: e.target.value })}
+          />
+          {fieldError("rulesMarkdown") && (
+            <p role="alert" className="text-xs text-destructive">
+              {fieldError("rulesMarkdown")}
+            </p>
+          )}
+        </div>
       </section>
 
       {updateMutation.error && !confirmOpen && (
@@ -362,7 +376,6 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
           type="submit"
           disabled={!isDirty || updateMutation.isPending}
           aria-busy={updateMutation.isPending}
-          className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
         >
           {updateMutation.isPending && (
             <Loader2
@@ -392,7 +405,8 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
           <DialogHeader>
             <DialogTitle>Save event settings?</DialogTitle>
             <DialogDescription>
-              Schedule and team-size changes apply immediately to all participants and submissions.
+              Schedule and team-size changes apply immediately to all
+              participants and submissions.
             </DialogDescription>
           </DialogHeader>
           {updateMutation.error && (
@@ -448,12 +462,16 @@ export function AdminEventSettingsView() {
       <PageHeader
         index="02"
         title="Event settings"
-        description="Configure hackathon dates, team size bounds, showcase release, and rules"
+        description="Set the submission window, team requirements, and showcase date."
       />
 
       <main className="w-full px-6 py-8 sm:px-8">
         {eventQuery.isPending && (
-          <div className="space-y-6" aria-busy="true" aria-label="Loading event settings">
+          <div
+            className="space-y-6"
+            aria-busy="true"
+            aria-label="Loading event settings"
+          >
             <Skeleton className="h-12 w-full rounded-sm bg-card" />
             <Skeleton className="h-24 w-full rounded-sm bg-card" />
             <Skeleton className="h-48 w-full rounded-sm bg-card" />

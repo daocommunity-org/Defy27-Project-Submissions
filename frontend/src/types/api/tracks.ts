@@ -18,12 +18,20 @@ export interface TrackPrizeDto {
   displayOrder: number;
 }
 
+export interface TrackResourceDto {
+  label: string;
+  url: string;
+}
+
 export interface TrackDto {
   id: string;
   name: string;
   kind: TrackKind;
   sponsor?: TrackSponsorDto;
   description: string | null;
+  qualificationRequirements: string[];
+  extraPoints: string[];
+  resources: TrackResourceDto[];
   displayOrder: number;
   prizes: TrackPrizeDto[];
   createdAt: string;

@@ -6,6 +6,7 @@ import { Building2, ExternalLink, Loader2, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { ImageUploadField } from "@/components/projects/image-upload-field";
+import { SponsorSocialLinks } from "@/components/public/sponsor-social-links";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,13 +18,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MarkdownProse } from "@/components/ui/markdown-prose";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ListLoading } from "./list-loading";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useCreateAdminSponsor,
   useUpdateAdminSponsor,
 } from "@/hooks/mutations/use-admin-sponsor-mutations";
 import { useAdminSponsors } from "@/hooks/queries/use-admin-sponsors";
+import { stripMarkdown } from "@/lib/markdown";
 import { nullableTrim, safeExternalUrl } from "@/lib/url";
 import type { SponsorDto } from "@/types/api/admin";
 
@@ -49,12 +53,26 @@ function SponsorModalForm({
   const [logoUrl, setLogoUrl] = useState(editing?.logoUrl ?? "");
   const [websiteUrl, setWebsiteUrl] = useState(editing?.websiteUrl ?? "");
   const [description, setDescription] = useState(editing?.description ?? "");
+  const [xUrl, setXUrl] = useState(editing?.xUrl ?? "");
+  const [linkedinUrl, setLinkedinUrl] = useState(editing?.linkedinUrl ?? "");
+  const [instagramUrl, setInstagramUrl] = useState(
+    editing?.instagramUrl ?? "",
+  );
+  const [githubUrl, setGithubUrl] = useState(editing?.githubUrl ?? "");
+  const [discordUrl, setDiscordUrl] = useState(editing?.discordUrl ?? "");
+  const [telegramUrl, setTelegramUrl] = useState(editing?.telegramUrl ?? "");
 
   const isDirty = editing
     ? name.trim() !== editing.name ||
       nullableTrim(logoUrl) !== editing.logoUrl ||
       nullableTrim(websiteUrl) !== editing.websiteUrl ||
-      nullableTrim(description) !== editing.description
+      nullableTrim(description) !== editing.description ||
+      nullableTrim(xUrl) !== editing.xUrl ||
+      nullableTrim(linkedinUrl) !== editing.linkedinUrl ||
+      nullableTrim(instagramUrl) !== editing.instagramUrl ||
+      nullableTrim(githubUrl) !== editing.githubUrl ||
+      nullableTrim(discordUrl) !== editing.discordUrl ||
+      nullableTrim(telegramUrl) !== editing.telegramUrl
     : name.trim().length > 0;
 
   const activeError = createMutation.error ?? updateMutation.error;
@@ -76,6 +94,12 @@ function SponsorModalForm({
             logoUrl: nullableTrim(logoUrl),
             websiteUrl: nullableTrim(websiteUrl),
             description: nullableTrim(description),
+            xUrl: nullableTrim(xUrl),
+            linkedinUrl: nullableTrim(linkedinUrl),
+            instagramUrl: nullableTrim(instagramUrl),
+            githubUrl: nullableTrim(githubUrl),
+            discordUrl: nullableTrim(discordUrl),
+            telegramUrl: nullableTrim(telegramUrl),
           },
         });
       } else {
@@ -84,6 +108,12 @@ function SponsorModalForm({
           ...(logoUrl.trim() ? { logoUrl: logoUrl.trim() } : {}),
           ...(websiteUrl.trim() ? { websiteUrl: websiteUrl.trim() } : {}),
           ...(description.trim() ? { description: description.trim() } : {}),
+          ...(xUrl.trim() ? { xUrl: xUrl.trim() } : {}),
+          ...(linkedinUrl.trim() ? { linkedinUrl: linkedinUrl.trim() } : {}),
+          ...(instagramUrl.trim() ? { instagramUrl: instagramUrl.trim() } : {}),
+          ...(githubUrl.trim() ? { githubUrl: githubUrl.trim() } : {}),
+          ...(discordUrl.trim() ? { discordUrl: discordUrl.trim() } : {}),
+          ...(telegramUrl.trim() ? { telegramUrl: telegramUrl.trim() } : {}),
         });
       }
       onClose();
@@ -156,24 +186,130 @@ function SponsorModalForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="sponsor-description">
-          Description{" "}
-          <span className="font-normal text-muted-foreground">(optional)</span>
-        </Label>
-        <Textarea
-          id="sponsor-description"
-          rows={3}
-          maxLength={2000}
-          value={description}
-          aria-invalid={Boolean(fieldError("description"))}
-          placeholder="Brief overview of the sponsor organization"
-          onChange={(e) => setDescription(e.target.value)}
-        />
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="sponsor-description">
+            Description{" "}
+            <span className="font-normal text-muted-foreground">
+              (optional, Markdown)
+            </span>
+          </Label>
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+            {description.length}/2000
+          </span>
+        </div>
+        <Tabs defaultValue="write" className="w-full">
+          <TabsList>
+            <TabsTrigger value="write">Write</TabsTrigger>
+            <TabsTrigger value="preview">Preview</TabsTrigger>
+          </TabsList>
+          <TabsContent value="write" className="pt-2">
+            <Textarea
+              id="sponsor-description"
+              rows={6}
+              maxLength={2000}
+              value={description}
+              aria-invalid={Boolean(fieldError("description"))}
+              placeholder="Supports Markdown headings, bold text, links, and lists."
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </TabsContent>
+          <TabsContent
+            value="preview"
+            className="min-h-36 rounded-xl border border-border bg-card/60 p-4"
+          >
+            {description.trim() ? (
+              <MarkdownProse content={description} className="text-sm leading-6" />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Nothing to preview yet.
+              </p>
+            )}
+          </TabsContent>
+        </Tabs>
         {fieldError("description") && (
           <p role="alert" className="text-xs text-destructive">
             {fieldError("description")}
           </p>
         )}
+      </div>
+
+      <div className="space-y-3">
+        <p className="text-sm font-medium text-foreground">
+          Social &amp; community links{" "}
+          <span className="font-normal text-muted-foreground">
+            (optional, https://)
+          </span>
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {[
+            {
+              id: "sponsor-x-url",
+              path: "xUrl",
+              label: "X",
+              placeholder: "https://x.com/...",
+              value: xUrl,
+              onChange: setXUrl,
+            },
+            {
+              id: "sponsor-linkedin-url",
+              path: "linkedinUrl",
+              label: "LinkedIn",
+              placeholder: "https://linkedin.com/company/...",
+              value: linkedinUrl,
+              onChange: setLinkedinUrl,
+            },
+            {
+              id: "sponsor-instagram-url",
+              path: "instagramUrl",
+              label: "Instagram",
+              placeholder: "https://instagram.com/...",
+              value: instagramUrl,
+              onChange: setInstagramUrl,
+            },
+            {
+              id: "sponsor-github-url",
+              path: "githubUrl",
+              label: "GitHub",
+              placeholder: "https://github.com/...",
+              value: githubUrl,
+              onChange: setGithubUrl,
+            },
+            {
+              id: "sponsor-discord-url",
+              path: "discordUrl",
+              label: "Discord",
+              placeholder: "https://discord.gg/...",
+              value: discordUrl,
+              onChange: setDiscordUrl,
+            },
+            {
+              id: "sponsor-telegram-url",
+              path: "telegramUrl",
+              label: "Telegram",
+              placeholder: "https://t.me/...",
+              value: telegramUrl,
+              onChange: setTelegramUrl,
+            },
+          ].map((field) => (
+            <div key={field.id} className="space-y-1.5">
+              <Label htmlFor={field.id}>{field.label}</Label>
+              <Input
+                id={field.id}
+                type="url"
+                maxLength={2048}
+                value={field.value}
+                aria-invalid={Boolean(fieldError(field.path))}
+                placeholder={field.placeholder}
+                onChange={(e) => field.onChange(e.target.value)}
+              />
+              {fieldError(field.path) && (
+                <p role="alert" className="text-xs text-destructive">
+                  {fieldError(field.path)}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
 
       {activeError && (
@@ -214,7 +350,7 @@ function SponsorModal({ open, editing, onClose }: SponsorModalProps) {
         if (!next && !busy) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
         <SponsorModalForm
           key={editing?.id ?? "new-sponsor"}
           editing={editing}
@@ -241,6 +377,7 @@ export function AdminSponsorsView({
 
   const sponsorsQuery = useAdminSponsors({ q: search, page, limit: 25 });
 
+  const hasFilters = search.length > 0;
   return (
     <div>
       <PageHeader
@@ -249,7 +386,7 @@ export function AdminSponsorsView({
         description={
           isAdmin
             ? "Create and manage sponsor organizations"
-            : "Browse sponsor organizations for invite assignment"
+            : "Find an organization before inviting a sponsor."
         }
         actions={
           isAdmin ? (
@@ -259,7 +396,6 @@ export function AdminSponsorsView({
                 setEditing(null);
                 setModalOpen(true);
               }}
-              className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
             >
               <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Add sponsor</span>
@@ -268,8 +404,8 @@ export function AdminSponsorsView({
         }
       />
 
-      <main className="w-full space-y-6 px-6 py-8 sm:px-8">
-        <div className="flex flex-wrap items-center gap-3">
+      <main className="space-y-6">
+        <div className="staff-filters">
           <div className="relative w-full max-w-sm">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -278,6 +414,7 @@ export function AdminSponsorsView({
             />
             <Input
               value={search}
+              aria-label="Search sponsors"
               placeholder="Search sponsors"
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -286,16 +423,24 @@ export function AdminSponsorsView({
               className="pl-9"
             />
           </div>
+          {hasFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
 
-        {sponsorsQuery.isPending && (
-          <div className="space-y-3" aria-busy="true" aria-label="Loading sponsors">
-            {[0, 1, 2, 3].map((row) => (
-              <Skeleton key={row} className="h-16 w-full rounded-sm bg-card" />
-            ))}
-          </div>
+        {(sponsorsQuery.isPending || sponsorsQuery.isPlaceholderData) && (
+          <ListLoading label="Loading sponsors" compact />
         )}
-
         {!sponsorsQuery.isPending && sponsorsQuery.error && (
           <div
             role="alert"
@@ -322,11 +467,13 @@ export function AdminSponsorsView({
           </div>
         )}
 
-        {sponsorsQuery.data && (
+        {sponsorsQuery.data && !sponsorsQuery.isPlaceholderData && (
           <>
             {sponsorsQuery.data.items.length === 0 ? (
               <div className="border-t border-border py-12 text-center text-sm text-muted-foreground">
-                No sponsor organizations found
+                {hasFilters
+                  ? "No results match your filters"
+                  : "No sponsors yet"}
               </div>
             ) : (
               <div className="border-t border-border">
@@ -359,7 +506,7 @@ export function AdminSponsorsView({
                         )}
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-medium text-foreground">
+                            <p className="text-base font-medium text-foreground">
                               {sponsor.name}
                             </p>
                             {safeSite && (
@@ -378,11 +525,16 @@ export function AdminSponsorsView({
                               </a>
                             )}
                           </div>
-                          {sponsor.description && (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {sponsor.description}
-                            </p>
-                          )}
+                            {sponsor.description && (
+                              <p className="line-clamp-2 text-sm text-muted-foreground">
+                                {stripMarkdown(sponsor.description)}
+                              </p>
+                            )}
+                            <SponsorSocialLinks
+                              urls={sponsor}
+                              variant="inline"
+                              className="mt-1.5"
+                            />
                         </div>
                       </div>
 
