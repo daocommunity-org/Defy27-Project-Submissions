@@ -33,6 +33,7 @@ pub fn normalize_gallery_images(
         let trimmed_url = item.url.trim();
         let url = if let Some(prefix) = dev_media_prefix
             && trimmed_url.starts_with(prefix)
+            && trimmed_url.len() > prefix.len()
             && !trimmed_url
                 .chars()
                 .any(|c| c.is_control() || c.is_whitespace())

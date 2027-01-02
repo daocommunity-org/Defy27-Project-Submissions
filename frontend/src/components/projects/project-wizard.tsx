@@ -219,14 +219,14 @@ export function ProjectWizard({
     }
   };
 
-  const handleReloadAfterConflict = async () => {
+  const handleReloadAfterConflict = async (): Promise<boolean> => {
     setReloadError(null);
     const ok = await onReloadLatest();
     if (!ok) {
       setReloadError(
         "Unable to reload the latest version. Your unsaved edits are still here, please try again.",
       );
-      return;
+      return false;
     }
     setHasConflict(false);
     setDraftOverride(null);
@@ -234,6 +234,7 @@ export function ProjectWizard({
     setSavedNotice(false);
     updateMutation.reset();
     submitMutation.reset();
+    return true;
   };
 
   const handleConfirmSubmit = async () => {

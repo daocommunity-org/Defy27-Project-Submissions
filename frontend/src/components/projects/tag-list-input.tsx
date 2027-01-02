@@ -81,7 +81,10 @@ export function TagListInput({
     const pasted = e.clipboardData.getData("text");
     if (!pasted.includes(",")) return;
     e.preventDefault();
-    const combined = `${draft}${pasted}`;
+    const target = e.currentTarget;
+    const start = target.selectionStart ?? draft.length;
+    const end = target.selectionEnd ?? draft.length;
+    const combined = `${draft.slice(0, start)}${pasted}${draft.slice(end)}`;
     appendTags(combined.split(","));
   };
 

@@ -143,6 +143,7 @@ pub async fn update_my_project(
         let trimmed = raw.trim();
         if let Some(ref prefix) = dev_media_prefix
             && trimmed.starts_with(prefix.as_str())
+            && trimmed.len() > prefix.len()
             && !trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
             && trimmed.len() <= 2048
         {

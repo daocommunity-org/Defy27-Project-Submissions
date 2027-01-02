@@ -33,7 +33,7 @@ interface ReviewSubmitStepProps {
   submitError: string | null;
   hasConflict?: boolean;
   reloadError?: string | null;
-  onReloadLatest?: () => Promise<void>;
+  onReloadLatest?: () => Promise<boolean>;
   onJumpToStep: (step: ProjectStepId) => void;
   onSaveDraft: () => Promise<boolean>;
   onConfirmSubmit: () => Promise<Celebration | null>;
@@ -285,8 +285,8 @@ export function ReviewSubmitStep({
                     variant="outline"
                     size="sm"
                     onClick={async () => {
-                      await onReloadLatest();
-                      setConfirmOpen(false);
+                      const ok = await onReloadLatest();
+                      if (ok) setConfirmOpen(false);
                     }}
                   >
                     Reload latest
