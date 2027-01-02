@@ -808,6 +808,7 @@ export function AdminAccessView({
                     {accessQuery.data.items.map((entry) => {
                       const isRevoked = entry.revokedAt !== null;
                       const isBound = entry.userId !== null;
+                      const isDisabled = Boolean(entry.userDisabledAt);
                       const orgName = entry.sponsorId
                         ? (sponsorNameById.get(entry.sponsorId) ?? "Sponsor")
                         : "—";
@@ -845,7 +846,15 @@ export function AdminAccessView({
                             data-label="Account"
                             className="font-mono text-xs text-muted-foreground"
                           >
-                            {isBound ? "Signed in" : "Pending"}
+                            {isBound ? (
+                              <Badge
+                                variant={isDisabled ? "destructive" : "secondary"}
+                              >
+                                {isDisabled ? "Disabled" : "Signed in"}
+                              </Badge>
+                            ) : (
+                              "Pending"
+                            )}
                           </TableCell>
                           <TableCell data-label="Actions" className="text-right">
                             <DropdownMenu>
@@ -901,7 +910,7 @@ export function AdminAccessView({
                                   </DropdownMenuItem>
                                 )}
                                 {isBound && isAdmin && (
-                                  <>
+                                  isDisabled ? (
                                     <DropdownMenuItem
                                       onClick={() =>
                                         setRowAction({ kind: "enable", entry })
@@ -909,6 +918,7 @@ export function AdminAccessView({
                                     >
                                       Enable account
                                     </DropdownMenuItem>
+                                  ) : (
                                     <DropdownMenuItem
                                       variant="destructive"
                                       onClick={() =>
@@ -917,7 +927,7 @@ export function AdminAccessView({
                                     >
                                       Disable account
                                     </DropdownMenuItem>
-                                  </>
+                                  )
                                 )}
                               </DropdownMenuContent>
                             </DropdownMenu>{" "}

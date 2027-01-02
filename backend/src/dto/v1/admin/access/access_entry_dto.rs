@@ -21,6 +21,8 @@ pub struct AccessEntryDto {
     pub sponsor_id: Option<Uuid>,
     /// Bound user UUID (`None` until first Google sign-in).
     pub user_id: Option<Uuid>,
+    /// Disabled timestamp of the bound user account (`None` when enabled or unbound).
+    pub user_disabled_at: Option<DateTime<FixedOffset>>,
     /// Creation timestamp (UTC).
     pub created_at: DateTime<FixedOffset>,
     /// User UUID of the `ADMIN` or `OC` who added the entry.
@@ -41,6 +43,7 @@ impl From<allowlist::Model> for AccessEntryDto {
             role: model.role,
             sponsor_id: model.sponsor_id,
             user_id: model.user_id,
+            user_disabled_at: None,
             created_at: model.created_at,
             created_by: model.created_by,
             updated_at: model.updated_at,
