@@ -29,6 +29,26 @@ use crate::utils::validation::{
     validate_nullable_custom_url, validate_nullable_text,
 };
 
+fn collect_project_image_urls(project: &projects::Model) -> Vec<String> {
+    let mut urls = Vec::new();
+    if let Some(ref url) = project.logo_url {
+        urls.push(url.clone());
+    }
+    if let Some(ref url) = project.cover_image_url {
+        urls.push(url.clone());
+    }
+    if let Ok(gallery) =
+        serde_json::from_value::<Vec<serde_json::Value>>(project.gallery_images.clone())
+    {
+        for item in gallery {
+            if let Some(url) = item.get("url").and_then(|v| v.as_str()) {
+                urls.push(url.to_string());
+            }
+        }
+    }
+    urls
+}
+
 /// Partially updates the team's project inside the open event window with optimistic concurrency.
 ///
 /// Works on `DRAFT` (incomplete fields allowed) and `SUBMITTED` (rolls back if a required field
@@ -234,22 +254,7 @@ pub async fn update_my_project(
         .checked_add(1)
         .ok_or_else(|| AppError::Conflict("project revision exhausted".to_string()))?;
     let project_id = existing.id;
-    let mut old_media_urls: Vec<String> = Vec::new();
-    if let Some(ref url) = existing.logo_url {
-        old_media_urls.push(url.clone());
-    }
-    if let Some(ref url) = existing.cover_image_url {
-        old_media_urls.push(url.clone());
-    }
-    if let Ok(old_gallery) =
-        serde_json::from_value::<Vec<serde_json::Value>>(existing.gallery_images.clone())
-    {
-        for item in old_gallery {
-            if let Some(url) = item.get("url").and_then(|v| v.as_str()) {
-                old_media_urls.push(url.to_string());
-            }
-        }
-    }
+    let old_media_urls = collect_project_image_urls(&existing);
 
     let mut changed_fields: Vec<&'static str> = Vec::new();
     let mut active: projects::ActiveModel = existing.into();
@@ -391,22 +396,7 @@ pub async fn update_my_project(
     txn.commit().await?;
 
     if !old_media_urls.is_empty() {
-        let mut keep_owned: Vec<String> = Vec::new();
-        if let Some(ref url) = updated.logo_url {
-            keep_owned.push(url.clone());
-        }
-        if let Some(ref url) = updated.cover_image_url {
-            keep_owned.push(url.clone());
-        }
-        if let Ok(new_gallery) =
-            serde_json::from_value::<Vec<serde_json::Value>>(updated.gallery_images.clone())
-        {
-            for item in new_gallery {
-                if let Some(url) = item.get("url").and_then(|v| v.as_str()) {
-                    keep_owned.push(url.to_string());
-                }
-            }
-        }
+        let keep_owned = collect_project_image_urls(&updated);
         let keep_refs: Vec<Option<&str>> = keep_owned.iter().map(|s| Some(s.as_str())).collect();
         delete_unreferenced_urls(state, old_media_urls, &keep_refs).await;
     }

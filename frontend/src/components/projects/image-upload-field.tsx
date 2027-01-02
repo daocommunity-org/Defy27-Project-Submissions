@@ -52,22 +52,28 @@ export function ImageUploadField({
   const uploadMutation = useUploadImage();
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    file: File;
+    url: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!stagedFile) {
-      const frame = window.requestAnimationFrame(() => setObjectUrl(null));
-      return () => window.cancelAnimationFrame(frame);
+      return;
     }
     const url = URL.createObjectURL(stagedFile);
-    const frame = window.requestAnimationFrame(() => setObjectUrl(url));
+    const frame = window.requestAnimationFrame(() =>
+      setPreviewState({ file: stagedFile, url }),
+    );
     return () => {
       window.cancelAnimationFrame(frame);
       URL.revokeObjectURL(url);
     };
   }, [stagedFile]);
 
-  const safePreview = (stagedFile ? objectUrl : null) ?? safeExternalUrl(value);
+  const stagedPreview =
+    stagedFile && previewState?.file === stagedFile ? previewState.url : null;
+  const safePreview = stagedPreview ?? safeExternalUrl(value);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;

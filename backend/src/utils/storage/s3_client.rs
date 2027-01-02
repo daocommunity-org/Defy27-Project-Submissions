@@ -105,7 +105,11 @@ impl StorageClient {
             None => format!("{}/{}/", self.endpoint, self.bucket),
         };
         let key = url.strip_prefix(&prefix)?;
-        if key.is_empty() || validate_object_key(key).is_err() {
+        if key.is_empty()
+            || key.contains('?')
+            || key.contains('#')
+            || validate_object_key(key).is_err()
+        {
             return None;
         }
         Some(key)

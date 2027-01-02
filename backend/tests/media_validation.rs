@@ -8,6 +8,7 @@ use project_submission::config::AppEnv;
 use project_submission::errors::AppError;
 use project_submission::models::enums::PlatformRole;
 use project_submission::routes::create_router;
+use project_submission::services::common::storage::is_media_url_referenced;
 use project_submission::state::AppState;
 use project_submission::utils::storage::{
     MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, MediaKind, StorageClient,
@@ -314,6 +315,14 @@ fn storage_client_object_key_from_public_url_enforces_prefix_and_key_safety() {
         client.object_key_from_public_url("https://cdn.example.com/uploads/"),
         None
     );
+    assert_eq!(
+        client.object_key_from_public_url("https://cdn.example.com/uploads/images/abc.webp?v=1"),
+        None
+    );
+    assert_eq!(
+        client.object_key_from_public_url("https://cdn.example.com/uploads/images/abc.webp#frag"),
+        None
+    );
 
     // Without S3_PUBLIC_BASE_URL, falls back to endpoint/bucket prefix.
     cfg.s3_public_base_url.clear();
@@ -328,4 +337,32 @@ fn storage_client_object_key_from_public_url_enforces_prefix_and_key_safety() {
             .object_key_from_public_url("http://127.0.0.1:9000/other-bucket/images/abc.webp"),
         None
     );
+}
+
+#[tokio::test]
+async fn is_media_url_referenced_detects_cross_user_avatar_references() {
+    use project_submission::models::users;
+    use sea_orm::{ActiveModelTrait, EntityTrait, Set};
+
+    let (db, _) = common::setup_test_db().await;
+    let fx = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let url = format!(
+        "https://cdn.example.com/uploads/images/{}.webp",
+        fx.session.user_id
+    );
+
+    assert!(!is_media_url_referenced(&db, &url).await.unwrap());
+
+    let user = users::Entity::find_by_id(fx.session.user_id)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut active: users::ActiveModel = user.into();
+    active.avatar_url = Set(Some(url.clone()));
+    active.update(&db).await.unwrap();
+
+    assert!(is_media_url_referenced(&db, &url).await.unwrap());
+
+    fx.cleanup(&db).await;
 }
