@@ -13,6 +13,7 @@ use crate::models::sponsors;
 use crate::repositories::sponsors as sponsors_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
+use crate::services::common::storage::delete_unreferenced_urls;
 use crate::state::AppState;
 use crate::utils::db::is_unique_violation;
 use crate::utils::validation::{
@@ -144,6 +145,7 @@ pub async fn update_sponsor(
         .await?
         .ok_or_else(|| AppError::NotFound("sponsor organization not found".to_string()))?;
 
+    let old_logo_url = existing.logo_url.clone();
     let mut active: sponsors::ActiveModel = existing.clone().into();
     let mut changed_fields: Vec<&'static str> = Vec::new();
 
@@ -230,5 +232,10 @@ pub async fn update_sponsor(
     .await?;
 
     txn.commit().await?;
+
+    if let Some(old_url) = old_logo_url {
+        delete_unreferenced_urls(state, vec![old_url], &[updated.logo_url.as_deref()]).await;
+    }
+
     Ok(SponsorDto::from(updated))
 }

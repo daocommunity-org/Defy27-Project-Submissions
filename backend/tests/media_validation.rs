@@ -8,14 +8,16 @@ use project_submission::config::AppEnv;
 use project_submission::errors::AppError;
 use project_submission::models::enums::PlatformRole;
 use project_submission::routes::create_router;
+use project_submission::services::common::storage::is_media_url_referenced;
 use project_submission::state::AppState;
 use project_submission::utils::storage::{
-    MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, MediaKind, sniff_and_validate_media,
+    MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, MediaKind, StorageClient,
+    sniff_and_validate_media,
 };
 
-// Minimal valid structural headers (PNG w/ IHDR, JPEG w/ marker, WebP w/ VP8 , MP4 w/ ftyp box, WebM w/ DocType).
+// Minimal valid structural headers (PNG w/ IHDR, JPEG w/ marker & EOI, WebP w/ VP8 , MP4 w/ ftyp box, WebM w/ DocType).
 const VALID_PNG: &[u8] = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01";
-const VALID_JPEG: &[u8] = b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01";
+const VALID_JPEG: &[u8] = b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\xFF\xD9";
 const VALID_WEBP: &[u8] = b"RIFF\x12\x00\x00\x00WEBPVP8 \x06\x00\x00\x00\x00\x00\x00\x00\x00\x00";
 const VALID_MP4: &[u8] = b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2";
 const VALID_WEBM: &[u8] = b"\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\x82\x84webm";
@@ -73,6 +75,8 @@ fn sniff_media_rejects_empty_spoofed_truncated_mismatched_and_oversized_files() 
         b"MZ\x90\x00".as_slice(),
         b"\x89PNG\r\n\x1a\n".as_slice(), // truncated PNG (missing IHDR)
         b"\xFF\xD8\xFF".as_slice(),      // truncated JPEG (missing marker byte)
+        b"\xFF\xD8\xFF\xE0".as_slice(),  // truncated 4-byte JPEG (too short & missing EOI)
+        b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\x02\x03".as_slice(), // JPEG missing trailing FF D9 EOI
         b"RIFF\x24\x00\x00\x00WEBP".as_slice(), // truncated WebP (missing VP8 chunk)
     ] {
         assert!(matches!(
@@ -277,6 +281,88 @@ async fn media_endpoints_reject_duplicate_extra_and_missing_multipart_fields() {
         let (status, _, _) = common::send(app.clone(), req).await;
         assert_eq!(status, expected_status);
     }
+
+    fx.cleanup(&db).await;
+}
+
+#[test]
+fn storage_client_object_key_from_public_url_enforces_prefix_and_key_safety() {
+    let mut cfg = common::test_config_with_env(AppEnv::Production);
+    cfg.s3_endpoint = "http://127.0.0.1:9000".to_string();
+    cfg.s3_bucket = "defy27-media".to_string();
+    cfg.s3_access_key_id = "test-key".to_string();
+    cfg.s3_secret_access_key = "test-secret".to_string();
+    cfg.s3_public_base_url = "https://cdn.example.com/uploads".to_string();
+    let client = StorageClient::from_config(&cfg).expect("storage configured");
+
+    assert_eq!(
+        client.object_key_from_public_url("https://cdn.example.com/uploads/images/abc.webp"),
+        Some("images/abc.webp")
+    );
+    assert_eq!(
+        client.object_key_from_public_url("https://cdn.example.com/uploads-evil/images/abc.webp"),
+        None
+    );
+    assert_eq!(
+        client.object_key_from_public_url("https://other.example.com/uploads/images/abc.webp"),
+        None
+    );
+    assert_eq!(
+        client.object_key_from_public_url("https://cdn.example.com/uploads/../secret.webp"),
+        None
+    );
+    assert_eq!(
+        client.object_key_from_public_url("https://cdn.example.com/uploads/"),
+        None
+    );
+    assert_eq!(
+        client.object_key_from_public_url("https://cdn.example.com/uploads/images/abc.webp?v=1"),
+        None
+    );
+    assert_eq!(
+        client.object_key_from_public_url("https://cdn.example.com/uploads/images/abc.webp#frag"),
+        None
+    );
+
+    // Without S3_PUBLIC_BASE_URL, falls back to endpoint/bucket prefix.
+    cfg.s3_public_base_url.clear();
+    let fallback_client = StorageClient::from_config(&cfg).expect("storage configured");
+    assert_eq!(
+        fallback_client
+            .object_key_from_public_url("http://127.0.0.1:9000/defy27-media/images/abc.webp"),
+        Some("images/abc.webp")
+    );
+    assert_eq!(
+        fallback_client
+            .object_key_from_public_url("http://127.0.0.1:9000/other-bucket/images/abc.webp"),
+        None
+    );
+}
+
+#[tokio::test]
+async fn is_media_url_referenced_detects_cross_user_avatar_references() {
+    use project_submission::models::users;
+    use sea_orm::{ActiveModelTrait, EntityTrait, Set};
+
+    let (db, _) = common::setup_test_db().await;
+    let fx = common::TestUserSession::create(&db, PlatformRole::Participant).await;
+    let url = format!(
+        "https://cdn.example.com/uploads/images/{}.webp",
+        fx.session.user_id
+    );
+
+    assert!(!is_media_url_referenced(&db, &url).await.unwrap());
+
+    let user = users::Entity::find_by_id(fx.session.user_id)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut active: users::ActiveModel = user.into();
+    active.avatar_url = Set(Some(url.clone()));
+    active.update(&db).await.unwrap();
+
+    assert!(is_media_url_referenced(&db, &url).await.unwrap());
 
     fx.cleanup(&db).await;
 }

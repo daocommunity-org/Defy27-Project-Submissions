@@ -14,11 +14,12 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useUploadImage } from "@/hooks/mutations/use-upload-image";
+import {
+  isAllowedImageFile,
+  MAX_RAW_IMAGE_BYTES,
+} from "@/lib/media/convert-to-webp";
 import { safeExternalUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
-
-const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 interface ImageUploadFieldProps {
   id: string;
@@ -51,30 +52,39 @@ export function ImageUploadField({
   const uploadMutation = useUploadImage();
   const [localError, setLocalError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    file: File;
+    url: string;
+  } | null>(null);
 
   useEffect(() => {
-    if (!stagedFile) return;
+    if (!stagedFile) {
+      return;
+    }
     const url = URL.createObjectURL(stagedFile);
-    const frame = window.requestAnimationFrame(() => setObjectUrl(url));
+    const frame = window.requestAnimationFrame(() =>
+      setPreviewState({ file: stagedFile, url }),
+    );
     return () => {
       window.cancelAnimationFrame(frame);
       URL.revokeObjectURL(url);
     };
   }, [stagedFile]);
 
-  const safePreview = (stagedFile ? objectUrl : null) ?? safeExternalUrl(value);
+  const stagedPreview =
+    stagedFile && previewState?.file === stagedFile ? previewState.url : null;
+  const safePreview = stagedPreview ?? safeExternalUrl(value);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     setLocalError(null);
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    if (!isAllowedImageFile(file)) {
       setLocalError("Only PNG, JPEG, or WebP images are supported");
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setLocalError("Image must be 5 MB or smaller");
+    if (file.size > MAX_RAW_IMAGE_BYTES) {
+      setLocalError("Image must be 20 MB or smaller before compression");
       if (inputRef.current) inputRef.current.value = "";
       return;
     }
@@ -194,8 +204,8 @@ export function ImageUploadField({
 
           <p className="text-xs text-muted-foreground">
             {hint
-              ? `${hint} · PNG, JPEG, or WebP · Max 5 MB`
-              : "PNG, JPEG, or WebP · Max 5 MB"}
+              ? `${hint} · PNG, JPEG, or WebP · Max 5 MB after compression`
+              : "PNG, JPEG, or WebP · Max 5 MB after compression"}
           </p>
         </div>
       </div>
