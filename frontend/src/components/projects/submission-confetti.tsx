@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
+const durationMs = 3500;
 const colors = [
   "bg-primary",
   "bg-info",
@@ -21,6 +22,7 @@ export function SubmissionConfetti() {
     const animations = Array.from(layer.current.children, (piece) => {
       const drift = Math.random() * 24 - 12;
       const turns = Math.random() * 3 + 2;
+      const delay = Math.random() * 500;
       return piece.animate(
         [
           { transform: "translateY(-3vh) rotate(0turn)" },
@@ -29,8 +31,8 @@ export function SubmissionConfetti() {
           },
         ],
         {
-          delay: Math.random() * 850,
-          duration: 1900 + Math.random() * 1400,
+          delay,
+          duration: durationMs - delay,
           easing: "ease-in",
         },
       );

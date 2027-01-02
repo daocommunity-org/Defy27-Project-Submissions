@@ -195,13 +195,10 @@ export function ProjectWizard({
       setDraftOverride(null);
       setRevisionOverride(null);
       setSavedNotice(false);
-      const track = mainTracks.find((item) => item.id === submitted.mainTrackId);
       return {
         name: submitted.name ?? "your project",
         share: submissionShare(
           submitted,
-          team.name,
-          track?.name,
           stripMarkdown((submitted.description ?? "").replace(/^#{1,6}\s+.*$/gm, "")),
         ),
       };

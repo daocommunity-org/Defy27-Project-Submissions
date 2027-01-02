@@ -23,9 +23,9 @@
 
 Run `node --test tests/submission-share.mjs` with Node 24 from the frontend.
 
-1. Submit a complete project. Check the project name, confetti and both drafts.
+1. Submit a complete project. Check the project name, 3.5 seconds of confetti and the X draft.
 2. Close and resubmit twice. Confirm each time and check that the effect replays.
 3. Save, refresh, or simulate a rejected request. No celebration should appear.
-4. Check reduced motion, narrow screens and the LinkedIn copy fallback.
+4. Check reduced motion, narrow screens and a single full-width Post on X action.
 5. Check a description starting with a Markdown heading and a link. Verify the
-   dialog and drafts use plain text. Expand the LinkedIn preview and copy it.
+   dialog and X draft use plain text.

@@ -5,18 +5,12 @@ type ShareProject = Pick<
   "name" | "tagline" | "liveDemoUrl" | "sourceCodeUrl"
 >;
 
-export function submissionShare(
-  project: ShareProject,
-  team: string,
-  track?: string,
-  plainDescription = "",
-) {
+export function submissionShare(project: ShareProject, plainDescription = "") {
   const name = project.name?.trim() || "our project";
   const tagline = project.tagline?.trim();
   const demo = project.liveDemoUrl;
   const source = project.sourceCodeUrl;
   const link = demo || source;
-  const organizer = "https://www.linkedin.com/company/daovitcc/posts/";
 
   const canSegment = typeof Intl.Segmenter === "function";
   const firstSentence =
@@ -58,34 +52,10 @@ export function submissionShare(
   }
   if (link) tweet += "\n\n" + link;
 
-  const event = track ? `the ${track} track at Defy ’27` : "Defy ’27";
-  const details = [
-    `My team, ${team}, built ${name} for ${event}.`,
-    subtitle,
-    description,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  const credit = `Thanks to DAO Community for hosting Defy ’27.\n${organizer}`;
-  let body = details;
-  for (const line of [
-    demo && `Try it: ${demo}`,
-    source && `Source code: ${source}`,
-  ]) {
-    if (line && body.length + line.length + credit.length + 4 <= 3000) {
-      body += "\n\n" + line;
-    }
-  }
-  const post = body + "\n\n" + credit;
-
   return {
     description,
     x:
       "https://twitter.com/intent/tweet?" +
       new URLSearchParams({ text: tweet }),
-    linkedin:
-      "https://www.linkedin.com/feed/?" +
-      new URLSearchParams({ shareActive: "true", text: post }),
-    post,
   };
 }

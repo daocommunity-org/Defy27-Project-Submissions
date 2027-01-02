@@ -10,37 +10,24 @@ const project = {
   sponsorApplications: [{ feedbackComment: "private feedback" }],
 };
 
-test("composers include public details and organizer attribution", () => {
-  const { x, linkedin, post } = submissionShare(project, "Builders", "Tools");
-  for (const url of [x, linkedin]) {
-    const text = new URL(url).searchParams.get("text");
-    assert.ok(text.includes(project.name));
-    assert.ok(text.includes(project.tagline));
-    assert.ok(text.includes(project.liveDemoUrl));
-    assert.ok(!text.includes("private feedback"));
-  }
-  assert.ok(new URL(x).searchParams.get("text").includes("@defy_2027"));
-  assert.equal(new URL(linkedin).searchParams.get("text"), post);
-  for (const field of [
-    "Builders",
-    "Tools",
-    "DAO Community",
-    "https://www.linkedin.com/company/daovitcc/posts/",
-    project.sourceCodeUrl,
-  ])
-    assert.ok(post.includes(field));
+test("only X is offered with public details and organizer attribution", () => {
+  const share = submissionShare(project);
+  assert.deepEqual(Object.keys(share).sort(), ["description", "x"]);
+  const text = new URL(share.x).searchParams.get("text");
+  assert.ok(text.includes(project.name));
+  assert.ok(text.includes(project.tagline));
+  assert.ok(text.includes(project.liveDemoUrl));
+  assert.ok(text.includes("@defy_2027"));
+  assert.ok(!text.includes("private feedback"));
 });
 
 test("long Unicode content keeps attribution and falls back to the source", () => {
-  const { x } = submissionShare(
-    {
-      ...project,
-      liveDemoUrl: null,
-      name: "界".repeat(80),
-      tagline: "🚀".repeat(200),
-    },
-    "Builders",
-  );
+  const { x } = submissionShare({
+    ...project,
+    liveDemoUrl: null,
+    name: "界".repeat(80),
+    tagline: "🚀".repeat(200),
+  });
   const text = new URL(x).searchParams.get("text");
   assert.ok(text.includes("@defy_2027"));
   assert.ok(text.includes(project.sourceCodeUrl));
@@ -52,41 +39,22 @@ test("long Unicode content keeps attribution and falls back to the source", () =
   assert.ok(!text.includes("�"));
 });
 
-test("LinkedIn keeps complete links and the organizer when both URLs are long", () => {
-  const liveDemoUrl = "https://demo.example/".padEnd(2048, "a");
-  const sourceCodeUrl = "https://github.com/example/".padEnd(2048, "b");
-  const { post, linkedin } = submissionShare(
-    { ...project, liveDemoUrl, sourceCodeUrl },
-    "Builders",
-    "Tools",
-  );
-  assert.ok(post.length <= 3000);
-  assert.ok(post.includes(liveDemoUrl));
-  assert.ok(!post.includes("Source code"));
-  assert.ok(post.endsWith("https://www.linkedin.com/company/daovitcc/posts/"));
-  assert.equal(new URL(linkedin).searchParams.get("text"), post);
-});
-
-test("the short description appears in the dialog and both drafts", () => {
+test("the short description appears in the dialog and the X draft", () => {
   const description = "Compare swap fees across chains before you sign.";
-  const share = submissionShare(
-    project,
-    "Builders",
-    "Tools",
-    description + " More details follow.",
-  );
+  const share = submissionShare(project, description + " More details follow.");
   assert.equal(share.description, description);
-  for (const url of [share.x, share.linkedin]) {
-    const text = new URL(url).searchParams.get("text");
-    assert.ok(text.includes(description));
-    assert.ok(!text.includes("More details"));
-  }
+  const text = new URL(share.x).searchParams.get("text");
+  assert.ok(text.includes(description));
+  assert.ok(!text.includes("More details"));
 });
 
 test("the tagline stands in for an empty description without repetition", () => {
-  const share = submissionShare(project, "Builders", "Tools", "");
+  const share = submissionShare(project, "");
   assert.equal(share.description, project.tagline);
-  assert.equal(share.post.split(project.tagline).length, 2);
+  assert.equal(
+    new URL(share.x).searchParams.get("text").split(project.tagline).length,
+    2,
+  );
 });
 
 test("sharing still works without browser sentence segmentation", () => {
@@ -95,8 +63,6 @@ test("sharing still works without browser sentence segmentation", () => {
     Intl.Segmenter = undefined;
     const { description, x } = submissionShare(
       { ...project, tagline: "🚀".repeat(140) },
-      "Builders",
-      "Tools",
       "A short introduction.",
     );
     assert.equal(description, "🚀".repeat(140));
