@@ -12,8 +12,8 @@ use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::v1::projects::{
     apply_submitted_snapshot, collect_submission_readiness_errors, load_awards_by_project_ids,
-    load_enriched_sponsor_apps_by_project_ids, load_track_summaries_by_ids,
-    overlay_snapshot_sponsor_apps,
+    load_enriched_sponsor_apps_by_project_ids, load_snapshot_enriched_sponsor_apps,
+    load_track_summaries_by_ids, parse_submitted_snapshot,
 };
 use crate::services::v1::teams::map_team_members;
 use crate::state::AppState;
@@ -49,22 +49,27 @@ pub async fn get_admin_project_with_conn<C: ConnectionTrait>(
     };
 
     let raw_apps = projects_repo::list_sponsor_apps_by_project_ids(db, &[project.id], None).await?;
-    let missing_fields: Vec<String> = collect_submission_readiness_errors(&project, &raw_apps)
-        .into_iter()
-        .map(|e| e.path)
-        .collect();
+    let missing_fields: Vec<String> = if parse_submitted_snapshot(&project).is_some() {
+        Vec::new()
+    } else {
+        collect_submission_readiness_errors(&project, &raw_apps)
+            .into_iter()
+            .map(|e| e.path)
+            .collect()
+    };
     let completion = ProjectCompletionDto {
         ready_to_submit: missing_fields.is_empty(),
         missing_fields,
     };
 
-    let sponsor_applications = overlay_snapshot_sponsor_apps(
-        &project,
-        load_enriched_sponsor_apps_by_project_ids(db, &[project.id], None)
+    let sponsor_applications = match load_snapshot_enriched_sponsor_apps(db, &project, None).await?
+    {
+        Some(apps) => apps,
+        None => load_enriched_sponsor_apps_by_project_ids(db, &[project.id], None)
             .await?
             .remove(&project.id)
             .unwrap_or_default(),
-    );
+    };
 
     let awards = load_awards_by_project_ids(db, &[project.id])
         .await?

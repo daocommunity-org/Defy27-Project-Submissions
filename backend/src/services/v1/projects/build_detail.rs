@@ -26,7 +26,11 @@ pub fn build_project_detail(
     let submitted_revision = submitted_snapshot_revision(&project);
     let has_unpublished_changes =
         submitted_revision.is_some_and(|snap_rev| project.revision > snap_rev);
-    let submitted_snapshot = project.submitted_snapshot.clone();
+    let submitted_snapshot = if submitted_revision.is_some() {
+        project.submitted_snapshot.clone()
+    } else {
+        None
+    };
 
     let gallery_images: Vec<GalleryImageDto> =
         serde_json::from_value(project.gallery_images).unwrap_or_default();

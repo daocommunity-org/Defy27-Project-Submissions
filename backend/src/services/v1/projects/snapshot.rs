@@ -2,13 +2,16 @@
 
 use std::collections::HashMap;
 
+use sea_orm::ConnectionTrait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 use uuid::Uuid;
 
 use crate::dto::v1::projects::{EnrichedSponsorApplicationDto, SponsorApplicationDto};
+use crate::errors::AppResult;
 use crate::models::enums::ProjectStatus;
-use crate::models::{project_sponsor_applications, projects};
+use crate::models::{project_sponsor_applications, projects, sponsors, tracks};
+use crate::repositories::tracks as tracks_repo;
 
 /// Serializable snapshot of a validated, submitted project read by judges, sponsors, and showcase.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -130,6 +133,67 @@ pub fn apply_submitted_snapshot(mut project: projects::Model) -> projects::Model
     project.chains = snap.chains;
     project.deployments = snap.deployments;
     project
+}
+
+/// Hydrates sponsor applications directly from `project.submitted_snapshot` so applications
+/// dropped from the team's working copy remain visible to sponsors and admins until resubmission.
+///
+/// Returns `Ok(None)` when the project has no valid `SUBMITTED` snapshot.
+pub async fn load_snapshot_enriched_sponsor_apps<C: ConnectionTrait>(
+    db: &C,
+    project: &projects::Model,
+    sponsor_id_scope: Option<Uuid>,
+) -> AppResult<Option<Vec<EnrichedSponsorApplicationDto>>> {
+    let Some(snap) = parse_submitted_snapshot(project) else {
+        return Ok(None);
+    };
+    if snap.sponsor_applications.is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+
+    let track_ids: Vec<Uuid> = snap
+        .sponsor_applications
+        .iter()
+        .map(|a| a.track_id)
+        .collect();
+    let track_rows = tracks_repo::list_tracks_by_ids(db, &track_ids).await?;
+    let track_map: HashMap<Uuid, tracks::Model> =
+        track_rows.into_iter().map(|t| (t.id, t)).collect();
+
+    let sponsor_ids: Vec<Uuid> = track_map.values().filter_map(|t| t.sponsor_id).collect();
+    let sponsor_rows = tracks_repo::list_sponsors_by_ids(db, &sponsor_ids).await?;
+    let sponsor_map: HashMap<Uuid, sponsors::Model> =
+        sponsor_rows.into_iter().map(|s| (s.id, s)).collect();
+
+    let out = snap
+        .sponsor_applications
+        .into_iter()
+        .filter_map(|app| {
+            let track = track_map.get(&app.track_id)?;
+            if let Some(scope_id) = sponsor_id_scope
+                && track.sponsor_id != Some(scope_id)
+            {
+                return None;
+            }
+            let sponsor_name = track
+                .sponsor_id
+                .and_then(|sid| sponsor_map.get(&sid))
+                .map(|s| s.name.clone());
+            Some(EnrichedSponsorApplicationDto {
+                id: app.id,
+                track_id: app.track_id,
+                track_name: track.name.clone(),
+                sponsor_id: track.sponsor_id,
+                sponsor_name,
+                integration_explanation: app.integration_explanation,
+                code_reference_urls: app.code_reference_urls,
+                feedback_rating: app.feedback_rating,
+                feedback_comment: app.feedback_comment,
+            })
+        })
+        .collect();
+
+    Ok(Some(out))
 }
 
 /// Overlays sponsor application fields from `submitted_snapshot` onto hydrated enriched apps.
