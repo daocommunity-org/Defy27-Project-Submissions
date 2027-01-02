@@ -1,8 +1,14 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Loader2, Plus, Search, Upload } from "lucide-react";
+import { Ellipsis, Loader2, Plus, Search, Upload } from "lucide-react";
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { Button } from "@/components/ui/button";
@@ -17,7 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListLoading } from "./list-loading";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useCreateAdminAccess,
@@ -236,7 +242,8 @@ function BulkImportForm({
       <DialogHeader>
         <DialogTitle>Bulk import participants</DialogTitle>
         <DialogDescription>
-          Paste up to 1,000 participant emails separated by lines or commas. Preview before committing.
+          Paste up to 1,000 participant emails separated by lines or commas.
+          Preview before committing.
         </DialogDescription>
       </DialogHeader>
 
@@ -281,7 +288,9 @@ function BulkImportForm({
             </div>
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Invalid</dt>
-              <dd className="text-destructive">{preview.counts.invalidEmail}</dd>
+              <dd className="text-destructive">
+                {preview.counts.invalidEmail}
+              </dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-muted-foreground">Revoked exists</dt>
@@ -301,7 +310,9 @@ function BulkImportForm({
                     key={`${row.email}-${idx}`}
                     className="flex items-center justify-between gap-2 font-mono text-[11px]"
                   >
-                    <span className="truncate text-foreground">{row.email}</span>
+                    <span className="truncate text-foreground">
+                      {row.email}
+                    </span>
                     <span className="shrink-0 text-muted-foreground">
                       {row.outcome.replaceAll("_", " ").toLowerCase()}
                     </span>
@@ -631,12 +642,14 @@ export function AdminAccessView({
     return map;
   }, [sponsorsQuery.data]);
 
+  const hasFilters =
+    search.length > 0 || roleFilter !== "ALL" || statusFilter !== "ALL";
   return (
     <div>
       <PageHeader
         index={index}
         title="Access"
-        description="Manage invited emails, role assignments, and account status"
+        description="Manage invitations, roles, and account access."
         actions={
           <>
             <Button
@@ -647,11 +660,7 @@ export function AdminAccessView({
               <Upload className="size-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Bulk import</span>
             </Button>
-            <Button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
-            >
+            <Button type="button" onClick={() => setAddOpen(true)}>
               <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Add entry</span>
             </Button>
@@ -659,8 +668,8 @@ export function AdminAccessView({
         }
       />
 
-      <main className="w-full space-y-6 px-6 py-8 sm:px-8">
-        <div className="flex flex-wrap items-center gap-3">
+      <main className="space-y-6">
+        <div className="staff-filters">
           <div className="relative w-full max-w-sm">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -669,6 +678,7 @@ export function AdminAccessView({
             />
             <Input
               value={search}
+              aria-label="Search by email"
               placeholder="Search by email"
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -706,16 +716,26 @@ export function AdminAccessView({
               { value: "REVOKED", label: "Revoked" },
             ]}
           />
+          {hasFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setRoleFilter("ALL");
+                setStatusFilter("ALL");
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
 
-        {accessQuery.isPending && (
-          <div className="space-y-3" aria-busy="true" aria-label="Loading access list">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <Skeleton key={row} className="h-14 w-full rounded-sm bg-card" />
-            ))}
-          </div>
+        {(accessQuery.isPending || accessQuery.isPlaceholderData) && (
+          <ListLoading label="Loading access" />
         )}
-
         {!accessQuery.isPending && accessQuery.error && (
           <div
             role="alert"
@@ -742,14 +762,16 @@ export function AdminAccessView({
           </div>
         )}
 
-        {accessQuery.data && (
+        {accessQuery.data && !accessQuery.isPlaceholderData && (
           <>
             {accessQuery.data.items.length === 0 ? (
               <div className="border-t border-border py-12 text-center text-sm text-muted-foreground">
-                No access entries match these filters
+                {hasFilters
+                  ? "No results match your filters"
+                  : "No invitations yet"}
               </div>
             ) : (
-              <div className="overflow-x-auto border-t border-border">
+              <div className="staff-results">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-xs text-muted-foreground">
@@ -766,109 +788,119 @@ export function AdminAccessView({
                       const isRevoked = entry.revokedAt !== null;
                       const isBound = entry.userId !== null;
                       const orgName = entry.sponsorId
-                        ? sponsorNameById.get(entry.sponsorId) ?? "Sponsor"
+                        ? (sponsorNameById.get(entry.sponsorId) ?? "Sponsor")
                         : "—";
 
                       return (
                         <tr key={entry.id}>
-                          <td className="py-3 pr-4 font-mono text-xs text-foreground">
+                          <td
+                            data-label="Email"
+                            className="py-3 pr-4 font-mono text-xs text-foreground"
+                          >
                             {entry.email}
                           </td>
-                          <td className="py-3 pr-4 text-xs text-foreground">
+                          <td
+                            data-label="Role"
+                            className="py-3 pr-4 text-xs text-foreground"
+                          >
                             {roleLabel(entry.role)}
                           </td>
-                          <td className="py-3 pr-4 text-xs text-muted-foreground">
+                          <td
+                            data-label="Organization"
+                            className="py-3 pr-4 text-xs text-muted-foreground"
+                          >
                             {orgName}
                           </td>
-                          <td className="py-3 pr-4">
+                          <td data-label="Status" className="py-3 pr-4">
                             <span
                               className={cn(
-                                "font-mono text-xs",
+                                "text-sm font-medium",
                                 isRevoked ? "text-destructive" : "text-primary",
                               )}
                             >
                               {isRevoked ? "Revoked" : "Active"}
                             </span>
                           </td>
-                          <td className="py-3 pr-4 font-mono text-xs text-muted-foreground">
+                          <td
+                            data-label="Account"
+                            className="py-3 pr-4 font-mono text-xs text-muted-foreground"
+                          >
                             {isBound ? "Signed in" : "Pending"}
                           </td>
-                          <td className="py-3 text-right">
-                            <div className="inline-flex flex-wrap justify-end gap-1">
-                              {!isRevoked && !isBound && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    setRowAction({ kind: "email", entry })
-                                  }
-                                >
-                                  Fix email
-                                </Button>
-                              )}
-                              {!isRevoked && isAdmin && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    setRowAction({ kind: "role", entry })
-                                  }
-                                >
-                                  Change role
-                                </Button>
-                              )}
-                              {!isRevoked ? (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    setRowAction({ kind: "revoke", entry })
-                                  }
-                                  className="text-muted-foreground hover:text-destructive"
-                                >
-                                  Revoke
-                                </Button>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() =>
-                                    setRowAction({ kind: "restore", entry })
-                                  }
-                                >
-                                  Restore
-                                </Button>
-                              )}
-                              {isBound && isAdmin && (
-                                <>
+                          <td data-label="Actions" className="py-3 text-right">
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                render={
                                   <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
+                                    variant="outline"
+                                    size="icon"
+                                    aria-label={`Actions for ${entry.email}`}
+                                  />
+                                }
+                              >
+                                <Ellipsis aria-hidden="true" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent
+                                align="end"
+                                className="staff-menu w-48"
+                              >
+                                {!isRevoked && !isBound && (
+                                  <DropdownMenuItem
                                     onClick={() =>
-                                      setRowAction({ kind: "disable", entry })
-                                    }
-                                    className="text-muted-foreground hover:text-destructive"
-                                  >
-                                    Disable
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() =>
-                                      setRowAction({ kind: "enable", entry })
+                                      setRowAction({ kind: "email", entry })
                                     }
                                   >
-                                    Enable
-                                  </Button>
-                                </>
-                              )}
-                            </div>
+                                    Edit email
+                                  </DropdownMenuItem>
+                                )}
+                                {!isRevoked && isAdmin && (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      setRowAction({ kind: "role", entry })
+                                    }
+                                  >
+                                    Change role
+                                  </DropdownMenuItem>
+                                )}
+                                {isRevoked ? (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      setRowAction({ kind: "restore", entry })
+                                    }
+                                  >
+                                    Restore access
+                                  </DropdownMenuItem>
+                                ) : (
+                                  <DropdownMenuItem
+                                    variant="destructive"
+                                    onClick={() =>
+                                      setRowAction({ kind: "revoke", entry })
+                                    }
+                                  >
+                                    Revoke access
+                                  </DropdownMenuItem>
+                                )}
+                                {isBound && isAdmin && (
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        setRowAction({ kind: "enable", entry })
+                                      }
+                                    >
+                                      Enable account
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      variant="destructive"
+                                      onClick={() =>
+                                        setRowAction({ kind: "disable", entry })
+                                      }
+                                    >
+                                      Disable account
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>{" "}
                           </td>
                         </tr>
                       );

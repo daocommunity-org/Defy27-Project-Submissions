@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListLoading } from "./list-loading";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useCreateAdminTrack,
@@ -29,7 +29,7 @@ import {
 import { useAdminSponsors } from "@/hooks/queries/use-admin-sponsors";
 import { useTracks } from "@/hooks/queries/use-tracks";
 import { nullableTrim } from "@/lib/url";
-import { cn } from "@/lib/utils";
+
 import type { SponsorDto } from "@/types/api/admin";
 import type { TrackDto, TrackKind, TrackPrizeDto } from "@/types/api/tracks";
 
@@ -306,7 +306,9 @@ function PrizeModalForm({
       <DialogHeader>
         <DialogTitle>{editing ? "Edit prize" : "Add prize"}</DialogTitle>
         <DialogDescription>
-          {editing ? `Update prize under ${trackName}.` : `Add a prize tier under ${trackName}.`}
+          {editing
+            ? `Update prize under ${trackName}.`
+            : `Add a prize tier under ${trackName}.`}
         </DialogDescription>
       </DialogHeader>
 
@@ -450,7 +452,6 @@ export function AdminTracksView() {
           <Button
             type="button"
             onClick={() => setTrackModal({ open: true, editing: null })}
-            className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
           >
             <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Add track</span>
@@ -459,36 +460,32 @@ export function AdminTracksView() {
       />
 
       <main className="w-full space-y-6 px-6 py-8 sm:px-8">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter tracks by kind">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filter tracks by kind"
+        >
           {(["ALL", "MAIN", "SPONSOR"] as const).map((tab) => {
             const active = kindFilter === tab;
             return (
-              <button
+              <Button
+                size="sm"
+                variant={active ? "secondary" : "ghost"}
                 key={tab}
                 type="button"
                 aria-pressed={active}
                 onClick={() => setKindFilter(tab)}
-                className={cn(
-                  "h-8 rounded-sm border px-3 text-xs transition-colors",
-                  active
-                    ? "border-primary bg-secondary/40 font-medium text-primary"
-                    : "border-border bg-card text-muted-foreground hover:text-foreground",
-                )}
+                className={active ? "text-primary" : "text-muted-foreground"}
               >
                 {tab === "ALL" ? "All" : tab === "MAIN" ? "Main" : "Sponsor"}
-              </button>
+              </Button>
             );
           })}
         </div>
 
-        {tracksQuery.isPending && (
-          <div className="space-y-4" aria-busy="true" aria-label="Loading tracks">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-28 w-full rounded-sm bg-card" />
-            ))}
-          </div>
+        {(tracksQuery.isPending || tracksQuery.isPlaceholderData) && (
+          <ListLoading label="Loading tracks" compact />
         )}
-
         {!tracksQuery.isPending && tracksQuery.error && (
           <div
             role="alert"
@@ -515,7 +512,7 @@ export function AdminTracksView() {
           </div>
         )}
 
-        {tracksQuery.data && (
+        {tracksQuery.data && !tracksQuery.isPlaceholderData && (
           <>
             {tracksQuery.data.items.length === 0 ? (
               <div className="border-t border-border py-12 text-center text-sm text-muted-foreground">
@@ -524,22 +521,25 @@ export function AdminTracksView() {
             ) : (
               <div className="divide-y divide-border border-y border-border">
                 {tracksQuery.data.items.map((track) => (
-                  <section key={track.id} className="space-y-4 py-6">
+                  <section
+                    key={track.id}
+                    className="staff-track space-y-5 py-7"
+                  >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2.5">
                           <h2 className="text-base font-medium text-foreground">
                             {track.name}
                           </h2>
-                          <span className="font-mono text-[11px] text-muted-foreground">
+                          <span className="text-sm text-muted-foreground">
                             {track.kind === "MAIN" ? "Main" : "Sponsor"}
                           </span>
                           {track.sponsor && (
-                            <span className="font-mono text-[11px] text-primary">
+                            <span className="text-sm text-primary">
                               {track.sponsor.name}
                             </span>
                           )}
-                          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          <span className="text-sm text-muted-foreground tabular-nums">
                             Order {track.displayOrder}
                           </span>
                         </div>
@@ -550,7 +550,7 @@ export function AdminTracksView() {
                         )}
                       </div>
 
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           variant="outline"
@@ -602,7 +602,7 @@ export function AdminTracksView() {
                     </div>
 
                     {track.prizes.length > 0 && (
-                      <div className="border-t border-border/60 pl-4">
+                      <div className="space-y-1 pl-0 sm:pl-5">
                         {track.prizes.map((prize) => (
                           <div
                             key={prize.id}
@@ -613,7 +613,7 @@ export function AdminTracksView() {
                                 <span className="font-medium text-foreground">
                                   {prize.prizeName}
                                 </span>
-                                <span className="font-mono text-xs text-primary tabular-nums">
+                                <span className="font-mono text-sm text-primary tabular-nums">
                                   {prize.prize}
                                 </span>
                               </div>
@@ -672,7 +672,8 @@ export function AdminTracksView() {
       <Dialog
         open={trackModal.open}
         onOpenChange={(open) => {
-          if (!open && !modalBusy) setTrackModal({ open: false, editing: null });
+          if (!open && !modalBusy)
+            setTrackModal({ open: false, editing: null });
         }}
       >
         <DialogContent className="sm:max-w-lg">

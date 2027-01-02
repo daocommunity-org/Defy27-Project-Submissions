@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Download, Loader2, Search } from "lucide-react";
+import { Download, Loader2, Search } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/simple-select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListLoading } from "./list-loading";
 import { useExportAdminTeamsCsv } from "@/hooks/mutations/use-admin-export-mutations";
 import { useAdminTeams } from "@/hooks/queries/use-admin-teams";
 import { cn } from "@/lib/utils";
@@ -29,19 +29,19 @@ export function AdminTeamsView({
 
   const teamsQuery = useAdminTeams({
     q: search,
-    validSize:
-      sizeFilter === "ALL" ? undefined : sizeFilter === "VALID",
+    validSize: sizeFilter === "ALL" ? undefined : sizeFilter === "VALID",
     page,
     limit: 25,
   });
   const exportTeams = useExportAdminTeamsCsv();
 
+  const hasFilters = search.length > 0 || sizeFilter !== "ALL";
   return (
     <div>
       <PageHeader
         index={index}
         title="Teams"
-        description="Browse all teams, invite codes, and roster compliance"
+        description="Find a team, check its size, or view its members."
         actions={
           <Button
             type="button"
@@ -68,8 +68,8 @@ export function AdminTeamsView({
         }
       />
 
-      <main className="w-full space-y-6 px-6 py-8 sm:px-8">
-        <div className="flex flex-wrap items-center gap-3">
+      <main className="space-y-6">
+        <div className="staff-filters">
           <div className="relative w-full max-w-sm">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -78,6 +78,7 @@ export function AdminTeamsView({
             />
             <Input
               value={search}
+              aria-label="Search team, code, or member"
               placeholder="Search team, code, or member"
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -100,6 +101,20 @@ export function AdminTeamsView({
               { value: "INVALID", label: "Needs members" },
             ]}
           />
+          {hasFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setSizeFilter("ALL");
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
 
         {exportTeams.error && (
@@ -114,14 +129,9 @@ export function AdminTeamsView({
           </p>
         )}
 
-        {teamsQuery.isPending && (
-          <div className="space-y-3" aria-busy="true" aria-label="Loading teams">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <Skeleton key={row} className="h-14 w-full rounded-sm bg-card" />
-            ))}
-          </div>
+        {(teamsQuery.isPending || teamsQuery.isPlaceholderData) && (
+          <ListLoading label="Loading teams" />
         )}
-
         {!teamsQuery.isPending && teamsQuery.error && (
           <div
             role="alert"
@@ -148,14 +158,14 @@ export function AdminTeamsView({
           </div>
         )}
 
-        {teamsQuery.data && (
+        {teamsQuery.data && !teamsQuery.isPlaceholderData && (
           <>
             {teamsQuery.data.items.length === 0 ? (
               <div className="border-t border-border py-12 text-center text-sm text-muted-foreground">
-                No teams match these filters
+                {hasFilters ? "No results match your filters" : "No teams yet"}
               </div>
             ) : (
-              <div className="overflow-x-auto border-t border-border">
+              <div className="staff-results">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-xs text-muted-foreground">
@@ -169,36 +179,45 @@ export function AdminTeamsView({
                   <tbody className="divide-y divide-border">
                     {teamsQuery.data.items.map((team) => (
                       <tr key={team.id}>
-                        <td className="py-3 pr-4 font-medium text-foreground">
+                        <td
+                          data-label="Team"
+                          className="py-3 pr-4 font-medium text-foreground"
+                        >
                           {team.name}
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs text-primary tabular-nums">
+                        <td
+                          data-label="Invite code"
+                          className="py-3 pr-4 font-mono text-xs text-primary tabular-nums"
+                        >
                           {team.joinCode}
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs text-foreground tabular-nums">
+                        <td
+                          data-label="Members"
+                          className="py-3 pr-4 font-mono text-xs text-foreground tabular-nums"
+                        >
                           {team.memberCount}/{team.maxTeamSize}
                         </td>
-                        <td className="py-3 pr-4">
+                        <td data-label="Status" className="py-3 pr-4">
                           <span
                             className={cn(
-                              "font-mono text-xs",
-                              team.meetsMinSize ? "text-primary" : "text-warning",
+                              "text-sm font-medium",
+                              team.meetsMinSize
+                                ? "text-primary"
+                                : "text-warning",
                             )}
                           >
-                            {team.meetsMinSize ? "Valid" : "Under min"}
+                            {team.meetsMinSize ? "Ready" : "Below minimum"}
                           </span>
                         </td>
-                        <td className="py-3 text-right">
+                        <td data-label="Actions" className="py-3 text-right">
                           <Link
                             href={`${basePath}/teams/${encodeURIComponent(team.id)}`}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-foreground transition-colors hover:text-primary"
+                            className={buttonVariants({
+                              variant: "outline",
+                              size: "sm",
+                            })}
                           >
                             <span>View</span>
-                            <ArrowRight
-                              className="size-3.5"
-                              strokeWidth={1.5}
-                              aria-hidden="true"
-                            />
                           </Link>
                         </td>
                       </tr>

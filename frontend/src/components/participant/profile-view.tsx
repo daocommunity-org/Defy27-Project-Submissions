@@ -26,6 +26,7 @@ import { nullableTrim, safeExternalUrl } from "@/lib/url";
 import type { MyProfileDto } from "@/types/api/users";
 
 function ProfileForm({ profile }: { profile: MyProfileDto }) {
+  const staff = profile.role === "ADMIN" || profile.role === "OC";
   const updateMutation = useUpdateMyProfile();
   const uploadImageMutation = useUploadImage();
   const [displayNameOverride, setDisplayNameOverride] = useState<string | null>(
@@ -104,10 +105,14 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
         <div>
           <h2 className="text-sm font-medium text-foreground">
-            {profile.sponsor ? "Contact details" : "Builder details"}
+            {staff
+              ? "Profile details"
+              : profile.sponsor
+                ? "Contact details"
+                : "Builder details"}
           </h2>
           <p className="text-xs text-muted-foreground">
-            {profile.sponsor
+            {staff || profile.sponsor
               ? "Manage your public name and links"
               : "Shown to your teammates and on your submission"}
           </p>
@@ -240,8 +245,9 @@ function ProfileForm({ profile }: { profile: MyProfileDto }) {
           <DialogHeader>
             <DialogTitle>Save profile changes?</DialogTitle>
             <DialogDescription>
-              Your updated profile details will be visible to teammates and
-              across your submission.
+              {staff
+                ? "Your name, photo and links will appear on your profile."
+                : "Your updated profile details will be visible to teammates and across your submission."}
             </DialogDescription>
           </DialogHeader>
           {saveError && (

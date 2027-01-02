@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Download, Loader2, Search, Trophy } from "lucide-react";
+import { Download, Loader2, Search, Trophy } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/simple-select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListLoading } from "./list-loading";
 import { useExportAdminProjectsCsv } from "@/hooks/mutations/use-admin-export-mutations";
 import { useAdminProjects } from "@/hooks/queries/use-admin-projects";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,9 @@ export function AdminProjectsView({
   index?: string;
 }) {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<ProjectStatus | "ALL">("ALL");
+  const [statusFilter, setStatusFilter] = useState<ProjectStatus | "ALL">(
+    "ALL",
+  );
   const [awardsFilter, setAwardsFilter] = useState<"ALL" | "WITH" | "WITHOUT">(
     "ALL",
   );
@@ -32,13 +34,14 @@ export function AdminProjectsView({
   const projectsQuery = useAdminProjects({
     q: search,
     status: statusFilter === "ALL" ? undefined : statusFilter,
-    hasAwards:
-      awardsFilter === "ALL" ? undefined : awardsFilter === "WITH",
+    hasAwards: awardsFilter === "ALL" ? undefined : awardsFilter === "WITH",
     page,
     limit: 25,
   });
   const exportProjects = useExportAdminProjectsCsv();
 
+  const hasFilters =
+    search.length > 0 || statusFilter !== "ALL" || awardsFilter !== "ALL";
   return (
     <div>
       <PageHeader
@@ -46,8 +49,8 @@ export function AdminProjectsView({
         title="Projects"
         description={
           basePath === "/admin"
-            ? "Inspect submissions, assign awards, and moderate project status"
-            : "Inspect all team submissions and sponsor track feedback"
+            ? "Review submissions, assign awards, and manage project status."
+            : "Review submissions and feedback from teams."
         }
         actions={
           <Button
@@ -75,8 +78,8 @@ export function AdminProjectsView({
         }
       />
 
-      <main className="w-full space-y-6 px-6 py-8 sm:px-8">
-        <div className="flex flex-wrap items-center gap-3">
+      <main className="space-y-6">
+        <div className="staff-filters">
           <div className="relative w-full max-w-sm">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -85,6 +88,7 @@ export function AdminProjectsView({
             />
             <Input
               value={search}
+              aria-label="Search project or team"
               placeholder="Search project or team"
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -122,6 +126,21 @@ export function AdminProjectsView({
               { value: "WITHOUT", label: "No awards" },
             ]}
           />
+          {hasFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("ALL");
+                setAwardsFilter("ALL");
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
 
         {exportProjects.error && (
@@ -136,14 +155,9 @@ export function AdminProjectsView({
           </p>
         )}
 
-        {projectsQuery.isPending && (
-          <div className="space-y-3" aria-busy="true" aria-label="Loading projects">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <Skeleton key={row} className="h-14 w-full rounded-sm bg-card" />
-            ))}
-          </div>
+        {(projectsQuery.isPending || projectsQuery.isPlaceholderData) && (
+          <ListLoading label="Loading projects" />
         )}
-
         {!projectsQuery.isPending && projectsQuery.error && (
           <div
             role="alert"
@@ -170,14 +184,16 @@ export function AdminProjectsView({
           </div>
         )}
 
-        {projectsQuery.data && (
+        {projectsQuery.data && !projectsQuery.isPlaceholderData && (
           <>
             {projectsQuery.data.items.length === 0 ? (
               <div className="border-t border-border py-12 text-center text-sm text-muted-foreground">
-                No projects match these filters
+                {hasFilters
+                  ? "No results match your filters"
+                  : "No projects yet"}
               </div>
             ) : (
-              <div className="overflow-x-auto border-t border-border">
+              <div className="staff-results">
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-border text-xs text-muted-foreground">
@@ -192,26 +208,32 @@ export function AdminProjectsView({
                   <tbody className="divide-y divide-border">
                     {projectsQuery.data.items.map((project) => (
                       <tr key={project.id}>
-                        <td className="py-3 pr-4">
+                        <td data-label="Project" className="py-3 pr-4">
                           <p className="font-medium text-foreground">
                             {project.name?.trim() || "Untitled project"}
                           </p>
                           {project.tagline && (
-                            <p className="max-w-xs truncate text-xs text-muted-foreground">
+                            <p className="line-clamp-2 text-sm text-muted-foreground">
                               {project.tagline}
                             </p>
                           )}
                         </td>
-                        <td className="py-3 pr-4 text-xs text-foreground">
+                        <td
+                          data-label="Team"
+                          className="py-3 pr-4 text-xs text-foreground"
+                        >
                           {project.teamName}
                         </td>
-                        <td className="py-3 pr-4 text-xs text-muted-foreground">
+                        <td
+                          data-label="Main track"
+                          className="py-3 pr-4 text-xs text-muted-foreground"
+                        >
                           {project.mainTrack?.name ?? "—"}
                         </td>
-                        <td className="py-3 pr-4">
+                        <td data-label="Status" className="py-3 pr-4">
                           <span
                             className={cn(
-                              "font-mono text-xs",
+                              "text-sm font-medium",
                               project.status === "SUBMITTED"
                                 ? "text-primary"
                                 : project.status === "DISQUALIFIED"
@@ -226,7 +248,10 @@ export function AdminProjectsView({
                                 : "Draft"}
                           </span>
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs text-foreground tabular-nums">
+                        <td
+                          data-label="Awards"
+                          className="py-3 pr-4 font-mono text-xs text-foreground tabular-nums"
+                        >
                           {project.awards.length > 0 ? (
                             <span className="inline-flex items-center gap-1 text-primary">
                               <Trophy
@@ -240,17 +265,15 @@ export function AdminProjectsView({
                             "—"
                           )}
                         </td>
-                        <td className="py-3 text-right">
+                        <td data-label="Actions" className="py-3 text-right">
                           <Link
                             href={`${basePath}/projects/${encodeURIComponent(project.id)}`}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-foreground transition-colors hover:text-primary"
+                            className={buttonVariants({
+                              variant: "outline",
+                              size: "sm",
+                            })}
                           >
-                            <span>Inspect</span>
-                            <ArrowRight
-                              className="size-3.5"
-                              strokeWidth={1.5}
-                              aria-hidden="true"
-                            />
+                            <span>Review</span>
                           </Link>
                         </td>
                       </tr>

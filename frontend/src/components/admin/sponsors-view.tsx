@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ListLoading } from "./list-loading";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useCreateAdminSponsor,
@@ -241,6 +241,7 @@ export function AdminSponsorsView({
 
   const sponsorsQuery = useAdminSponsors({ q: search, page, limit: 25 });
 
+  const hasFilters = search.length > 0;
   return (
     <div>
       <PageHeader
@@ -249,7 +250,7 @@ export function AdminSponsorsView({
         description={
           isAdmin
             ? "Create and manage sponsor organizations"
-            : "Browse sponsor organizations for invite assignment"
+            : "Find an organization before inviting a sponsor."
         }
         actions={
           isAdmin ? (
@@ -259,7 +260,6 @@ export function AdminSponsorsView({
                 setEditing(null);
                 setModalOpen(true);
               }}
-              className="shadow-[3px_3px_0_0_var(--accent)] active:translate-x-[1px] active:translate-y-[1px]"
             >
               <Plus className="size-4" strokeWidth={1.5} aria-hidden="true" />
               <span>Add sponsor</span>
@@ -268,8 +268,8 @@ export function AdminSponsorsView({
         }
       />
 
-      <main className="w-full space-y-6 px-6 py-8 sm:px-8">
-        <div className="flex flex-wrap items-center gap-3">
+      <main className="space-y-6">
+        <div className="staff-filters">
           <div className="relative w-full max-w-sm">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -278,6 +278,7 @@ export function AdminSponsorsView({
             />
             <Input
               value={search}
+              aria-label="Search sponsors"
               placeholder="Search sponsors"
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -286,16 +287,24 @@ export function AdminSponsorsView({
               className="pl-9"
             />
           </div>
+          {hasFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearch("");
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
 
-        {sponsorsQuery.isPending && (
-          <div className="space-y-3" aria-busy="true" aria-label="Loading sponsors">
-            {[0, 1, 2, 3].map((row) => (
-              <Skeleton key={row} className="h-16 w-full rounded-sm bg-card" />
-            ))}
-          </div>
+        {(sponsorsQuery.isPending || sponsorsQuery.isPlaceholderData) && (
+          <ListLoading label="Loading sponsors" compact />
         )}
-
         {!sponsorsQuery.isPending && sponsorsQuery.error && (
           <div
             role="alert"
@@ -322,11 +331,13 @@ export function AdminSponsorsView({
           </div>
         )}
 
-        {sponsorsQuery.data && (
+        {sponsorsQuery.data && !sponsorsQuery.isPlaceholderData && (
           <>
             {sponsorsQuery.data.items.length === 0 ? (
               <div className="border-t border-border py-12 text-center text-sm text-muted-foreground">
-                No sponsor organizations found
+                {hasFilters
+                  ? "No results match your filters"
+                  : "No sponsors yet"}
               </div>
             ) : (
               <div className="border-t border-border">
@@ -359,7 +370,7 @@ export function AdminSponsorsView({
                         )}
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="truncate text-sm font-medium text-foreground">
+                            <p className="text-base font-medium text-foreground">
                               {sponsor.name}
                             </p>
                             {safeSite && (
@@ -379,7 +390,7 @@ export function AdminSponsorsView({
                             )}
                           </div>
                           {sponsor.description && (
-                            <p className="truncate text-xs text-muted-foreground">
+                            <p className="line-clamp-2 text-sm text-muted-foreground">
                               {sponsor.description}
                             </p>
                           )}
