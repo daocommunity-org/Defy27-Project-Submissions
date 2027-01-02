@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 export function ProjectView() {
   const eventQuery = useEvent();
   const teamQuery = useMyTeam();
-  const tracksQuery = useTracks();
+  const tracksQuery = useTracks("MAIN");
   const projectQuery = useMyProject(Boolean(teamQuery.data));
   const createMutation = useCreateProject();
 
@@ -217,8 +217,12 @@ export function ProjectView() {
             tracks={tracksQuery.data?.items ?? []}
             submissionsOpen={submissionsOpen}
             onReloadLatest={async () => {
-              const result = await projectQuery.refetch();
-              return !result.isError;
+              const [projectRes, teamRes, eventRes] = await Promise.all([
+                projectQuery.refetch(),
+                teamQuery.refetch(),
+                eventQuery.refetch(),
+              ]);
+              return !projectRes.isError && !teamRes.isError && !eventRes.isError;
             }}
           />
         )}

@@ -243,6 +243,7 @@ async fn insert_project(
             "explorerUrl": "https://sepolia.basescan.org/address/0x000000000000000000000000000000000000dead"
         }])),
         submitted_at: Set(submitted_at),
+        submitted_snapshot: Set(None),
         disqualified_at: Set(disqualified_at),
         disqualification_reason: Set(disqualification_reason),
         created_at: Set(now),

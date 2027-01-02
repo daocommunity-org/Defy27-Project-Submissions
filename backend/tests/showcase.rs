@@ -252,6 +252,7 @@ async fn showcase_gates_before_release_filters_winners_and_omits_private_fields(
                     chains: Set(json!([chain])),
                     deployments: Set(json!([])),
                     submitted_at: Set((status != ProjectStatus::Draft).then_some(now)),
+                    submitted_snapshot: Set(None),
                     disqualified_at: Set((status == ProjectStatus::Disqualified).then_some(now)),
                     disqualification_reason: Set((status == ProjectStatus::Disqualified)
                         .then_some("SECRET_DQ_REASON".into())),

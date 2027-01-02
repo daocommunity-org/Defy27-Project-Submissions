@@ -18,9 +18,10 @@ const EXACT_LABELS: Record<string, MissingFieldInfo> = {
   howItsMade: { label: "How it was built", step: "basics" },
   mainTrackId: { label: "Main track selection", step: "track" },
   sourceCodeUrl: { label: "Source code link", step: "track" },
+  liveDemoUrl: { label: "Live demo link", step: "track" },
   logoUrl: { label: "Project logo", step: "media" },
   coverImageUrl: { label: "Cover image", step: "media" },
-  galleryImages: { label: "At least one gallery screenshot", step: "media" },
+  galleryImages: { label: "At least 3 gallery screenshots", step: "media" },
   demoVideoUrl: { label: "YouTube demo video link", step: "media" },
   "techStack.languages": {
     label: "At least one programming language",
@@ -57,7 +58,7 @@ export function describeMissingField(field: string): MissingFieldInfo {
   return { label: "Complete remaining required fields", step: "review" };
 }
 
-export const TOTAL_CORE_REQUIRED_ITEMS = 12;
+export const TOTAL_CORE_REQUIRED_ITEMS = 13;
 
 export function countCompletedCoreItems(missingFields: string[]): number {
   const missingCore = missingFields.filter((f) =>

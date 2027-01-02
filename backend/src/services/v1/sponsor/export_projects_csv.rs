@@ -12,8 +12,9 @@ use crate::repositories::projects::{self as projects_repo, ProjectListFilter};
 use crate::repositories::teams as teams_repo;
 use crate::repositories::tracks as tracks_repo;
 use crate::services::v1::projects::{
-    load_awards_by_project_ids, load_enriched_sponsor_apps_by_project_ids,
-    load_track_summaries_by_ids, reject_nul_in_project_filters,
+    apply_submitted_snapshot, load_awards_by_project_ids,
+    load_enriched_sponsor_apps_by_project_ids, load_track_summaries_by_ids,
+    reject_nul_in_project_filters,
 };
 use crate::state::AppState;
 use crate::utils::csv::push_csv_row;
@@ -104,6 +105,7 @@ pub async fn export_sponsor_projects_csv(
         };
 
         let (rows, total) = projects_repo::list_projects(&txn, &filter).await?;
+        let rows: Vec<_> = rows.into_iter().map(apply_submitted_snapshot).collect();
         if rows.is_empty() {
             break;
         }

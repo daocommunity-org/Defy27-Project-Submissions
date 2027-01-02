@@ -46,6 +46,27 @@ export interface ProjectCompletionDto {
   missingFields: string[];
 }
 
+export interface SubmittedProjectSnapshotDto {
+  submittedRevision: number;
+  name: string | null;
+  slug: string;
+  tagline: string | null;
+  description: string | null;
+  howItsMade: string | null;
+  mainTrackId: string | null;
+  sourceCodeUrl: string | null;
+  liveDemoUrl: string | null;
+  pitchDeckUrl: string | null;
+  logoUrl: string | null;
+  coverImageUrl: string | null;
+  galleryImages: GalleryImageDto[];
+  demoVideoUrl: string | null;
+  techStack: TechStackDto;
+  chains: string[];
+  deployments: DeploymentDto[];
+  sponsorApplications: SponsorApplicationDto[];
+}
+
 export interface ProjectDetailDto {
   id: string;
   teamId: string;
@@ -69,6 +90,9 @@ export interface ProjectDetailDto {
   deployments: DeploymentDto[];
   sponsorApplications: SponsorApplicationDto[];
   completion: ProjectCompletionDto;
+  submittedRevision: number | null;
+  hasUnpublishedChanges: boolean;
+  submittedSnapshot?: SubmittedProjectSnapshotDto | null;
   submittedAt: string | null;
   createdAt: string;
   updatedAt: string;

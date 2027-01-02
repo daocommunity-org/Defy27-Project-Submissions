@@ -1,10 +1,10 @@
 //! Persisted sponsor track application response DTO.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 /// Sponsor track application returned inside [`crate::dto::v1::projects::ProjectDetailDto`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SponsorApplicationDto {
     /// Application row UUID.

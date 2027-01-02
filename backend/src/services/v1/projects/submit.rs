@@ -1,4 +1,4 @@
-//! Submits the team's draft project (`POST /api/v1/projects/me/submit`).
+//! Submits or resubmits the team’s saved project (`POST /api/v1/projects/me/submit`).
 
 use std::collections::HashMap;
 
@@ -18,10 +18,12 @@ use crate::repositories::tracks as tracks_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
 use crate::services::common::event::assert_event_window_open;
-use crate::services::v1::projects::{build_project_detail, collect_submission_readiness_errors};
+use crate::services::v1::projects::{
+    build_project_detail, build_submitted_snapshot, collect_submission_readiness_errors,
+};
 use crate::state::AppState;
 
-/// Validates team size and all required fields across Steps 1–5, then transitions `DRAFT -> SUBMITTED`.
+/// Validates team size and all required fields across Steps 1–5, then records the submitted revision.
 pub async fn submit_my_project(
     state: &AppState,
     auth: &AuthContext,
@@ -56,11 +58,6 @@ pub async fn submit_my_project(
     if existing.status == ProjectStatus::Disqualified {
         return Err(AppError::Forbidden(
             "disqualified projects cannot be submitted".to_string(),
-        ));
-    }
-    if existing.status == ProjectStatus::Submitted {
-        return Err(AppError::Conflict(
-            "project has already been submitted".to_string(),
         ));
     }
     if existing.revision != req.expected_revision {
@@ -136,9 +133,17 @@ pub async fn submit_my_project(
         .revision
         .checked_add(1)
         .ok_or_else(|| AppError::Conflict("project revision exhausted".to_string()))?;
+    let mut snapshot_source = existing.clone();
+    snapshot_source.revision = next_revision;
+    snapshot_source.status = ProjectStatus::Submitted;
+    let snapshot = build_submitted_snapshot(&snapshot_source, &apps);
+
     let mut active: projects::ActiveModel = existing.into();
     active.status = Set(ProjectStatus::Submitted);
-    active.submitted_at = Set(Some(now));
+    active.submitted_snapshot = Set(Some(snapshot));
+    if active.submitted_at.as_ref().is_none() {
+        active.submitted_at = Set(Some(now));
+    }
     active.revision = Set(next_revision);
     active.updated_at = Set(now);
     active.updated_by = Set(Some(auth.user.id));

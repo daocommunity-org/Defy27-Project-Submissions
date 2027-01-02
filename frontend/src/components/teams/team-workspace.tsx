@@ -74,8 +74,7 @@ export function TeamWorkspace({
   const [actionError, setActionError] = useState<string | null>(null);
 
   const isLocked = !submissionsOpen;
-  const sizeGuardActive =
-    hasSubmittedProject && team.memberCount <= team.minTeamSize;
+  const rosterLocked = isLocked || hasSubmittedProject;
   const anyBusy =
     updateTeamMutation.isPending ||
     removeMemberMutation.isPending ||
@@ -150,7 +149,7 @@ export function TeamWorkspace({
         >
           {isLocked
             ? "Submissions are closed, so your team roster is read-only"
-            : "Your project is submitted. Disbanding or shrinking below the minimum team size is blocked"}
+            : "Your project is submitted. Your team is locked — only transferring team leadership is allowed"}
         </div>
       )}
       {actionError && (
@@ -288,23 +287,25 @@ export function TeamWorkspace({
                           />
                           <span>Make leader</span>
                         </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={anyBusy || sizeGuardActive}
-                          onClick={() =>
-                            setConfirmAction({ kind: "remove", member })
-                          }
-                          className="text-muted-foreground hover:text-destructive"
-                        >
-                          <UserMinus
-                            className="size-4"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
-                          <span>Remove</span>
-                        </Button>
+                        {!hasSubmittedProject && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={anyBusy}
+                            onClick={() =>
+                              setConfirmAction({ kind: "remove", member })
+                            }
+                            className="text-muted-foreground hover:text-destructive"
+                          >
+                            <UserMinus
+                              className="size-4"
+                              strokeWidth={1.5}
+                              aria-hidden="true"
+                            />
+                            <span>Remove</span>
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -351,20 +352,22 @@ export function TeamWorkspace({
                   )}
                   <span>{copied ? "Copied" : "Copy"}</span>
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isLocked || anyBusy}
-                  onClick={() => setConfirmAction({ kind: "rotate" })}
-                >
-                  <RefreshCw
-                    className="size-4"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                  <span>Rotate</span>
-                </Button>
+                {!hasSubmittedProject && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={rosterLocked || anyBusy}
+                    onClick={() => setConfirmAction({ kind: "rotate" })}
+                  >
+                    <RefreshCw
+                      className="size-4"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                    <span>Rotate</span>
+                  </Button>
+                )}
               </div>
             )}
           </section>
@@ -380,7 +383,7 @@ export function TeamWorkspace({
                 <Input
                   id="rename-team-input"
                   maxLength={80}
-                  disabled={isLocked || anyBusy}
+                  disabled={rosterLocked || anyBusy}
                   value={nameInput}
                   aria-invalid={Boolean(renameFieldError)}
                   onChange={(e) => {
@@ -399,7 +402,7 @@ export function TeamWorkspace({
                   type="submit"
                   variant="outline"
                   disabled={
-                    isLocked ||
+                    rosterLocked ||
                     anyBusy ||
                     nameInput.trim().length === 0 ||
                     nameInput.trim() === team.name
@@ -448,10 +451,9 @@ export function TeamWorkspace({
             variant="outline"
             size="sm"
             disabled={
-              isLocked ||
+              rosterLocked ||
               anyBusy ||
-              sizeGuardActive ||
-              (isLeader && (team.memberCount > 1 || hasSubmittedProject))
+              (isLeader && team.memberCount > 1)
             }
             onClick={() => {
               setConfirmError(null);

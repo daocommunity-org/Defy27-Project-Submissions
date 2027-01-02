@@ -10,7 +10,8 @@ use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::common::event::assert_showcase_open;
 use crate::services::v1::projects::{
-    load_awards_by_project_ids, load_track_summaries_by_ids, map_public_team_members,
+    apply_submitted_snapshot, load_awards_by_project_ids, load_track_summaries_by_ids,
+    map_public_team_members,
 };
 use crate::state::AppState;
 
@@ -38,6 +39,7 @@ pub async fn get_showcase_project_by_slug(
     if project.status != ProjectStatus::Submitted {
         return Err(AppError::NotFound("project not found".to_string()));
     }
+    let project = apply_submitted_snapshot(project);
 
     let team = teams_repo::find_team_by_id(&state.db, project.team_id)
         .await?

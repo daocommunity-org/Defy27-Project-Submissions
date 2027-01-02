@@ -9,7 +9,8 @@ use crate::models::enums::ProjectStatus;
 use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::v1::projects::{
-    load_awards_by_project_ids, load_enriched_sponsor_apps_by_project_ids,
+    apply_submitted_snapshot, load_awards_by_project_ids,
+    load_enriched_sponsor_apps_by_project_ids, load_snapshot_enriched_sponsor_apps,
     load_track_summaries_by_ids, map_public_team_members,
 };
 use crate::state::AppState;
@@ -29,6 +30,7 @@ pub async fn get_sponsor_project(
     if project.status != ProjectStatus::Submitted {
         return Err(AppError::NotFound("project not found".to_string()));
     }
+    let project = apply_submitted_snapshot(project);
 
     let team = teams_repo::find_team_by_id(&state.db, project.team_id)
         .await?
@@ -45,10 +47,17 @@ pub async fn get_sponsor_project(
     };
 
     let my_sponsor_applications =
-        load_enriched_sponsor_apps_by_project_ids(&state.db, &[project.id], Some(sponsor_id))
+        match load_snapshot_enriched_sponsor_apps(&state.db, &project, Some(sponsor_id)).await? {
+            Some(apps) => apps,
+            None => load_enriched_sponsor_apps_by_project_ids(
+                &state.db,
+                &[project.id],
+                Some(sponsor_id),
+            )
             .await?
             .remove(&project.id)
-            .unwrap_or_default();
+            .unwrap_or_default(),
+        };
     let applied_to_us = !my_sponsor_applications.is_empty();
 
     let awards = load_awards_by_project_ids(&state.db, &[project.id])

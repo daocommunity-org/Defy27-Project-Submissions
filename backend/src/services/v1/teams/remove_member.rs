@@ -26,7 +26,7 @@ pub async fn remove_team_member(
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
     let now = Utc::now().fixed_offset();
-    let settings = assert_event_window_open(&txn, now).await?;
+    let _settings = assert_event_window_open(&txn, now).await?;
 
     let team = teams_repo::find_team_by_id_for_update(&txn, team_id)
         .await?
@@ -57,18 +57,14 @@ pub async fn remove_team_member(
     }
 
     let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
-    let count = teams_repo::count_team_members(&txn, team.id).await?;
     let has_submitted_project = project.is_some_and(|p| {
         p.status == ProjectStatus::Submitted
             || (p.status == ProjectStatus::Disqualified && p.submitted_at.is_some())
     });
 
-    if has_submitted_project
-        && count.saturating_sub(1) < u64::try_from(settings.min_team_size).unwrap_or(1)
-    {
+    if has_submitted_project {
         return Err(AppError::Conflict(
-            "cannot remove member: remaining members would fall below minTeamSize for a submitted project"
-                .to_string(),
+            "cannot remove team members after its project has been submitted".to_string(),
         ));
     }
 

@@ -5,7 +5,9 @@ use crate::dto::v1::projects::{
     TechStackDto,
 };
 use crate::models::{project_sponsor_applications, projects};
-use crate::services::v1::projects::collect_submission_readiness_errors;
+use crate::services::v1::projects::{
+    collect_submission_readiness_errors, submitted_snapshot_revision,
+};
 
 /// Builds a complete [`ProjectDetailDto`] including the computed submission readiness checklist.
 pub fn build_project_detail(
@@ -19,6 +21,15 @@ pub fn build_project_detail(
     let completion = ProjectCompletionDto {
         ready_to_submit: missing_fields.is_empty(),
         missing_fields,
+    };
+
+    let submitted_revision = submitted_snapshot_revision(&project);
+    let has_unpublished_changes =
+        submitted_revision.is_some_and(|snap_rev| project.revision > snap_rev);
+    let submitted_snapshot = if submitted_revision.is_some() {
+        project.submitted_snapshot.clone()
+    } else {
+        None
     };
 
     let gallery_images: Vec<GalleryImageDto> =
@@ -64,6 +75,9 @@ pub fn build_project_detail(
         deployments,
         sponsor_applications,
         completion,
+        submitted_revision,
+        has_unpublished_changes,
+        submitted_snapshot,
         submitted_at: project.submitted_at,
         created_at: project.created_at,
         updated_at: project.updated_at,

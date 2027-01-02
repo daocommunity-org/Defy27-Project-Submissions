@@ -15,8 +15,9 @@ use crate::repositories::projects::{self as projects_repo, ProjectListFilter};
 use crate::repositories::teams as teams_repo;
 use crate::repositories::tracks as tracks_repo;
 use crate::services::v1::projects::{
-    load_awards_by_project_ids, load_enriched_sponsor_apps_by_project_ids,
-    load_track_summaries_by_ids, reject_nul_in_project_filters,
+    apply_submitted_snapshot, load_awards_by_project_ids,
+    load_enriched_sponsor_apps_by_project_ids, load_track_summaries_by_ids,
+    overlay_snapshot_sponsor_apps, reject_nul_in_project_filters,
 };
 use crate::state::AppState;
 use crate::utils::validation::validate_pagination;
@@ -57,6 +58,7 @@ pub async fn list_sponsor_projects(
     };
 
     let (rows, total) = projects_repo::list_projects(&state.db, &filter).await?;
+    let rows: Vec<_> = rows.into_iter().map(apply_submitted_snapshot).collect();
     let project_ids: Vec<Uuid> = rows.iter().map(|p| p.id).collect();
     let team_ids: Vec<Uuid> = rows.iter().map(|p| p.team_id).collect();
     let main_track_ids: Vec<Uuid> = rows.iter().filter_map(|p| p.main_track_id).collect();
@@ -80,10 +82,13 @@ pub async fn list_sponsor_projects(
             let main_track = project
                 .main_track_id
                 .and_then(|tid| track_map.get(&tid).cloned());
+            let my_sponsor_applications = overlay_snapshot_sponsor_apps(
+                &project,
+                my_apps_map.remove(&project.id).unwrap_or_default(),
+            );
             let chains: Vec<String> = serde_json::from_value(project.chains).unwrap_or_default();
             let tech_stack: TechStackDto =
                 serde_json::from_value(project.tech_stack).unwrap_or_default();
-            let my_sponsor_applications = my_apps_map.remove(&project.id).unwrap_or_default();
             let applied_to_us = !my_sponsor_applications.is_empty();
             let awards = awards_map.remove(&project.id).unwrap_or_default();
 

@@ -43,6 +43,11 @@ export function BasicsStep({
           placeholder="ZeroSlip Vault"
           onChange={(e) => onChange({ name: e.target.value })}
         />
+        {!fieldError("name") && (
+          <p className="text-xs text-muted-foreground">
+            At least 3 characters required to submit
+          </p>
+        )}
         {fieldError("name") && (
           <p role="alert" className="text-xs text-destructive">
             {fieldError("name")}
@@ -77,7 +82,7 @@ export function BasicsStep({
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="project-description">Description</Label>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            Markdown
+            Markdown · {draft.description.length}/20000
           </span>
         </div>
         <Textarea
@@ -101,7 +106,7 @@ export function BasicsStep({
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor="project-how-its-made">How it was built</Label>
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            Markdown
+            Markdown · {draft.howItsMade.length}/20000
           </span>
         </div>
         <Textarea

@@ -30,6 +30,7 @@ pub struct Model {
     pub chains: Json,
     pub deployments: Json,
     pub submitted_at: Option<DateTimeWithTimeZone>,
+    pub submitted_snapshot: Option<Json>,
     pub disqualified_at: Option<DateTimeWithTimeZone>,
     pub disqualification_reason: Option<String>,
     pub created_at: DateTimeWithTimeZone,
