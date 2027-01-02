@@ -1,15 +1,13 @@
-import { Plus, X } from "lucide-react";
+import { useState } from "react";
+import { Plus, Star, X } from "lucide-react";
 import type { DraftSponsorApp } from "@/components/projects/draft-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SimpleSelect } from "@/components/ui/simple-select";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
-const ratings = Array.from({ length: 10 }, (_, i) => ({
-  value: String(i + 1),
-  label: `${i + 1} / 10`,
-}));
+const stars = Array.from({ length: 10 }, (_, i) => i + 1);
 
 export function SponsorApplicationFields({
   app,
@@ -25,6 +23,8 @@ export function SponsorApplicationFields({
   fieldError: (path: string) => string | undefined;
 }) {
   const prefix = `sponsorApplications[${index}]`;
+  const [hoveredStar, setHoveredStar] = useState<number | null>(null);
+  const activeStars = hoveredStar ?? app.feedbackRating ?? 0;
   const links = app.codeReferenceUrls.length ? app.codeReferenceUrls : [""];
   const explanation = fieldError(`${prefix}.integrationExplanation`);
   const linkError = fieldError(`${prefix}.codeReferenceUrls`);
@@ -105,21 +105,51 @@ export function SponsorApplicationFields({
           </p>
         )}
       </div>
-      <div className="grid items-start gap-5 @lg:grid-cols-[11rem_minmax(0,1fr)]">
+      <div className="space-y-5">
         <div className="space-y-2">
-          <Label htmlFor={`rating-${index}`}>Developer experience</Label>
-          <SimpleSelect
-            id={`rating-${index}`}
-            ariaLabel="Developer experience"
-            className="w-full"
-            options={ratings}
-            placeholder="Rate out of 10"
-            disabled={disabled}
-            value={app.feedbackRating?.toString() ?? ""}
-            onValueChange={(v) =>
-              update({ feedbackRating: v ? Number(v) : null })
-            }
-          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-foreground">
+              Developer experience
+            </span>
+            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+              {app.feedbackRating ? `${app.feedbackRating} / 10` : "Required"}
+            </span>
+          </div>
+          <div
+            role="group"
+            aria-label="Developer experience rating out of 10"
+            className="flex flex-wrap items-center gap-1"
+            onMouseLeave={() => setHoveredStar(null)}
+          >
+            {stars.map((score) => {
+              const filled = score <= activeStars;
+              return (
+                <button
+                  key={score}
+                  type="button"
+                  disabled={disabled}
+                  aria-label={`${score} out of 10 stars`}
+                  aria-pressed={app.feedbackRating === score}
+                  onMouseEnter={() => {
+                    if (!disabled) setHoveredStar(score);
+                  }}
+                  onClick={() => update({ feedbackRating: score })}
+                  className="rounded-lg p-1 text-muted-foreground transition-colors hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Star
+                    className={cn(
+                      "size-5 transition-colors",
+                      filled
+                        ? "fill-primary text-primary"
+                        : "text-muted-foreground/60",
+                    )}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                </button>
+              );
+            })}
+          </div>
           {rating && (
             <p role="alert" className="text-xs text-destructive">
               {rating}

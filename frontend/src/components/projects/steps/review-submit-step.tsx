@@ -116,15 +116,17 @@ export function ReviewSubmitStep({
         )}
       </section>
 
-      <section className="space-y-3 border-t border-border pt-6">
+      <section className="space-y-3 pt-2">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-medium text-foreground">
             Required fields
           </h3>
           <span
             className={cn(
-              "font-mono text-xs tabular-nums",
-              missing.length === 0 ? "text-primary" : "text-muted-foreground",
+              "rounded-full px-2.5 py-0.5 font-mono text-xs tabular-nums",
+              missing.length === 0
+                ? "bg-primary/15 text-primary"
+                : "bg-warning/15 text-warning",
             )}
           >
             {missing.length === 0
@@ -134,30 +136,34 @@ export function ReviewSubmitStep({
         </div>
 
         {missing.length === 0 ? (
-          <div className="flex items-center gap-2 rounded-sm border border-primary/40 bg-secondary/30 p-4 text-sm text-primary">
+          <div className="flex items-center gap-2 rounded-xl bg-primary/10 px-4 py-3.5 text-sm text-primary">
             <Check className="size-4" strokeWidth={1.5} aria-hidden="true" />
             <span>
               Every required project and sponsor track field is complete
             </span>
           </div>
         ) : (
-          <div className="border-t border-border">
+          <div className="space-y-2">
             {missing.map((field) => {
               const info = describeMissingField(field);
               return (
-                <div
+                <button
                   key={field}
-                  className="flex items-center justify-between gap-4 border-b border-border py-3 text-sm"
+                  type="button"
+                  onClick={() => onJumpToStep(info.step)}
+                  className="group flex w-full items-center justify-between gap-4 rounded-xl bg-background/40 px-4 py-3 text-left text-sm transition-colors hover:bg-background/70"
                 >
-                  <span className="text-foreground">{info.label}</span>
-                  <button
-                    type="button"
-                    onClick={() => onJumpToStep(info.step)}
-                    className="shrink-0 font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
-                  >
+                  <span className="flex items-center gap-2.5 text-foreground">
+                    <span
+                      className="size-1.5 shrink-0 rounded-full bg-warning"
+                      aria-hidden="true"
+                    />
+                    {info.label}
+                  </span>
+                  <span className="shrink-0 rounded-full bg-foreground/5 px-3 py-1 text-xs font-medium text-muted-foreground transition-colors group-hover:bg-primary/15 group-hover:text-primary">
                     Fix
-                  </button>
-                </div>
+                  </span>
+                </button>
               );
             })}
           </div>
@@ -165,7 +171,7 @@ export function ReviewSubmitStep({
       </section>
 
       {isDirty && eligible && submissionsOpen && (
-        <div className="flex flex-col gap-3 rounded-sm border border-warning/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-warning/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-warning">
             Save your latest edits before submitting so the checklist reflects
             them
@@ -193,7 +199,7 @@ export function ReviewSubmitStep({
       {submitError && (
         <div
           role="alert"
-          className="rounded-sm border border-destructive/60 bg-card px-4 py-3 text-sm text-destructive"
+          className="rounded-xl border border-destructive/60 bg-card px-4 py-3 text-sm text-destructive"
         >
           {submitError}
         </div>
@@ -224,7 +230,7 @@ export function ReviewSubmitStep({
           </Button>
         </div>
       ) : (
-        <div className="rounded-sm border border-border bg-card p-4 text-sm text-foreground">
+        <div className="rounded-xl border border-border bg-card p-4 text-sm text-foreground">
           {eligible
             ? "Submissions are closed."
             : "This project is no longer eligible for judging."}
@@ -240,7 +246,7 @@ export function ReviewSubmitStep({
           if (!open && !isSubmitting) setConfirmOpen(false);
         }}
       >
-        <DialogContent className="z-[61] max-h-[90dvh] gap-5 overflow-y-auto rounded-sm bg-card shadow-none backdrop-blur-none">
+        <DialogContent className="z-[61] max-h-[90dvh] gap-5 overflow-y-auto rounded-2xl bg-card shadow-none backdrop-blur-none">
           {celebration ? (
             <SubmissionCelebration {...celebration} />
           ) : (
@@ -268,7 +274,7 @@ export function ReviewSubmitStep({
                 </p>
               )}
               {hasConflict && (
-                <div className="space-y-2 rounded-sm border border-warning/60 bg-background p-3 text-xs text-warning">
+                <div className="space-y-2 rounded-xl border border-warning/60 bg-background p-3 text-xs text-warning">
                   <p>
                     A teammate saved a newer version of this project. Reload to
                     get their latest changes before submitting.

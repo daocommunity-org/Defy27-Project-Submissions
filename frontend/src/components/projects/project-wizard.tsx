@@ -8,7 +8,6 @@ import {
   Check,
   Loader2,
   RefreshCw,
-  Save,
 } from "lucide-react";
 
 import {
@@ -24,9 +23,18 @@ import { TechContractsStep } from "@/components/projects/steps/tech-contracts-st
 import { TrackLinksStep } from "@/components/projects/steps/track-links-step";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   useSubmitMyProject,
   useUpdateMyProject,
 } from "@/hooks/mutations/use-project-mutations";
+import { useUploadImage } from "@/hooks/mutations/use-upload-image";
 import {
   describeMissingField,
   type ProjectStepId,
@@ -76,9 +84,14 @@ export function ProjectWizard({
   );
   const [revisionOverride, setRevisionOverride] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [stagedLogo, setStagedLogo] = useState<File | null>(null);
+  const [stagedCover, setStagedCover] = useState<File | null>(null);
+  const [stagedGallery, setStagedGallery] = useState<(File | null)[]>([]);
+  const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [hasConflict, setHasConflict] = useState(false);
   const [reloadError, setReloadError] = useState<string | null>(null);
+  const [pendingStep, setPendingStep] = useState<ProjectStepId | null>(null);
   const editVersionRef = useRef(0);
   const [lastIndexMaps, setLastIndexMaps] = useState<{
     galleryIndexMap: number[];
@@ -87,14 +100,26 @@ export function ProjectWizard({
 
   const updateMutation = useUpdateMyProject();
   const submitMutation = useSubmitMyProject();
+  const uploadImageMutation = useUploadImage();
 
-  const isDirty = draftOverride !== null;
+  const hasStagedMedia =
+    stagedLogo !== null ||
+    stagedCover !== null ||
+    stagedGallery.some((f) => f !== null);
   const draft = draftOverride ?? projectToDraft(project);
+  const expectedRevision = revisionOverride ?? project.revision;
+  const isDirty =
+    hasStagedMedia ||
+    (draftOverride !== null &&
+      JSON.stringify(draftToUpdatePayloadWithMaps(draftOverride, expectedRevision).payload) !==
+        JSON.stringify(
+          draftToUpdatePayloadWithMaps(projectToDraft(project), expectedRevision)
+            .payload,
+        ));
   const draftRef = useRef<ProjectDraftState>(draft);
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
-  const expectedRevision = revisionOverride ?? project.revision;
 
   useEffect(() => {
     if (!isDirty && !uploading) return;
@@ -174,9 +199,88 @@ export function ProjectWizard({
     return undefined;
   };
 
-  const missingByStep = new Set<ProjectStepId>(
-    project.completion.missingFields.map((f) => describeMissingField(f).step),
-  );
+  const missingByStep = new Set<ProjectStepId>();
+  if (
+    draft.name.trim().length < 3 ||
+    !draft.tagline.trim() ||
+    !draft.description.trim() ||
+    !draft.howItsMade.trim()
+  ) {
+    missingByStep.add("basics");
+  }
+  if (
+    !draft.mainTrackId.trim() ||
+    !draft.sourceCodeUrl.trim() ||
+    !draft.liveDemoUrl.trim()
+  ) {
+    missingByStep.add("track");
+  }
+  const effectiveGalleryCount = draft.galleryImages.filter(
+    (img, idx) => Boolean(img.url.trim()) || Boolean(stagedGallery[idx]),
+  ).length;
+  if (
+    !(draft.logoUrl.trim() || stagedLogo) ||
+    !(draft.coverImageUrl.trim() || stagedCover) ||
+    effectiveGalleryCount < 3 ||
+    !draft.demoVideoUrl.trim()
+  ) {
+    missingByStep.add("media");
+  }
+  if (draft.techStack.languages.length === 0 || draft.chains.length === 0) {
+    missingByStep.add("tech");
+  }
+  if (
+    draft.sponsorApplications.some(
+      (app) =>
+        !app.integrationExplanation.trim() ||
+        app.codeReferenceUrls.filter((u) => u.trim()).length === 0 ||
+        app.feedbackRating === null ||
+        !app.feedbackComment.trim(),
+    )
+  ) {
+    missingByStep.add("sponsors");
+  }
+  const savedDraft = projectToDraft(project);
+  const dirtyByStep = new Set<ProjectStepId>();
+  if (
+    draft.name.trim() !== savedDraft.name.trim() ||
+    draft.tagline.trim() !== savedDraft.tagline.trim() ||
+    draft.description.trim() !== savedDraft.description.trim() ||
+    draft.howItsMade.trim() !== savedDraft.howItsMade.trim()
+  ) {
+    dirtyByStep.add("basics");
+  }
+  if (
+    draft.mainTrackId.trim() !== savedDraft.mainTrackId.trim() ||
+    draft.sourceCodeUrl.trim() !== savedDraft.sourceCodeUrl.trim() ||
+    draft.liveDemoUrl.trim() !== savedDraft.liveDemoUrl.trim() ||
+    draft.pitchDeckUrl.trim() !== savedDraft.pitchDeckUrl.trim()
+  ) {
+    dirtyByStep.add("track");
+  }
+  if (
+    hasStagedMedia ||
+    draft.logoUrl.trim() !== savedDraft.logoUrl.trim() ||
+    draft.coverImageUrl.trim() !== savedDraft.coverImageUrl.trim() ||
+    draft.demoVideoUrl.trim() !== savedDraft.demoVideoUrl.trim() ||
+    JSON.stringify(draft.galleryImages) !== JSON.stringify(savedDraft.galleryImages)
+  ) {
+    dirtyByStep.add("media");
+  }
+  if (
+    JSON.stringify(draft.techStack) !== JSON.stringify(savedDraft.techStack) ||
+    JSON.stringify(draft.chains) !== JSON.stringify(savedDraft.chains) ||
+    JSON.stringify(draft.deployments) !== JSON.stringify(savedDraft.deployments)
+  ) {
+    dirtyByStep.add("tech");
+  }
+  if (
+    JSON.stringify(draft.sponsorApplications) !==
+    JSON.stringify(savedDraft.sponsorApplications)
+  ) {
+    dirtyByStep.add("sponsors");
+  }
+
   const errorByStep = new Set<ProjectStepId>();
   for (const field of [
     ...(updateMutation.error?.fields ?? []),
@@ -185,16 +289,71 @@ export function ProjectWizard({
     errorByStep.add(describeMissingField(remapServerPath(field.path)).step);
   }
 
+  const clearStagedMedia = () => {
+    setStagedLogo(null);
+    setStagedCover(null);
+    setStagedGallery([]);
+    setMediaUploadError(null);
+  };
+
   const handleSaveDraft = async (): Promise<boolean> => {
     if (uploading) return false;
     if (readOnly) return true;
     setSavedNotice(false);
     setHasConflict(false);
     setReloadError(null);
+    setMediaUploadError(null);
     submitMutation.reset();
+
+    let nextDraft = draftRef.current;
+    if (hasStagedMedia) {
+      setUploading(true);
+      try {
+        let logoUrl = nextDraft.logoUrl;
+        let coverImageUrl = nextDraft.coverImageUrl;
+        const galleryImages = nextDraft.galleryImages.map((img) => ({ ...img }));
+        const nextStagedGallery = [...stagedGallery];
+
+        if (stagedLogo) {
+          const uploaded = await uploadImageMutation.mutateAsync(stagedLogo);
+          logoUrl = uploaded.url;
+          setStagedLogo(null);
+        }
+        if (stagedCover) {
+          const uploaded = await uploadImageMutation.mutateAsync(stagedCover);
+          coverImageUrl = uploaded.url;
+          setStagedCover(null);
+        }
+        for (let i = 0; i < galleryImages.length; i += 1) {
+          const file = nextStagedGallery[i];
+          if (!file) continue;
+          const uploaded = await uploadImageMutation.mutateAsync(file);
+          galleryImages[i] = { ...galleryImages[i], url: uploaded.url };
+          nextStagedGallery[i] = null;
+          setStagedGallery([...nextStagedGallery]);
+        }
+
+        nextDraft = {
+          ...nextDraft,
+          logoUrl,
+          coverImageUrl,
+          galleryImages,
+        };
+        draftRef.current = nextDraft;
+        setDraftOverride(nextDraft);
+      } catch (err) {
+        setMediaUploadError(
+          err instanceof Error ? err.message : "Image upload failed",
+        );
+        return false;
+      } finally {
+        setUploading(false);
+      }
+    }
+
     const startedEditVersion = editVersionRef.current;
     const { payload, galleryIndexMap, deploymentIndexMap } =
-      draftToUpdatePayloadWithMaps(draftRef.current, expectedRevision);
+      draftToUpdatePayloadWithMaps(nextDraft, expectedRevision);
     setLastIndexMaps({ galleryIndexMap, deploymentIndexMap });
     try {
       const updated = await updateMutation.mutateAsync(payload);
@@ -233,6 +392,7 @@ export function ProjectWizard({
     setHasConflict(false);
     setDraftOverride(null);
     setRevisionOverride(null);
+    clearStagedMedia();
     setSavedNotice(false);
     updateMutation.reset();
     submitMutation.reset();
@@ -271,6 +431,35 @@ export function ProjectWizard({
   const currentIdx = STEPS.findIndex((s) => s.id === activeStep);
   const prevStep = currentIdx > 0 ? STEPS[currentIdx - 1] : null;
   const nextStep = currentIdx < STEPS.length - 1 ? STEPS[currentIdx + 1] : null;
+
+  const requestStepChange = (target: ProjectStepId) => {
+    if (target === activeStep) return;
+    setActiveStep(target);
+  };
+
+  const handleDiscardAndSwitch = () => {
+    if (!pendingStep) return;
+    const target = pendingStep;
+    setDraftOverride(null);
+    setRevisionOverride(null);
+    clearStagedMedia();
+    setHasConflict(false);
+    setReloadError(null);
+    updateMutation.reset();
+    submitMutation.reset();
+    setPendingStep(null);
+    setActiveStep(target);
+  };
+
+  const handleSaveAndSwitch = async () => {
+    if (!pendingStep) return;
+    const target = pendingStep;
+    const ok = await handleSaveDraft();
+    setPendingStep(null);
+    if (ok) {
+      setActiveStep(target);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -314,28 +503,6 @@ export function ProjectWizard({
             </>
           )}
         </div>
-
-        {!readOnly && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy || !isDirty}
-            aria-busy={updateMutation.isPending}
-            onClick={() => void handleSaveDraft()}
-          >
-            {updateMutation.isPending ? (
-              <Loader2
-                className="size-4 animate-spin"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-            ) : (
-              <Save className="size-4" strokeWidth={1.5} aria-hidden="true" />
-            )}
-            <span>Save draft</span>
-          </Button>
-        )}
       </div>
 
       {project.status === "SUBMITTED" && submissionsOpen && (
@@ -393,6 +560,15 @@ export function ProjectWizard({
         </div>
       )}
 
+      {mediaUploadError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/50 bg-card px-4 py-3 text-sm text-destructive"
+        >
+          {mediaUploadError}
+        </div>
+      )}
+
       {updateMutation.error && !hasConflict && (
         <div
           role="alert"
@@ -410,16 +586,16 @@ export function ProjectWizard({
           {STEPS.map((step) => {
             const active = activeStep === step.id;
             const hasError = step.id !== "review" && errorByStep.has(step.id);
+            const hasUnsaved = step.id !== "review" && dirtyByStep.has(step.id);
             const hasMissing =
-              project.status === "DRAFT" &&
-              step.id !== "review" &&
-              missingByStep.has(step.id);
+              !readOnly && step.id !== "review" && missingByStep.has(step.id);
             const showCompleteCheck =
               !hasError &&
+              !hasUnsaved &&
               !hasMissing &&
               !readOnly &&
               step.id !== "review" &&
-              step.id !== "sponsors";
+              (step.id !== "sponsors" || draft.sponsorApplications.length > 0);
 
             return (
               <button
@@ -427,7 +603,7 @@ export function ProjectWizard({
                 type="button"
                 aria-current={active ? "step" : undefined}
                 disabled={busy}
-                onClick={() => setActiveStep(step.id)}
+                onClick={() => requestStepChange(step.id)}
                 className={cn(
                   "flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-sm transition-colors",
                   active
@@ -441,25 +617,42 @@ export function ProjectWizard({
                   </span>
                   <span className="truncate">{step.label}</span>
                 </span>
-                {hasError && (
-                  <span
-                    className="size-1.5 shrink-0 rounded-full bg-destructive"
-                    aria-label="Has validation error"
-                  />
-                )}
-                {!hasError && hasMissing && (
-                  <span
-                    className="size-1.5 shrink-0 rounded-full bg-warning"
-                    aria-label="Incomplete"
-                  />
-                )}
-                {showCompleteCheck && (
-                  <Check
-                    className="size-3.5 shrink-0 text-primary"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                )}
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {hasError && (
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                      <span
+                        className="size-1.5 rounded-full bg-destructive"
+                        aria-hidden="true"
+                      />
+                      Error
+                    </span>
+                  )}
+                  {hasUnsaved && (
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-info/15 px-2 py-0.5 text-[11px] font-medium text-info">
+                      <span
+                        className="size-1.5 rounded-full bg-info"
+                        aria-hidden="true"
+                      />
+                      Unsaved
+                    </span>
+                  )}
+                  {hasMissing && (
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-medium text-warning">
+                      <span
+                        className="size-1.5 rounded-full bg-warning"
+                        aria-hidden="true"
+                      />
+                      Pending
+                    </span>
+                  )}
+                  {showCompleteCheck && (
+                    <Check
+                      className="size-3.5 shrink-0 text-primary"
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
               </button>
             );
           })}
@@ -489,7 +682,57 @@ export function ProjectWizard({
               uploading={uploading}
               onBusy={setUploading}
               draft={draft}
+              stagedLogo={stagedLogo}
+              stagedCover={stagedCover}
+              stagedGallery={stagedGallery}
               onChange={updateDraft}
+              onStageLogo={(file) => {
+                setMediaUploadError(null);
+                setSavedNotice(false);
+                setStagedLogo(file);
+                setRevisionOverride((prev) => prev ?? project.revision);
+              }}
+              onStageCover={(file) => {
+                setMediaUploadError(null);
+                setSavedNotice(false);
+                setStagedCover(file);
+                setRevisionOverride((prev) => prev ?? project.revision);
+              }}
+              onStageGallery={(index, file) => {
+                setMediaUploadError(null);
+                setSavedNotice(false);
+                setStagedGallery((prev) => {
+                  const next = [...prev];
+                  next[index] = file;
+                  return next;
+                });
+                setRevisionOverride((prev) => prev ?? project.revision);
+              }}
+              onAddGallery={(file) => {
+                setMediaUploadError(null);
+                setSavedNotice(false);
+                const nextIndex = draftRef.current.galleryImages.length;
+                setStagedGallery((prev) => {
+                  const next = [...prev];
+                  next[nextIndex] = file;
+                  return next;
+                });
+                updateDraft((prev) => ({
+                  galleryImages: [
+                    ...prev.galleryImages,
+                    { url: "", caption: "" },
+                  ],
+                }));
+              }}
+              onRemoveGallery={(index) => {
+                setMediaUploadError(null);
+                setStagedGallery((prev) => prev.filter((_, i) => i !== index));
+                updateDraft((prev) => ({
+                  galleryImages: prev.galleryImages.filter(
+                    (_, i) => i !== index,
+                  ),
+                }));
+              }}
               disabled={readOnly || updateMutation.isPending}
               fieldError={fieldError}
             />
@@ -522,7 +765,7 @@ export function ProjectWizard({
               hasConflict={hasConflict}
               reloadError={reloadError}
               onReloadLatest={handleReloadAfterConflict}
-              onJumpToStep={setActiveStep}
+              onJumpToStep={requestStepChange}
               onSaveDraft={handleSaveDraft}
               onConfirmSubmit={handleConfirmSubmit}
             />
@@ -536,7 +779,7 @@ export function ProjectWizard({
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  onClick={() => setActiveStep(prevStep.id)}
+                  onClick={() => requestStepChange(prevStep.id)}
                 >
                   <ChevronLeft
                     className="size-4"
@@ -588,6 +831,67 @@ export function ProjectWizard({
           </div>
         </div>
       </div>
+
+      <Dialog
+        open={pendingStep !== null}
+        onOpenChange={(open) => {
+          if (!open && !updateMutation.isPending) setPendingStep(null);
+        }}
+      >
+        <DialogContent className="rounded-2xl">
+          <DialogHeader>
+            <DialogTitle>Save changes before leaving?</DialogTitle>
+            <DialogDescription>
+              You have unsaved edits in{" "}
+              <span className="font-medium text-foreground">
+                {STEPS[currentIdx]?.label}
+              </span>
+              . Save them before switching to{" "}
+              <span className="font-medium text-foreground">
+                {STEPS.find((s) => s.id === pendingStep)?.label}
+              </span>
+              , or discard your edits.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={updateMutation.isPending}
+              onClick={() => setPendingStep(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={updateMutation.isPending}
+              onClick={handleDiscardAndSwitch}
+              className="text-destructive hover:border-destructive/60"
+            >
+              Discard
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={uploading || updateMutation.isPending}
+              aria-busy={updateMutation.isPending}
+              onClick={() => void handleSaveAndSwitch()}
+            >
+              {updateMutation.isPending && (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              )}
+              <span>Save &amp; switch</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

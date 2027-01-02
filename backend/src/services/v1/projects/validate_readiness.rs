@@ -59,6 +59,13 @@ pub fn collect_submission_readiness_errors(
     {
         errors.push(req_err("sourceCodeUrl", "Source code URL is required"));
     }
+    if project
+        .live_demo_url
+        .as_deref()
+        .is_none_or(|s| s.trim().is_empty())
+    {
+        errors.push(req_err("liveDemoUrl", "Live demo URL is required"));
+    }
 
     // Step 3: Media.
     if project
@@ -77,10 +84,10 @@ pub fn collect_submission_readiness_errors(
     }
     let gallery: Vec<GalleryImageDto> =
         serde_json::from_value(project.gallery_images.clone()).unwrap_or_default();
-    if gallery.is_empty() {
+    if gallery.len() < 3 {
         errors.push(req_err(
             "galleryImages",
-            "At least 1 gallery image is required",
+            "At least 3 gallery screenshots are required",
         ));
     }
     if project

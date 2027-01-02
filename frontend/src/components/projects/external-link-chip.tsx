@@ -16,7 +16,7 @@ export function ExternalLinkChip({
       href={safe}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex h-8 items-center gap-1.5 rounded-sm border border-border bg-card px-3 text-xs text-foreground transition-colors hover:border-primary/60 hover:text-primary"
+      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs text-foreground transition-colors hover:border-primary/60 hover:text-primary"
     >
       <span>{label}</span>
       <ExternalLink className="size-3.5" strokeWidth={1.5} aria-hidden="true" />

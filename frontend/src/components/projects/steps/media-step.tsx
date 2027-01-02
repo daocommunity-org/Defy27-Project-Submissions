@@ -7,11 +7,19 @@ import type { ProjectDraftState } from "@/components/projects/draft-state";
 
 interface MediaStepProps {
   draft: ProjectDraftState;
+  stagedLogo: File | null;
+  stagedCover: File | null;
+  stagedGallery: (File | null)[];
   onChange: (
     patch:
       | Partial<ProjectDraftState>
       | ((prev: ProjectDraftState) => Partial<ProjectDraftState>),
   ) => void;
+  onStageLogo: (file: File | null) => void;
+  onStageCover: (file: File | null) => void;
+  onStageGallery: (index: number, file: File) => void;
+  onAddGallery: (file: File) => void;
+  onRemoveGallery: (index: number) => void;
   disabled: boolean;
   uploading: boolean;
   onBusy: (busy: boolean) => void;
@@ -20,7 +28,15 @@ interface MediaStepProps {
 
 export function MediaStep({
   draft,
+  stagedLogo,
+  stagedCover,
+  stagedGallery,
   onChange,
+  onStageLogo,
+  onStageCover,
+  onStageGallery,
+  onAddGallery,
+  onRemoveGallery,
   disabled,
   uploading,
   onBusy,
@@ -42,7 +58,7 @@ export function MediaStep({
       <header className="space-y-1">
         <h2 className="text-lg font-medium">Media and video</h2>
         <p className="text-sm text-muted-foreground">
-          PNG, JPEG or WebP · Up to 20 MB per image
+          PNG, JPEG or WebP · Up to 20 MB per image · Uploaded when you save
         </p>
       </header>
       <div className="grid items-start gap-5 @sm:grid-cols-[9fr_16fr]">
@@ -53,9 +69,13 @@ export function MediaStep({
             hint="1:1"
             square
             value={draft.logoUrl}
+            stagedFile={stagedLogo}
             error={fieldError("logoUrl")}
-            onUpload={(logoUrl) => onChange({ logoUrl })}
-            onRemove={() => onChange({ logoUrl: "" })}
+            onStage={(file) => onStageLogo(file)}
+            onRemove={() => {
+              onStageLogo(null);
+              onChange({ logoUrl: "" });
+            }}
           />
         </div>
         <MediaUpload
@@ -63,9 +83,13 @@ export function MediaStep({
           label="Cover image"
           hint="16:9"
           value={draft.coverImageUrl}
+          stagedFile={stagedCover}
           error={fieldError("coverImageUrl")}
-          onUpload={(coverImageUrl) => onChange({ coverImageUrl })}
-          onRemove={() => onChange({ coverImageUrl: "" })}
+          onStage={(file) => onStageCover(file)}
+          onRemove={() => {
+            onStageCover(null);
+            onChange({ coverImageUrl: "" });
+          }}
         />
       </div>
       <div className="space-y-2">
@@ -93,7 +117,12 @@ export function MediaStep({
       </div>
       <section className="space-y-4 border-t border-border pt-5">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-medium">Screenshots</h3>
+          <h3 className="text-sm font-medium">
+            Screenshots{" "}
+            <span className="font-normal text-muted-foreground">
+              (minimum 3 required)
+            </span>
+          </h3>
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
             {galleryImages.length}/6
           </span>
@@ -121,15 +150,10 @@ export function MediaStep({
                   {...common}
                   label={`Screenshot ${i + 1}`}
                   value={image.url}
-                  onUpload={(url) => updateImage(i, { url })}
+                  stagedFile={stagedGallery[i] ?? null}
+                  onStage={(file) => onStageGallery(i, file)}
                   error={fieldError(`galleryImages[${i}].url`)}
-                  onRemove={() =>
-                    onChange((prev) => ({
-                      galleryImages: prev.galleryImages.filter(
-                        (_, n) => n !== i,
-                      ),
-                    }))
-                  }
+                  onRemove={() => onRemoveGallery(i)}
                 />
                 <Input
                   aria-label={`Caption for screenshot ${i + 1}`}
@@ -153,11 +177,7 @@ export function MediaStep({
               {...common}
               label="Add screenshot"
               compact={!galleryImages.length}
-              onUpload={(url) =>
-                onChange((prev) => ({
-                  galleryImages: [...prev.galleryImages, { url, caption: "" }],
-                }))
-              }
+              onStage={(file) => onAddGallery(file)}
             />
           )}
         </div>

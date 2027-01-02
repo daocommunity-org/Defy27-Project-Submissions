@@ -6,7 +6,6 @@ import type { DeploymentDto, DeploymentNetwork } from "@/types/api/projects";
 const networks: { value: DeploymentNetwork; label: string }[] = [
   { value: "MAINNET", label: "Mainnet" },
   { value: "TESTNET", label: "Testnet" },
-  { value: "LOCALNET", label: "Localnet" },
 ];
 
 export function DeploymentFields({

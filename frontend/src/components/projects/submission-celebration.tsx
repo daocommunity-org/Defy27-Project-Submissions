@@ -38,7 +38,7 @@ export function SubmissionCelebration({
         href={share.x}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-sm border border-foreground/20 bg-foreground/5 px-4 text-sm font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring"
+        className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl border border-foreground/20 bg-foreground/5 px-4 text-sm font-medium text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring"
       >
         <XIcon />
         Post on X

@@ -38,11 +38,11 @@ export function TrackLinksStep({
         </legend>
 
         {mainTracks.length === 0 ? (
-          <p className="rounded-sm border border-border bg-card p-4 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground backdrop-blur-md">
             Main tracks have not been published yet
           </p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             {mainTracks.map((track) => {
               const selected = draft.mainTrackId === track.id;
               return (
@@ -58,38 +58,22 @@ export function TrackLinksStep({
                     })
                   }
                   className={cn(
-                    "flex flex-col items-start gap-2 rounded-sm border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                    "flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-left backdrop-blur-md transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                     selected
-                      ? "border-primary bg-secondary/40"
-                      : "border-border bg-card hover:border-foreground/40",
+                      ? "border-primary/70 bg-background/70 text-foreground"
+                      : "border-border/60 bg-background/40 text-muted-foreground hover:border-foreground/30 hover:bg-background/60 hover:text-foreground",
                   )}
                 >
-                  <div className="flex w-full items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-foreground">
-                      {track.name}
-                    </span>
-                    <span
-                      className={cn(
-                        "size-2 shrink-0",
-                        selected ? "bg-primary" : "border border-border",
-                      )}
-                      aria-hidden="true"
-                    />
-                  </div>
-                  {track.description && (
-                    <p className="text-xs text-muted-foreground">
-                      {track.description}
-                    </p>
-                  )}
-                  {track.prizes.length > 0 && (
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 font-mono text-[11px] text-muted-foreground tabular-nums">
-                      {track.prizes.map((p) => (
-                        <span key={p.id}>
-                          {p.prizeName}: {p.prize}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <span className="text-sm font-medium">{track.name}</span>
+                  <span
+                    className={cn(
+                      "size-2 shrink-0 rounded-full transition-colors",
+                      selected
+                        ? "bg-primary"
+                        : "border border-border/80 bg-transparent",
+                    )}
+                    aria-hidden="true"
+                  />
                 </button>
               );
             })}
@@ -124,12 +108,7 @@ export function TrackLinksStep({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
-            <Label htmlFor="project-live-demo-url">
-              Live demo URL{" "}
-              <span className="font-normal text-muted-foreground">
-                (optional)
-              </span>
-            </Label>
+            <Label htmlFor="project-live-demo-url">Live demo URL</Label>
             <Input
               id="project-live-demo-url"
               type="url"

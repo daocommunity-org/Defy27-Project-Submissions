@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +11,10 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUploadImage } from "@/hooks/mutations/use-upload-image";
+import {
+  isAllowedImageFile,
+  MAX_RAW_IMAGE_BYTES,
+} from "@/lib/media/convert-to-webp";
 import { safeExternalUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
 
@@ -18,11 +22,13 @@ interface MediaUploadProps {
   label: string;
   hint?: string;
   value?: string;
+  stagedFile?: File | null;
   disabled: boolean;
   error?: string;
   square?: boolean;
   compact?: boolean;
-  onUpload: (url: string) => void;
+  onUpload?: (url: string) => void;
+  onStage?: (file: File) => void;
   onRemove?: () => void;
   onBusy: (busy: boolean) => void;
 }
@@ -31,11 +37,13 @@ export function MediaUpload({
   label,
   hint,
   value,
+  stagedFile = null,
   disabled,
   error,
   square,
   compact,
   onUpload,
+  onStage,
   onRemove,
   onBusy,
 }: MediaUploadProps) {
@@ -44,14 +52,49 @@ export function MediaUpload({
   const [confirm, setConfirm] = useState(false);
   const [loaded, setLoaded] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const preview = safeExternalUrl(value);
-  const action = value ? "Replace" : "Upload";
-  const adding = value === undefined;
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [blobPreview, setBlobPreview] = useState<{
+    file: File;
+    url: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!stagedFile) return;
+    const url = URL.createObjectURL(stagedFile);
+    const frame = window.requestAnimationFrame(() =>
+      setBlobPreview({ file: stagedFile, url }),
+    );
+    return () => {
+      window.cancelAnimationFrame(frame);
+      URL.revokeObjectURL(url);
+    };
+  }, [stagedFile]);
+
+  const stagedUrl =
+    stagedFile && blobPreview?.file === stagedFile ? blobPreview.url : null;
+  const preview = stagedUrl ?? safeExternalUrl(value);
+  const action = value || stagedFile ? "Replace" : "Upload";
+  const adding = value === undefined && !stagedFile;
   const busy = upload.isPending;
   const unavailable = !!preview && failed === preview;
-  const message = upload.error?.message ?? error;
+  const message = localError ?? upload.error?.message ?? error;
   const select = async (file?: File) => {
     if (!file || disabled || busy) return;
+    setLocalError(null);
+    if (!isAllowedImageFile(file)) {
+      setLocalError("Choose a PNG, JPEG, or WebP image");
+      return;
+    }
+    if (file.size > MAX_RAW_IMAGE_BYTES) {
+      setLocalError("Image must be 20 MB or smaller before compression");
+      return;
+    }
+    if (onStage) {
+      setFailed(null);
+      onStage(file);
+      return;
+    }
+    if (!onUpload) return;
     onBusy(true);
     try {
       const result = await upload.mutateAsync(file);
@@ -93,7 +136,7 @@ export function MediaUpload({
       />
       <div
         className={cn(
-          "relative overflow-hidden rounded-sm border bg-card",
+          "relative overflow-hidden rounded-xl border bg-card",
           compact ? "h-24" : square ? "aspect-square" : "aspect-video",
           !value && "border-dashed border-foreground/25",
         )}
@@ -139,7 +182,7 @@ export function MediaUpload({
             size="sm"
             variant={value ? "outline" : "ghost"}
             className={cn(
-              "rounded-sm! px-2!",
+              "rounded-lg! px-2!",
               value
                 ? "bg-background!"
                 : "h-full! w-full flex-col gap-2 hover:bg-foreground/5",
@@ -161,7 +204,7 @@ export function MediaUpload({
               type="button"
               variant="outline"
               size="icon-sm"
-              className="size-8 rounded-sm bg-background! hover:text-destructive"
+              className="size-8 rounded-lg bg-background! hover:text-destructive"
               aria-label={`Remove ${label.toLowerCase()}`}
               disabled={disabled || busy}
               onClick={() => setConfirm(true)}

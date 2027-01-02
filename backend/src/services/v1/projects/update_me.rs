@@ -21,8 +21,8 @@ use crate::services::common::auth::reverify_actor_role;
 use crate::services::common::event::assert_event_window_open;
 use crate::services::common::storage::delete_unreferenced_urls;
 use crate::services::v1::projects::{
-    build_project_detail, collect_submission_readiness_errors, normalize_deployments,
-    normalize_gallery_images, normalize_sponsor_applications, normalize_tech_stack,
+    build_project_detail, normalize_deployments, normalize_gallery_images,
+    normalize_sponsor_applications, normalize_tech_stack,
 };
 use crate::state::AppState;
 use crate::utils::validation::{
@@ -52,8 +52,8 @@ fn collect_project_image_urls(project: &projects::Model) -> Vec<String> {
 
 /// Partially updates the team's project inside the open event window with optimistic concurrency.
 ///
-/// Works on `DRAFT` (incomplete fields allowed) and `SUBMITTED` (rolls back if a required field
-/// would become invalid). Rejects `DISQUALIFIED` projects with `403 FORBIDDEN`.
+/// Works on `DRAFT` and `SUBMITTED` (missing required fields are reported as `completion.missingFields`
+/// and strictly enforced on `POST /api/v1/projects/me/submit`). Rejects `DISQUALIFIED` with `403 FORBIDDEN`.
 pub async fn update_my_project(
     state: &AppState,
     auth: &AuthContext,
@@ -397,17 +397,6 @@ pub async fn update_my_project(
     } else {
         projects_repo::list_project_sponsor_applications(&txn, project_id).await?
     };
-
-    // Submitted projects must remain valid across edits (returning Err rolls back the transaction).
-    if updated.status == ProjectStatus::Submitted {
-        let missing = collect_submission_readiness_errors(&updated, &final_apps);
-        if !missing.is_empty() {
-            return Err(AppError::ValidationFailed {
-                message: "Submitted project must keep all required fields valid".to_string(),
-                fields: missing,
-            });
-        }
-    }
 
     record_audit(
         &txn,

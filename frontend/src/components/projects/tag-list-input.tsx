@@ -129,7 +129,7 @@ export function TagListInput({
           {values.map((item) => (
             <li
               key={item}
-              className="inline-flex max-w-full items-center gap-1.5 wrap-anywhere rounded-sm border border-border bg-card px-2 py-1 text-xs text-foreground"
+              className="inline-flex max-w-full items-center gap-1.5 wrap-anywhere rounded-lg border border-border bg-card px-2 py-1 text-xs text-foreground"
             >
               <span>{item}</span>
               {!disabled && (
