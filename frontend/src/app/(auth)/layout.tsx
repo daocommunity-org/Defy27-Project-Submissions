@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { publicType } from "@/components/public/type";
 
 import styles from "./login.module.css";
+
+export const metadata: Metadata = {
+  title: "Sign in",
+  description: "Sign in to Defy '27 with your registered Google account.",
+  robots: { index: false, follow: false },
+};
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
