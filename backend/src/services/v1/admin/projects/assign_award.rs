@@ -9,7 +9,7 @@ use crate::dto::v1::admin::projects::AwardProjectRequest;
 use crate::dto::v1::projects::ProjectAwardDto;
 use crate::errors::{AppError, AppResult};
 use crate::middleware::auth::AuthContext;
-use crate::models::enums::{PlatformRole, ProjectStatus};
+use crate::models::enums::{PlatformRole, ProjectStatus, TrackKind};
 use crate::models::project_awards;
 use crate::repositories::projects as projects_repo;
 use crate::repositories::tracks as tracks_repo;
@@ -62,6 +62,24 @@ pub async fn assign_project_award(
     let track = tracks_repo::find_track_by_id(&txn, prize.track_id)
         .await?
         .ok_or_else(|| AppError::NotFound("track not found".to_string()))?;
+
+    match track.kind {
+        TrackKind::Main => {
+            if project.main_track_id != Some(track.id) {
+                return Err(AppError::Conflict(
+                    "project did not apply to this main track".to_string(),
+                ));
+            }
+        }
+        TrackKind::Sponsor => {
+            let apps = projects_repo::list_project_sponsor_applications(&txn, project.id).await?;
+            if !apps.iter().any(|app| app.track_id == track.id) {
+                return Err(AppError::Conflict(
+                    "project did not apply to this sponsor track".to_string(),
+                ));
+            }
+        }
+    }
 
     let sponsor_name = if let Some(sid) = track.sponsor_id {
         tracks_repo::list_sponsors_by_ids(&txn, &[sid])

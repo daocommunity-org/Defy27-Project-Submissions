@@ -116,8 +116,16 @@ export function AdminProjectDetailView({
         awardedIds.add(award.prizeId);
       }
     }
+    const eligibleTrackIds = new Set<string>();
+    if (project?.mainTrack?.id) {
+      eligibleTrackIds.add(project.mainTrack.id);
+    }
+    for (const app of project?.sponsorApplications ?? []) {
+      eligibleTrackIds.add(app.trackId);
+    }
     const options: { id: string; label: string }[] = [];
     for (const track of tracksQuery.data?.items ?? []) {
+      if (!eligibleTrackIds.has(track.id)) continue;
       for (const prize of track.prizes) {
         if (!awardedIds.has(prize.id)) {
           options.push({
@@ -128,7 +136,7 @@ export function AdminProjectDetailView({
       }
     }
     return options;
-  }, [allProjectsQuery.data?.items, project?.awards, tracksQuery.data]);
+  }, [allProjectsQuery.data?.items, project, tracksQuery.data]);
 
   const selectedPrizeLabel = useMemo(
     () =>
