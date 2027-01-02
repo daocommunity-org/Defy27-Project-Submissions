@@ -12,10 +12,14 @@ import type {
   ListAdminProjectsResponse,
 } from "@/types/api/admin";
 
-export function useAdminProjects(params: ListAdminProjectsParams = {}) {
+export function useAdminProjects(
+  params: ListAdminProjectsParams = {},
+  enabled = true,
+) {
   return useQuery<ListAdminProjectsResponse, ApiError>({
     queryKey: queryKeys.admin.projects.list(params),
     queryFn: () => listAdminProjects(params),
+    enabled,
   });
 }
 

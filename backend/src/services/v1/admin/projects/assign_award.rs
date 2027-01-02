@@ -46,6 +46,17 @@ pub async fn assign_project_award(
         .await?
         .ok_or_else(|| AppError::NotFound("prize not found".to_string()))?;
 
+    if let Some(existing) = projects_repo::find_project_award_by_prize_id(&txn, prize.id).await? {
+        if existing.project_id == project.id {
+            return Err(AppError::Conflict(
+                "project already has this prize awarded".to_string(),
+            ));
+        }
+        return Err(AppError::Conflict(
+            "prize has already been awarded to another project".to_string(),
+        ));
+    }
+
     let now = Utc::now().fixed_offset();
 
     let track = tracks_repo::find_track_by_id(&txn, prize.track_id)
@@ -76,7 +87,7 @@ pub async fn assign_project_award(
         Ok(row) => row,
         Err(err) if is_unique_violation(&err) => {
             return Err(AppError::Conflict(
-                "project already has this prize awarded".to_string(),
+                "prize has already been awarded".to_string(),
             ));
         }
         Err(err) => return Err(err.into()),
