@@ -12,6 +12,8 @@ use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
+use crate::services::common::storage::delete_unreferenced_urls;
+use crate::services::v1::projects::collect_all_project_media_urls;
 use crate::state::AppState;
 use crate::utils::validation::validate_reason;
 
@@ -32,7 +34,11 @@ pub async fn admin_disband_team(
         .ok_or_else(|| AppError::NotFound("team not found".to_string()))?;
 
     let member_count = teams_repo::count_team_members(&txn, team.id).await?;
-    let project = projects_repo::find_project_by_team_id(&txn, team.id).await?;
+    let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
+    let old_media_urls = project
+        .as_ref()
+        .map(collect_all_project_media_urls)
+        .unwrap_or_default();
     let team_name = team.name.clone();
     let leader_id = team.leader_id;
 
@@ -56,5 +62,8 @@ pub async fn admin_disband_team(
     .await?;
 
     txn.commit().await?;
+    if !old_media_urls.is_empty() {
+        delete_unreferenced_urls(state, old_media_urls, &[]).await;
+    }
     Ok(())
 }

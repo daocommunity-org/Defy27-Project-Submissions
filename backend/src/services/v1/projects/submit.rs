@@ -18,8 +18,10 @@ use crate::repositories::tracks as tracks_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
 use crate::services::common::event::assert_event_window_open;
+use crate::services::common::storage::delete_unreferenced_urls;
 use crate::services::v1::projects::{
-    build_project_detail, build_submitted_snapshot, collect_submission_readiness_errors,
+    build_project_detail, build_submitted_snapshot, collect_all_project_media_urls,
+    collect_submission_readiness_errors,
 };
 use crate::state::AppState;
 
@@ -129,6 +131,7 @@ pub async fn submit_my_project(
         });
     }
 
+    let old_media_urls = collect_all_project_media_urls(&existing);
     let next_revision = existing
         .revision
         .checked_add(1)
@@ -166,5 +169,10 @@ pub async fn submit_my_project(
     .await?;
 
     txn.commit().await?;
+    if !old_media_urls.is_empty() {
+        let keep_owned = collect_all_project_media_urls(&submitted);
+        let keep_refs: Vec<Option<&str>> = keep_owned.iter().map(|s| Some(s.as_str())).collect();
+        delete_unreferenced_urls(state, old_media_urls, &keep_refs).await;
+    }
     Ok(build_project_detail(submitted, apps))
 }
