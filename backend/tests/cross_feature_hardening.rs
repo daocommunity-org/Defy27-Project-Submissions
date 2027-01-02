@@ -247,7 +247,8 @@ async fn submitted_team_cannot_shrink_below_min_size_or_disband() {
     );
     let mut statuses = vec![r1.0, r2.0];
     statuses.sort();
-    assert_eq!(statuses, vec![StatusCode::NO_CONTENT, StatusCode::CONFLICT]);
+    // After submission, leaving/removing is completely locked even above min_team_size.
+    assert_eq!(statuses, vec![StatusCode::CONFLICT, StatusCode::CONFLICT]);
 
     // Identify the remaining non-leader.
     let remaining_member = if r1.0 == StatusCode::NO_CONTENT {

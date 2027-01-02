@@ -8,8 +8,9 @@ use uuid::Uuid;
 use crate::dto::v1::teams::{TeamDetailDto, UpdateTeamRequest};
 use crate::errors::{AppError, AppResult, FieldError};
 use crate::middleware::auth::AuthContext;
-use crate::models::enums::PlatformRole;
+use crate::models::enums::{PlatformRole, ProjectStatus};
 use crate::models::teams;
+use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
@@ -62,6 +63,18 @@ pub async fn update_team(
     if existing.leader_id != auth.user.id {
         return Err(AppError::Forbidden(
             "only the team leader can update this team".to_string(),
+        ));
+    }
+
+    let project = projects_repo::find_project_by_team_id_for_update(&txn, existing.id).await?;
+    let has_submitted_project = project.is_some_and(|p| {
+        p.status == ProjectStatus::Submitted
+            || (p.status == ProjectStatus::Disqualified && p.submitted_at.is_some())
+    });
+    if has_submitted_project && (next_name.is_some() || rotate) {
+        return Err(AppError::Conflict(
+            "only team leadership transfer is allowed after its project has been submitted"
+                .to_string(),
         ));
     }
 

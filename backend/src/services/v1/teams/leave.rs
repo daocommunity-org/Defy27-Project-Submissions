@@ -24,7 +24,7 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
     let txn = state.db.begin().await?;
     reverify_actor_role(&txn, auth, &[PlatformRole::Participant]).await?;
     let now = Utc::now().fixed_offset();
-    let settings = assert_event_window_open(&txn, now).await?;
+    let _settings = assert_event_window_open(&txn, now).await?;
 
     let membership = teams_repo::find_member_by_user_id(&txn, auth.user.id)
         .await?
@@ -47,16 +47,16 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
         p.status == ProjectStatus::Submitted
             || (p.status == ProjectStatus::Disqualified && p.submitted_at.is_some())
     });
+    if has_submitted_project {
+        return Err(AppError::Conflict(
+            "cannot leave or disband a team after its project has been submitted".to_string(),
+        ));
+    }
     let count = teams_repo::count_team_members(&txn, team.id).await?;
     if team.leader_id == auth.user.id {
         if count > 1 {
             return Err(AppError::Conflict(
                 "transfer leadership before leaving team".to_string(),
-            ));
-        }
-        if has_submitted_project {
-            return Err(AppError::Conflict(
-                "cannot disband a team after its project has been submitted".to_string(),
             ));
         }
 
@@ -72,14 +72,6 @@ pub async fn leave_team(state: &AppState, auth: &AuthContext) -> AppResult<()> {
         )
         .await?;
     } else {
-        if has_submitted_project
-            && count.saturating_sub(1) < u64::try_from(settings.min_team_size).unwrap_or(0)
-        {
-            return Err(AppError::Conflict(
-                "cannot leave team: remaining members would fall below minTeamSize for a submitted project"
-                    .to_string(),
-            ));
-        }
         let deleted = teams_repo::delete_team_member(&txn, team.id, auth.user.id).await?;
         if deleted == 0 {
             return Err(AppError::NotFound(
