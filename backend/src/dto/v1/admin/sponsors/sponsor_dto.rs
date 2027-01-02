@@ -20,6 +20,18 @@ pub struct SponsorDto {
     pub description: Option<String>,
     /// Optional website URL.
     pub website_url: Option<String>,
+    /// Optional X (Twitter) profile URL.
+    pub x_url: Option<String>,
+    /// Optional LinkedIn profile/company URL.
+    pub linkedin_url: Option<String>,
+    /// Optional Instagram profile URL.
+    pub instagram_url: Option<String>,
+    /// Optional GitHub organization/profile URL.
+    pub github_url: Option<String>,
+    /// Optional Discord invite/server URL.
+    pub discord_url: Option<String>,
+    /// Optional Telegram group/channel URL.
+    pub telegram_url: Option<String>,
     /// Creation timestamp (UTC).
     pub created_at: DateTime<FixedOffset>,
     /// User UUID of the root `ADMIN` who created the sponsor organization.
@@ -38,6 +50,12 @@ impl From<sponsors::Model> for SponsorDto {
             logo_url: model.logo_url,
             description: model.description,
             website_url: model.website_url,
+            x_url: model.x_url,
+            linkedin_url: model.linkedin_url,
+            instagram_url: model.instagram_url,
+            github_url: model.github_url,
+            discord_url: model.discord_url,
+            telegram_url: model.telegram_url,
             created_at: model.created_at,
             created_by: model.created_by,
             updated_at: model.updated_at,

@@ -15,7 +15,9 @@ use crate::services::common::audit::record_audit;
 use crate::services::common::auth::reverify_actor_role;
 use crate::state::AppState;
 use crate::utils::db::is_unique_violation;
-use crate::utils::validation::normalize_optional_http_url;
+use crate::utils::validation::{
+    normalize_optional_http_url, validate_https_url, validate_nullable_custom_url,
+};
 
 /// Updates a sponsor organization, maintains `updated_at`/`updated_by`, and records `SPONSOR_UPDATED`.
 pub async fn update_sponsor(
@@ -28,6 +30,12 @@ pub async fn update_sponsor(
         && req.logo_url.is_none()
         && req.description.is_none()
         && req.website_url.is_none()
+        && req.x_url.is_none()
+        && req.linkedin_url.is_none()
+        && req.instagram_url.is_none()
+        && req.github_url.is_none()
+        && req.discord_url.is_none()
+        && req.telegram_url.is_none()
     {
         return Err(AppError::ValidationFailed {
             message: "At least one field must be provided".to_string(),
@@ -65,6 +73,45 @@ pub async fn update_sponsor(
         Some(opt) => Some(normalize_optional_http_url(opt, "websiteUrl")?),
         None => None,
     };
+    let mut url_fields = Vec::new();
+    let next_x =
+        validate_nullable_custom_url(req.x_url, "xUrl", validate_https_url, &mut url_fields);
+    let next_linkedin = validate_nullable_custom_url(
+        req.linkedin_url,
+        "linkedinUrl",
+        validate_https_url,
+        &mut url_fields,
+    );
+    let next_instagram = validate_nullable_custom_url(
+        req.instagram_url,
+        "instagramUrl",
+        validate_https_url,
+        &mut url_fields,
+    );
+    let next_github = validate_nullable_custom_url(
+        req.github_url,
+        "githubUrl",
+        validate_https_url,
+        &mut url_fields,
+    );
+    let next_discord = validate_nullable_custom_url(
+        req.discord_url,
+        "discordUrl",
+        validate_https_url,
+        &mut url_fields,
+    );
+    let next_telegram = validate_nullable_custom_url(
+        req.telegram_url,
+        "telegramUrl",
+        validate_https_url,
+        &mut url_fields,
+    );
+    if !url_fields.is_empty() {
+        return Err(AppError::ValidationFailed {
+            message: "Invalid social URL".to_string(),
+            fields: url_fields,
+        });
+    }
     let next_description = match req.description {
         Some(Some(raw)) => {
             let trimmed = raw.trim().to_string();
@@ -126,6 +173,36 @@ pub async fn update_sponsor(
     if let Some(website) = next_website {
         active.website_url = Set(website);
         changed_fields.push("websiteUrl");
+    }
+
+    if let Some(x_url) = next_x {
+        active.x_url = Set(x_url);
+        changed_fields.push("xUrl");
+    }
+
+    if let Some(linkedin_url) = next_linkedin {
+        active.linkedin_url = Set(linkedin_url);
+        changed_fields.push("linkedinUrl");
+    }
+
+    if let Some(instagram_url) = next_instagram {
+        active.instagram_url = Set(instagram_url);
+        changed_fields.push("instagramUrl");
+    }
+
+    if let Some(github_url) = next_github {
+        active.github_url = Set(github_url);
+        changed_fields.push("githubUrl");
+    }
+
+    if let Some(discord_url) = next_discord {
+        active.discord_url = Set(discord_url);
+        changed_fields.push("discordUrl");
+    }
+
+    if let Some(telegram_url) = next_telegram {
+        active.telegram_url = Set(telegram_url);
+        changed_fields.push("telegramUrl");
     }
 
     active.updated_at = Set(now);

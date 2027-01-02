@@ -19,4 +19,22 @@ pub struct CreateSponsorRequest {
     /// Optional website URL (`http://` or `https://`).
     #[validate(length(max = 2048, message = "Must be at most 2048 characters"))]
     pub website_url: Option<String>,
+    /// Optional X (Twitter) profile URL (`https://`, max 2048 chars).
+    #[validate(length(max = 2048, message = "Must be at most 2048 characters"))]
+    pub x_url: Option<String>,
+    /// Optional LinkedIn profile/company URL (`https://`, max 2048 chars).
+    #[validate(length(max = 2048, message = "Must be at most 2048 characters"))]
+    pub linkedin_url: Option<String>,
+    /// Optional Instagram profile URL (`https://`, max 2048 chars).
+    #[validate(length(max = 2048, message = "Must be at most 2048 characters"))]
+    pub instagram_url: Option<String>,
+    /// Optional GitHub organization/profile URL (`https://`, max 2048 chars).
+    #[validate(length(max = 2048, message = "Must be at most 2048 characters"))]
+    pub github_url: Option<String>,
+    /// Optional Discord invite/server URL (`https://`, max 2048 chars).
+    #[validate(length(max = 2048, message = "Must be at most 2048 characters"))]
+    pub discord_url: Option<String>,
+    /// Optional Telegram group/channel URL (`https://`, max 2048 chars).
+    #[validate(length(max = 2048, message = "Must be at most 2048 characters"))]
+    pub telegram_url: Option<String>,
 }
