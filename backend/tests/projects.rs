@@ -658,10 +658,7 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
     assert!(edited["deployments"].as_array().unwrap().is_empty());
     assert!(edited["sponsorApplications"].as_array().unwrap().is_empty());
     assert_eq!(edited["hasUnpublishedChanges"], true);
-    assert_eq!(
-        edited["submittedSnapshot"]["tagline"],
-        submitted["tagline"]
-    );
+    assert_eq!(edited["submittedSnapshot"]["tagline"], submitted["tagline"]);
 
     let resubmit = |revision| {
         authed_json(
