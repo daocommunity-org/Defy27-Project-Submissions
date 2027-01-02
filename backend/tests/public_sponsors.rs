@@ -268,6 +268,11 @@ async fn sponsor_socials_create_update_clear_and_validation() {
     assert_eq!(status, StatusCode::OK, "body={body}");
     let detail = common::parse_json(&body);
     assert_eq!(detail["xUrl"], "https://x.com/defy27");
+    assert_eq!(
+        detail["linkedinUrl"],
+        "https://www.linkedin.com/company/defy27"
+    );
+    assert_eq!(detail["instagramUrl"], "https://www.instagram.com/defy27");
     assert_eq!(detail["githubUrl"], "https://github.com/defy27");
     assert_eq!(detail["discordUrl"], "https://discord.gg/defy27");
     assert_eq!(detail["telegramUrl"], "https://t.me/defy27");
@@ -314,6 +319,48 @@ async fn sponsor_socials_create_update_clear_and_validation() {
     );
     assert_eq!(updated["githubUrl"], "https://github.com/defy27");
     assert_eq!(updated["discordUrl"], "https://discord.gg/defy27");
+
+    // 6. Single-field PATCH with uppercase HTTPS:// scheme succeeds (no DB CHECK 500).
+    let (status, _, body) = common::send(
+        app.clone(),
+        admin_json_req(
+            "PATCH",
+            &format!("/api/v1/admin/sponsors/{sid}"),
+            &admin.session_token,
+            &admin.csrf_token,
+            json!({ "githubUrl": "HTTPS://github.com/defy27-org" }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    assert_eq!(
+        common::parse_json(&body)["githubUrl"],
+        "HTTPS://github.com/defy27-org"
+    );
+
+    // 7. Verify SPONSOR_UPDATED audit log recorded changedFields.
+    let audit_rows = audit_logs::Entity::find()
+        .filter(audit_logs::Column::TargetId.eq(sid))
+        .filter(audit_logs::Column::Action.eq("SPONSOR_UPDATED"))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(audit_rows.len(), 2);
+    let changed = audit_rows
+        .iter()
+        .flat_map(|row| {
+            row.metadata["changedFields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>();
+    assert!(changed.contains(&"xUrl".to_string()));
+    assert!(changed.contains(&"instagramUrl".to_string()));
+    assert!(changed.contains(&"telegramUrl".to_string()));
+    assert!(changed.contains(&"githubUrl".to_string()));
 
     // Cleanup.
     audit_logs::Entity::delete_many()
