@@ -6,13 +6,21 @@ import { Download, Loader2, Search } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/simple-select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ListLoading } from "./list-loading";
 import { useExportAdminTeamsCsv } from "@/hooks/mutations/use-admin-export-mutations";
 import { useAdminTeams } from "@/hooks/queries/use-admin-teams";
-import { cn } from "@/lib/utils";
 
 export function AdminTeamsView({
   basePath = "/admin",
@@ -166,50 +174,45 @@ export function AdminTeamsView({
               </div>
             ) : (
               <div className="staff-results">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs text-muted-foreground">
-                      <th className="py-3 pr-4 font-medium">Team</th>
-                      <th className="py-3 pr-4 font-medium">Invite code</th>
-                      <th className="py-3 pr-4 font-medium">Members</th>
-                      <th className="py-3 pr-4 font-medium">Status</th>
-                      <th className="py-3 text-right font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="text-xs text-muted-foreground hover:bg-transparent">
+                      <TableHead>Team</TableHead>
+                      <TableHead>Invite code</TableHead>
+                      <TableHead>Members</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {teamsQuery.data.items.map((team) => (
-                      <tr key={team.id}>
-                        <td
+                      <TableRow key={team.id}>
+                        <TableCell
                           data-label="Team"
-                          className="py-3 pr-4 font-medium text-foreground"
+                          className="font-medium text-foreground"
                         >
                           {team.name}
-                        </td>
-                        <td
+                        </TableCell>
+                        <TableCell
                           data-label="Invite code"
-                          className="py-3 pr-4 font-mono text-xs text-primary tabular-nums"
+                          className="font-mono text-xs text-primary tabular-nums"
                         >
                           {team.joinCode}
-                        </td>
-                        <td
+                        </TableCell>
+                        <TableCell
                           data-label="Members"
-                          className="py-3 pr-4 font-mono text-xs text-foreground tabular-nums"
+                          className="font-mono text-xs text-foreground tabular-nums"
                         >
                           {team.memberCount}/{team.maxTeamSize}
-                        </td>
-                        <td data-label="Status" className="py-3 pr-4">
-                          <span
-                            className={cn(
-                              "text-sm font-medium",
-                              team.meetsMinSize
-                                ? "text-primary"
-                                : "text-warning",
-                            )}
+                        </TableCell>
+                        <TableCell data-label="Status">
+                          <Badge
+                            variant={team.meetsMinSize ? "default" : "secondary"}
                           >
                             {team.meetsMinSize ? "Ready" : "Below minimum"}
-                          </span>
-                        </td>
-                        <td data-label="Actions" className="py-3 text-right">
+                          </Badge>
+                        </TableCell>
+                        <TableCell data-label="Actions" className="text-right">
                           <Link
                             href={`${basePath}/teams/${encodeURIComponent(team.id)}`}
                             className={buttonVariants({
@@ -219,11 +222,11 @@ export function AdminTeamsView({
                           >
                             <span>View</span>
                           </Link>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
 

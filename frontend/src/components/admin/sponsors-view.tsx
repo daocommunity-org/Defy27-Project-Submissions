@@ -7,15 +7,17 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { ImageUploadField } from "@/components/projects/image-upload-field";
 import { SponsorSocialLinks } from "@/components/public/sponsor-social-links";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MarkdownProse } from "@/components/ui/markdown-prose";
@@ -125,17 +127,19 @@ function SponsorModalForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <DialogHeader>
-        <DialogTitle>
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+      <SheetHeader>
+        <SheetTitle>
           {editing ? "Edit sponsor organization" : "Add sponsor organization"}
-        </DialogTitle>
-        <DialogDescription>
+        </SheetTitle>
+        <SheetDescription>
           {editing
             ? "Update organization details shown on tracks and sponsor listings."
             : "Create a sponsor organization before adding sponsor accounts or tracks."}
-        </DialogDescription>
-      </DialogHeader>
+        </SheetDescription>
+      </SheetHeader>
+
+      <SheetBody className="space-y-5">
 
       <ImageUploadField
         id="sponsor-logo-upload"
@@ -313,12 +317,13 @@ function SponsorModalForm({
       </div>
 
       {activeError && (
-        <p role="alert" className="text-xs text-destructive">
-          {activeError.message}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{activeError.message}</AlertDescription>
+        </Alert>
       )}
+      </SheetBody>
 
-      <DialogFooter>
+      <SheetFooter>
         <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
@@ -336,7 +341,7 @@ function SponsorModalForm({
           )}
           <span>{editing ? "Save sponsor" : "Create sponsor"}</span>
         </Button>
-      </DialogFooter>
+      </SheetFooter>
     </form>
   );
 }
@@ -344,21 +349,21 @@ function SponsorModalForm({
 function SponsorModal({ open, editing, onClose }: SponsorModalProps) {
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog
+    <Sheet
       open={open}
       onOpenChange={(next) => {
         if (!next && !busy) onClose();
       }}
     >
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+      <SheetContent className="sm:max-w-2xl">
         <SponsorModalForm
           key={editing?.id ?? "new-sponsor"}
           editing={editing}
           onClose={onClose}
           onBusyChange={setBusy}
         />
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 

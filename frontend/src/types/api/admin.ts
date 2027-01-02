@@ -173,6 +173,7 @@ export interface AccessEntryDto {
   role: PlatformRole;
   sponsorId: string | null;
   userId: string | null;
+  userDisabledAt?: string | null;
   createdAt: string;
   createdBy: string;
   updatedAt: string;

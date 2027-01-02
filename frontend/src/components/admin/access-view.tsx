@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import {
@@ -21,6 +23,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ListLoading } from "./list-loading";
@@ -37,7 +56,6 @@ import {
 } from "@/hooks/mutations/use-admin-access-mutations";
 import { useAdminAccess } from "@/hooks/queries/use-admin-access";
 import { useAdminSponsors } from "@/hooks/queries/use-admin-sponsors";
-import { cn } from "@/lib/utils";
 import type {
   AccessEntryDto,
   AccessStatusFilter,
@@ -238,14 +256,16 @@ function BulkImportForm({
   };
 
   return (
-    <div className="space-y-4">
-      <DialogHeader>
-        <DialogTitle>Bulk import participants</DialogTitle>
-        <DialogDescription>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <SheetHeader>
+        <SheetTitle>Bulk import participants</SheetTitle>
+        <SheetDescription>
           Paste up to 1,000 participant emails separated by lines or commas.
           Preview before committing.
-        </DialogDescription>
-      </DialogHeader>
+        </SheetDescription>
+      </SheetHeader>
+
+      <SheetBody className="space-y-4">
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -324,12 +344,13 @@ function BulkImportForm({
       )}
 
       {importMutation.error && (
-        <p role="alert" className="text-xs text-destructive">
-          {importMutation.error.message}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{importMutation.error.message}</AlertDescription>
+        </Alert>
       )}
+      </SheetBody>
 
-      <DialogFooter>
+      <SheetFooter>
         <Button
           type="button"
           variant="ghost"
@@ -377,7 +398,7 @@ function BulkImportForm({
             <span>Confirm import ({preview.counts.created})</span>
           </Button>
         )}
-      </DialogFooter>
+      </SheetFooter>
     </div>
   );
 }
@@ -772,62 +793,70 @@ export function AdminAccessView({
               </div>
             ) : (
               <div className="staff-results">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs text-muted-foreground">
-                      <th className="py-3 pr-4 font-medium">Email</th>
-                      <th className="py-3 pr-4 font-medium">Role</th>
-                      <th className="py-3 pr-4 font-medium">Organization</th>
-                      <th className="py-3 pr-4 font-medium">Status</th>
-                      <th className="py-3 pr-4 font-medium">Account</th>
-                      <th className="py-3 text-right font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="text-xs text-muted-foreground hover:bg-transparent">
+                      <TableHead>Email</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Organization</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Account</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {accessQuery.data.items.map((entry) => {
                       const isRevoked = entry.revokedAt !== null;
                       const isBound = entry.userId !== null;
+                      const isDisabled = Boolean(entry.userDisabledAt);
                       const orgName = entry.sponsorId
                         ? (sponsorNameById.get(entry.sponsorId) ?? "Sponsor")
                         : "—";
 
                       return (
-                        <tr key={entry.id}>
-                          <td
+                        <TableRow key={entry.id}>
+                          <TableCell
                             data-label="Email"
-                            className="py-3 pr-4 font-mono text-xs text-foreground"
+                            className="font-mono text-xs text-foreground"
                           >
                             {entry.email}
-                          </td>
-                          <td
+                          </TableCell>
+                          <TableCell
                             data-label="Role"
-                            className="py-3 pr-4 text-xs text-foreground"
+                            className="text-xs text-foreground"
                           >
-                            {roleLabel(entry.role)}
-                          </td>
-                          <td
+                            <Badge variant="outline">
+                              {roleLabel(entry.role)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell
                             data-label="Organization"
-                            className="py-3 pr-4 text-xs text-muted-foreground"
+                            className="text-xs text-muted-foreground"
                           >
                             {orgName}
-                          </td>
-                          <td data-label="Status" className="py-3 pr-4">
-                            <span
-                              className={cn(
-                                "text-sm font-medium",
-                                isRevoked ? "text-destructive" : "text-primary",
-                              )}
+                          </TableCell>
+                          <TableCell data-label="Status">
+                            <Badge
+                              variant={isRevoked ? "destructive" : "default"}
                             >
                               {isRevoked ? "Revoked" : "Active"}
-                            </span>
-                          </td>
-                          <td
+                            </Badge>
+                          </TableCell>
+                          <TableCell
                             data-label="Account"
-                            className="py-3 pr-4 font-mono text-xs text-muted-foreground"
+                            className="font-mono text-xs text-muted-foreground"
                           >
-                            {isBound ? "Signed in" : "Pending"}
-                          </td>
-                          <td data-label="Actions" className="py-3 text-right">
+                            {isBound ? (
+                              <Badge
+                                variant={isDisabled ? "destructive" : "secondary"}
+                              >
+                                {isDisabled ? "Disabled" : "Signed in"}
+                              </Badge>
+                            ) : (
+                              "Pending"
+                            )}
+                          </TableCell>
+                          <TableCell data-label="Actions" className="text-right">
                             <DropdownMenu>
                               <DropdownMenuTrigger
                                 render={
@@ -881,7 +910,7 @@ export function AdminAccessView({
                                   </DropdownMenuItem>
                                 )}
                                 {isBound && isAdmin && (
-                                  <>
+                                  isDisabled ? (
                                     <DropdownMenuItem
                                       onClick={() =>
                                         setRowAction({ kind: "enable", entry })
@@ -889,6 +918,7 @@ export function AdminAccessView({
                                     >
                                       Enable account
                                     </DropdownMenuItem>
+                                  ) : (
                                     <DropdownMenuItem
                                       variant="destructive"
                                       onClick={() =>
@@ -897,16 +927,16 @@ export function AdminAccessView({
                                     >
                                       Disable account
                                     </DropdownMenuItem>
-                                  </>
+                                  )
                                 )}
                               </DropdownMenuContent>
                             </DropdownMenu>{" "}
-                          </td>
-                        </tr>
+                          </TableCell>
+                        </TableRow>
                       );
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
 
@@ -936,20 +966,20 @@ export function AdminAccessView({
         </DialogContent>
       </Dialog>
 
-      <Dialog
+      <Sheet
         open={importOpen}
         onOpenChange={(open) => {
           if (!open && !modalBusy) setImportOpen(false);
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <SheetContent className="sm:max-w-lg">
           <BulkImportForm
             key={importOpen ? "open" : "closed"}
             onClose={() => setImportOpen(false)}
             onBusyChange={setModalBusy}
           />
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       <Dialog
         open={rowAction !== null}

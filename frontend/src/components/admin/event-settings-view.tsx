@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -234,14 +235,12 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
         <div className="staff-fields">
           <div className="space-y-2">
             <Label htmlFor="event-start-at">Submissions open</Label>
-            <Input
+            <DateTimePicker
               id="event-start-at"
-              type="datetime-local"
               required
               value={form.startAt}
-              aria-invalid={Boolean(fieldError("startAt"))}
-              onChange={(e) => patch({ startAt: e.target.value })}
-              className="font-mono text-xs tabular-nums"
+              ariaInvalid={Boolean(fieldError("startAt"))}
+              onChange={(next) => patch({ startAt: next })}
             />
             {fieldError("startAt") && (
               <p role="alert" className="text-xs text-destructive">
@@ -252,14 +251,12 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
 
           <div className="space-y-2">
             <Label htmlFor="event-end-at">Submission deadline</Label>
-            <Input
+            <DateTimePicker
               id="event-end-at"
-              type="datetime-local"
               required
               value={form.endAt}
-              aria-invalid={Boolean(fieldError("endAt"))}
-              onChange={(e) => patch({ endAt: e.target.value })}
-              className="font-mono text-xs tabular-nums"
+              ariaInvalid={Boolean(fieldError("endAt"))}
+              onChange={(next) => patch({ endAt: next })}
             />
             {fieldError("endAt") && (
               <p role="alert" className="text-xs text-destructive">
@@ -270,14 +267,12 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
 
           <div className="space-y-2">
             <Label htmlFor="event-showcase-at">Showcase release</Label>
-            <Input
+            <DateTimePicker
               id="event-showcase-at"
-              type="datetime-local"
               required
               value={form.showcaseReleaseAt}
-              aria-invalid={Boolean(fieldError("showcaseReleaseAt"))}
-              onChange={(e) => patch({ showcaseReleaseAt: e.target.value })}
-              className="font-mono text-xs tabular-nums"
+              ariaInvalid={Boolean(fieldError("showcaseReleaseAt"))}
+              onChange={(next) => patch({ showcaseReleaseAt: next })}
             />
             <p className="text-xs text-muted-foreground">
               Must be at or after the deadline

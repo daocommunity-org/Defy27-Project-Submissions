@@ -59,7 +59,14 @@ pub async fn list_access(
     .await?;
 
     Ok(ListAccessResponse {
-        items: items.into_iter().map(AccessEntryDto::from).collect(),
+        items: items
+            .into_iter()
+            .map(|(model, user_disabled_at)| {
+                let mut dto = AccessEntryDto::from(model);
+                dto.user_disabled_at = user_disabled_at;
+                dto
+            })
+            .collect(),
         pagination: PaginationDto::new(query.page, query.limit, total),
     })
 }

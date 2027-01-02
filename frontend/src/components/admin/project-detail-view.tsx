@@ -36,7 +36,10 @@ import {
   useReinstateAdminProject,
   useRemoveProjectAward,
 } from "@/hooks/mutations/use-admin-project-mutations";
-import { useAdminProject } from "@/hooks/queries/use-admin-projects";
+import {
+  useAdminProject,
+  useAdminProjects,
+} from "@/hooks/queries/use-admin-projects";
 import { useTracks } from "@/hooks/queries/use-tracks";
 import { safeExternalUrl } from "@/lib/url";
 import { cn } from "@/lib/utils";
@@ -76,6 +79,10 @@ export function AdminProjectDetailView({
   index?: string;
 }) {
   const projectQuery = useAdminProject(projectId);
+  const allProjectsQuery = useAdminProjects(
+    { page: 1, limit: 100 },
+    canManage,
+  );
   const tracksQuery = useTracks(undefined, canManage);
   const assignAward = useAssignProjectAward(projectId);
   const removeAward = useRemoveProjectAward(projectId);
@@ -101,7 +108,14 @@ export function AdminProjectDetailView({
   const project = projectQuery.data;
 
   const availablePrizes = useMemo(() => {
-    const awardedIds = new Set(project?.awards.map((a) => a.prizeId) ?? []);
+    const awardedIds = new Set<string>(
+      project?.awards.map((a) => a.prizeId) ?? [],
+    );
+    for (const item of allProjectsQuery.data?.items ?? []) {
+      for (const award of item.awards) {
+        awardedIds.add(award.prizeId);
+      }
+    }
     const options: { id: string; label: string }[] = [];
     for (const track of tracksQuery.data?.items ?? []) {
       for (const prize of track.prizes) {
@@ -114,7 +128,7 @@ export function AdminProjectDetailView({
       }
     }
     return options;
-  }, [project?.awards, tracksQuery.data]);
+  }, [allProjectsQuery.data?.items, project?.awards, tracksQuery.data]);
 
   const selectedPrizeLabel = useMemo(
     () =>
