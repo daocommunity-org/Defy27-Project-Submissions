@@ -151,6 +151,7 @@ async fn admin_stats_team_overrides_and_user_kill_switch() {
         chains: Set(json!(["Base"])),
         deployments: Set(json!([])),
         submitted_at: Set(Some(now)),
+        submitted_snapshot: Set(None),
         disqualified_at: Set(None),
         disqualification_reason: Set(None),
         created_at: Set(now),

@@ -99,6 +99,7 @@ pub async fn create_project(
                 chains: Set(json!([])),
                 deployments: Set(json!([])),
                 submitted_at: Set(None),
+                submitted_snapshot: Set(None),
                 disqualified_at: Set(None),
                 disqualification_reason: Set(None),
                 created_at: Set(now),

@@ -397,7 +397,9 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
                 "logoUrl": "https://cdn.example.com/images/logo.webp",
                 "coverImageUrl": "https://cdn.example.com/images/cover.webp",
                 "galleryImages": [
-                    { "url": "https://cdn.example.com/images/s1.webp", "caption": "Vault view" }
+                    { "url": "https://cdn.example.com/images/s1.webp", "caption": "Vault view" },
+                    { "url": "https://cdn.example.com/images/s2.webp", "caption": "Analytics" },
+                    { "url": "https://cdn.example.com/images/s3.webp", "caption": "Swap flow" }
                 ],
                 "demoVideoUrl": "https://youtu.be/dQw4w9WgXcQ"
             }),
@@ -592,9 +594,9 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
     assert_eq!(submitted["revision"], 7);
     assert!(submitted["submittedAt"].is_string());
 
-    // 5. Submitted project stays editable before endAt, rejects clearing required fields (rollback!),
-    //    and allows clearing optional fields cleanly.
-    let (s, _, _) = common::send(
+    // 5. Submitted project allows saving partial working-copy edits before endAt without mutating
+    //    `submitted_snapshot`. Incomplete resubmissions are rejected with 422.
+    let (s, _, b) = common::send(
         app.clone(),
         authed_json(
             "PATCH",
@@ -602,6 +604,28 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             &p1.session_token,
             &p1.csrf_token,
             json!({ "expectedRevision": 7, "tagline": null }),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let partial = common::parse_json(&b);
+    assert_eq!(partial["revision"], 8);
+    assert!(partial["tagline"].is_null());
+    assert_eq!(partial["hasUnpublishedChanges"], true);
+    assert_eq!(partial["completion"]["readyToSubmit"], false);
+    assert_eq!(
+        partial["submittedSnapshot"]["tagline"],
+        submitted["tagline"]
+    );
+
+    let (s, _, _) = common::send(
+        app.clone(),
+        authed_json(
+            "POST",
+            "/api/v1/projects/me/submit",
+            &p1.session_token,
+            &p1.csrf_token,
+            json!({ "expectedRevision": 8 }),
         ),
     )
     .await;
@@ -615,9 +639,9 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             &p1.session_token,
             &p1.csrf_token,
             json!({
-                "expectedRevision": 7,
+                "expectedRevision": 8,
                 "tagline": "Updated before deadline",
-                "liveDemoUrl": null,
+                "liveDemoUrl": "https://nexus-v2.defy27.example",
                 "pitchDeckUrl": null,
                 "deployments": [],
                 "sponsorApplications": []
@@ -627,12 +651,17 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
     .await;
     assert_eq!(s, StatusCode::OK);
     let edited = common::parse_json(&b);
-    assert_eq!(edited["revision"], 8);
+    assert_eq!(edited["revision"], 9);
     assert_eq!(edited["tagline"], "Updated before deadline");
-    assert!(edited["liveDemoUrl"].is_null());
+    assert_eq!(edited["liveDemoUrl"], "https://nexus-v2.defy27.example");
     assert!(edited["pitchDeckUrl"].is_null());
     assert!(edited["deployments"].as_array().unwrap().is_empty());
     assert!(edited["sponsorApplications"].as_array().unwrap().is_empty());
+    assert_eq!(edited["hasUnpublishedChanges"], true);
+    assert_eq!(
+        edited["submittedSnapshot"]["tagline"],
+        submitted["tagline"]
+    );
 
     let resubmit = |revision| {
         authed_json(
@@ -643,13 +672,15 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
             json!({ "expectedRevision": revision }),
         )
     };
-    for revision in [8, 9] {
+    for revision in [9, 10] {
         let (status, _, body) = common::send(app.clone(), resubmit(revision)).await;
         assert_eq!(status, StatusCode::OK);
         let result = common::parse_json(&body);
         assert_eq!(result["revision"], revision + 1);
         assert_eq!(result["status"], "SUBMITTED");
         assert_eq!(result["tagline"], edited["tagline"]);
+        assert_eq!(result["hasUnpublishedChanges"], false);
+        assert_eq!(result["submittedSnapshot"]["tagline"], edited["tagline"]);
         assert_eq!(result["submittedAt"], submitted["submittedAt"]);
         let (status, _, _) = common::send(app.clone(), resubmit(revision)).await;
         assert_eq!(status, StatusCode::CONFLICT);
@@ -684,12 +715,12 @@ async fn projects_multi_step_draft_submit_and_post_submit_edit_lifecycle() {
     .await;
     assert_eq!(s, StatusCode::FORBIDDEN);
 
-    let (status, _, _) = common::send(app.clone(), resubmit(10)).await;
+    let (status, _, _) = common::send(app.clone(), resubmit(11)).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 
     let (s, _, b) = common::send(app, authed_get("/api/v1/projects/me", &p2.session_token)).await;
     assert_eq!(s, StatusCode::OK);
-    assert_eq!(common::parse_json(&b)["revision"], 10);
+    assert_eq!(common::parse_json(&b)["revision"], 11);
 
     let audits = audit_logs::Entity::find()
         .filter(audit_logs::Column::TargetId.eq(project_id))
@@ -838,9 +869,14 @@ async fn projects_concurrent_create_and_optimistic_revision_conflicts() {
                     "howItsMade": "Built fast",
                     "mainTrackId": main_track_id,
                     "sourceCodeUrl": "https://github.com/defy27/race",
+                    "liveDemoUrl": "https://race.defy27.example",
                     "logoUrl": "https://cdn.example.com/images/l.webp",
                     "coverImageUrl": "https://cdn.example.com/images/c.webp",
-                    "galleryImages": [{ "url": "https://cdn.example.com/images/g.webp" }],
+                    "galleryImages": [
+                        { "url": "https://cdn.example.com/images/g1.webp" },
+                        { "url": "https://cdn.example.com/images/g2.webp" },
+                        { "url": "https://cdn.example.com/images/g3.webp" }
+                    ],
                     "demoVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                     "techStack": { "languages": ["Rust"] },
                     "chains": ["Base"]
@@ -862,9 +898,14 @@ async fn projects_concurrent_create_and_optimistic_revision_conflicts() {
                     "howItsMade": "Built fast",
                     "mainTrackId": main_track_id,
                     "sourceCodeUrl": "https://github.com/defy27/race",
+                    "liveDemoUrl": "https://race.defy27.example",
                     "logoUrl": "https://cdn.example.com/images/l.webp",
                     "coverImageUrl": "https://cdn.example.com/images/c.webp",
-                    "galleryImages": [{ "url": "https://cdn.example.com/images/g.webp" }],
+                    "galleryImages": [
+                        { "url": "https://cdn.example.com/images/g1.webp" },
+                        { "url": "https://cdn.example.com/images/g2.webp" },
+                        { "url": "https://cdn.example.com/images/g3.webp" }
+                    ],
                     "demoVideoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                     "techStack": { "languages": ["Rust"] },
                     "chains": ["Base"]

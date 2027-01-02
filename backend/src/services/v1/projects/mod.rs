@@ -8,6 +8,7 @@ pub mod hydrate_sponsor_apps;
 pub mod hydrate_tracks;
 pub mod map_public_members;
 pub mod normalized_sponsor_app;
+pub mod snapshot;
 pub mod submit;
 pub mod update_me;
 pub mod validate_deployments;
@@ -25,6 +26,10 @@ pub use hydrate_sponsor_apps::load_enriched_sponsor_apps_by_project_ids;
 pub use hydrate_tracks::load_track_summaries_by_ids;
 pub use map_public_members::map_public_team_members;
 pub use normalized_sponsor_app::NormalizedSponsorApp;
+pub use snapshot::{
+    SubmittedProjectSnapshot, apply_submitted_snapshot, build_submitted_snapshot,
+    overlay_snapshot_sponsor_apps, parse_submitted_snapshot, submitted_snapshot_revision,
+};
 pub use submit::submit_my_project;
 pub use update_me::update_my_project;
 pub use validate_deployments::normalize_deployments;

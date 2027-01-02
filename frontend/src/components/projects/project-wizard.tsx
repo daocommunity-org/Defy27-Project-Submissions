@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ChevronLeft,
   Check,
+  Eye,
   Loader2,
   RefreshCw,
 } from "lucide-react";
@@ -503,9 +505,29 @@ export function ProjectWizard({
             </>
           )}
         </div>
+
+        {project.status === "SUBMITTED" && (
+          <Link
+            href="/participant/project/preview"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card/60 px-3.5 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
+          >
+            <Eye className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+            <span>Preview submitted version</span>
+          </Link>
+        )}
       </div>
 
-      {project.status === "SUBMITTED" && submissionsOpen && (
+      {project.status === "SUBMITTED" && project.hasUnpublishedChanges && (
+        <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
+          Judges and sponsors still see your last submitted version (v
+          {project.submittedRevision ?? project.revision}). Resubmit on Review
+          &amp; submit when you’re ready to publish your edits.
+        </div>
+      )}
+
+      {project.status === "SUBMITTED" &&
+        !project.hasUnpublishedChanges &&
+        submissionsOpen && (
         <div className="rounded-xl border border-primary/40 bg-secondary/30 px-4 py-3 text-sm text-foreground">
           Submitted. You can keep updating details until the deadline as long as
           every required field stays complete

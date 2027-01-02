@@ -136,6 +136,7 @@ async fn sponsor_stats_and_all_csv_exports_neutralize_formulas_and_isolate_orgs(
                 chains: Set(json!(["Base"])),
                 deployments: Set(json!([])),
                 submitted_at: Set((st == ProjectStatus::Submitted).then_some(now)),
+                submitted_snapshot: Set(None),
                 disqualified_at: Set(None),
                 disqualification_reason: Set(None),
                 created_at: Set(now),

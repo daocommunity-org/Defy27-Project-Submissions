@@ -33,6 +33,19 @@ pub async fn is_media_url_referenced(db: &DatabaseConnection, url: &str) -> Resu
                    ) AS item
                    WHERE item->>'url' = $1
                )
+               OR submitted_snapshot->>'logoUrl' = $1
+               OR submitted_snapshot->>'coverImageUrl' = $1
+               OR EXISTS (
+                   SELECT 1
+                   FROM jsonb_array_elements(
+                       CASE
+                           WHEN jsonb_typeof(submitted_snapshot->'galleryImages') = 'array'
+                               THEN submitted_snapshot->'galleryImages'
+                           ELSE '[]'::jsonb
+                       END
+                   ) AS snap_item
+                   WHERE snap_item->>'url' = $1
+               )
         ) AS in_use
         "#,
         [url.to_string().into()],

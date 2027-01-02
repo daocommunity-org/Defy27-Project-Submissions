@@ -64,6 +64,14 @@ pub struct ProjectDetailDto {
     /// Checklist of missing required fields prior to submission.
     pub completion: ProjectCompletionDto,
 
+    /// Revision captured in the last published `submitted_snapshot` (`null` while `DRAFT`).
+    pub submitted_revision: Option<i32>,
+    /// `true` when the working copy has saved edits newer than the last published submission.
+    pub has_unpublished_changes: bool,
+    /// Immutable snapshot of the last submitted version seen by judges, sponsors, and showcase.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub submitted_snapshot: Option<serde_json::Value>,
+
     /// Timestamp when project was first submitted (`null` while `DRAFT`).
     pub submitted_at: Option<DateTime<FixedOffset>>,
     /// Creation timestamp.

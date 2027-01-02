@@ -176,6 +176,7 @@ async fn insert_team_and_project(
         chains: Set(json!(chains)),
         deployments: Set(json!([])),
         submitted_at: Set(submitted_at),
+        submitted_snapshot: Set(None),
         disqualified_at: Set(None),
         disqualification_reason: Set(None),
         created_at: Set(now),

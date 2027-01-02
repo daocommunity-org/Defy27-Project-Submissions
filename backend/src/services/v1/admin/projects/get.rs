@@ -11,8 +11,9 @@ use crate::errors::{AppError, AppResult};
 use crate::repositories::projects as projects_repo;
 use crate::repositories::teams as teams_repo;
 use crate::services::v1::projects::{
-    collect_submission_readiness_errors, load_awards_by_project_ids,
+    apply_submitted_snapshot, collect_submission_readiness_errors, load_awards_by_project_ids,
     load_enriched_sponsor_apps_by_project_ids, load_track_summaries_by_ids,
+    overlay_snapshot_sponsor_apps,
 };
 use crate::services::v1::teams::map_team_members;
 use crate::state::AppState;
@@ -33,6 +34,7 @@ pub async fn get_admin_project_with_conn<C: ConnectionTrait>(
     let project = projects_repo::find_project_by_id(db, project_id)
         .await?
         .ok_or_else(|| AppError::NotFound("project not found".to_string()))?;
+    let project = apply_submitted_snapshot(project);
 
     let team = teams_repo::find_team_by_id(db, project.team_id)
         .await?
@@ -56,10 +58,13 @@ pub async fn get_admin_project_with_conn<C: ConnectionTrait>(
         missing_fields,
     };
 
-    let sponsor_applications = load_enriched_sponsor_apps_by_project_ids(db, &[project.id], None)
-        .await?
-        .remove(&project.id)
-        .unwrap_or_default();
+    let sponsor_applications = overlay_snapshot_sponsor_apps(
+        &project,
+        load_enriched_sponsor_apps_by_project_ids(db, &[project.id], None)
+            .await?
+            .remove(&project.id)
+            .unwrap_or_default(),
+    );
 
     let awards = load_awards_by_project_ids(db, &[project.id])
         .await?
