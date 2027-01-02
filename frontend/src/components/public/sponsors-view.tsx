@@ -6,6 +6,7 @@ import { Globe, Loader2, Search, X } from "lucide-react";
 
 import { DirectorySkeleton } from "./directory-skeleton";
 import { PublicHeading } from "./public-heading";
+import { SponsorSocialLinks } from "./sponsor-social-links";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -126,9 +127,9 @@ export function PublicSponsorsView() {
                   return (
                     <article
                       key={sponsor.id}
-                      className="glass-surface public-panel flex min-w-0 flex-col justify-between gap-8"
+                      className="glass-surface public-panel group relative flex min-w-0 cursor-pointer flex-col justify-between gap-6 transition-colors hover:border-primary/40"
                     >
-                      <div className="space-y-3">
+                      <div className="space-y-4">
                         <div className="flex items-center gap-3">
                           {safeLogo && !failedLogos.has(safeLogo) ? (
                             /* eslint-disable-next-line @next/next/no-img-element */
@@ -150,21 +151,21 @@ export function PublicSponsorsView() {
                           <h2 className="truncate text-xl font-medium tracking-tight text-foreground">
                             <Link
                               href={`/sponsors/${encodeURIComponent(sponsor.id)}`}
-                              className="transition-colors hover:text-primary"
+                              className="transition-colors after:absolute after:inset-0 group-hover:text-primary hover:text-primary"
                             >
                               {sponsor.name}
                             </Link>
                           </h2>
                         </div>
-                        {sponsor.description && (
-                          <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
-                            {sponsor.description}
-                          </p>
-                        )}
+                        <SponsorSocialLinks
+                          urls={sponsor}
+                          variant="icons"
+                          className="relative z-10 pt-1"
+                        />
                       </div>
 
-                      <div className="flex items-center justify-between gap-3 pt-1 text-sm">
-                        {safeWebsite ? (
+                      {safeWebsite && (
+                        <div className="relative z-10 flex items-center pt-1 text-sm">
                           <a
                             href={safeWebsite}
                             target="_blank"
@@ -178,17 +179,8 @@ export function PublicSponsorsView() {
                               aria-hidden="true"
                             />
                           </a>
-                        ) : (
-                          <span />
-                        )}
-
-                        <Link
-                          href={`/sponsors/${encodeURIComponent(sponsor.id)}`}
-                          className="public-action compact-action action-glass"
-                        >
-                          <span>View tracks</span>
-                        </Link>
-                      </div>
+                        </div>
+                      )}
                     </article>
                   );
                 })}

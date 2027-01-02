@@ -3,11 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Award, Loader2 } from "lucide-react";
+import { Award, ArrowUpRight, CheckCircle2, ChevronLeft, Loader2, Sparkles } from "lucide-react";
 
 import { PublicHeading } from "./public-heading";
 import { ExternalLinkChip } from "@/components/projects/external-link-chip";
 import { Button } from "@/components/ui/button";
+import { MarkdownProse } from "@/components/ui/markdown-prose";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEvent } from "@/hooks/queries/use-event";
 import { useTrack } from "@/hooks/queries/use-tracks";
@@ -99,12 +100,15 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
 
         {track && (
           <>
-            <section className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-              <div className="max-w-2xl space-y-3">
-                <p className="whitespace-pre-wrap max-w-[68ch] text-base leading-7 text-foreground/75">
-                  {track.description?.trim() ||
-                    "No track description provided."}
-                </p>
+            <section className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0 flex-1 space-y-5">
+                {track.description?.trim() ? (
+                  <MarkdownProse content={track.description} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No track description provided.
+                  </p>
+                )}
                 {showcaseOpen && (
                   <Link
                     href={
@@ -112,7 +116,7 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
                         ? `/showcase?mainTrackId=${encodeURIComponent(track.id)}`
                         : `/showcase?sponsorTrackId=${encodeURIComponent(track.id)}`
                     }
-                    className="public-action action-glass mt-3"
+                    className="public-action action-glass"
                   >
                     <span>
                       {track.kind === "MAIN"
@@ -124,19 +128,26 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
               </div>
 
               {track.sponsor && (
-                <div className="flex min-w-0 flex-wrap items-center gap-4 lg:max-w-[35%]  lg:pl-6">
-                  {safeSponsorLogo && failedLogoUrl !== safeSponsorLogo && (
+                <div className="flex shrink-0 flex-wrap items-center gap-4 lg:max-w-[32%] lg:pl-6">
+                  {safeSponsorLogo && failedLogoUrl !== safeSponsorLogo ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={safeSponsorLogo}
                       alt={track.sponsor.name}
                       referrerPolicy="no-referrer"
                       onError={() => setFailedLogoUrl(safeSponsorLogo)}
-                      className="size-10 shrink-0 rounded-xl object-cover"
+                      className="size-11 shrink-0 rounded-xl object-contain"
                     />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-lg font-medium text-primary"
+                    >
+                      {track.sponsor.name.slice(0, 1)}
+                    </span>
                   )}
                   <div className="space-y-0.5">
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Sponsored by
                     </p>
                     <Link
@@ -153,6 +164,81 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
                 </div>
               )}
             </section>
+
+            {(track.qualificationRequirements.length > 0 ||
+              track.extraPoints.length > 0) && (
+              <section className="grid gap-6 md:grid-cols-2">
+                {track.qualificationRequirements.length > 0 && (
+                  <div className="public-panel glass-surface space-y-4">
+                    <h2 className="text-lg font-medium tracking-tight text-foreground">
+                      Qualification requirements
+                    </h2>
+                    <ul className="space-y-2.5 text-sm leading-relaxed text-foreground/85">
+                      {track.qualificationRequirements.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5">
+                          <CheckCircle2
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {track.extraPoints.length > 0 && (
+                  <div className="public-panel glass-surface space-y-4">
+                    <h2 className="text-lg font-medium tracking-tight text-foreground">
+                      Extra points
+                    </h2>
+                    <ul className="space-y-2.5 text-sm leading-relaxed text-foreground/85">
+                      {track.extraPoints.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5">
+                          <Sparkles
+                            className="mt-0.5 size-4 shrink-0 text-primary"
+                            strokeWidth={1.5}
+                            aria-hidden="true"
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {track.resources.length > 0 && (
+              <section className="space-y-4">
+                <h2 className="text-lg font-medium tracking-tight text-foreground">
+                  Links &amp; resources
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {track.resources.map((resource, idx) => {
+                    const href = safeExternalUrl(resource.url);
+                    if (!href) return null;
+                    return (
+                      <a
+                        key={`${resource.label}-${idx}`}
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card/70 px-4 text-xs font-medium text-foreground/85 transition-colors hover:border-primary/50 hover:text-primary"
+                      >
+                        <span>{resource.label}</span>
+                        <ArrowUpRight
+                          className="size-3.5 text-muted-foreground"
+                          strokeWidth={1.5}
+                          aria-hidden="true"
+                        />
+                      </a>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             <section className="public-panel glass-surface space-y-4">
               <h2 className="text-2xl tracking-tight text-foreground">

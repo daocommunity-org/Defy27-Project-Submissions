@@ -9,6 +9,7 @@ import { PublicHeading } from "./public-heading";
 import { Button } from "@/components/ui/button";
 
 import { useTracks } from "@/hooks/queries/use-tracks";
+import { stripMarkdown } from "@/lib/markdown";
 import type { TrackKind } from "@/types/api/tracks";
 
 type KindFilter = "ALL" | TrackKind;
@@ -116,8 +117,8 @@ export function PublicTracksView() {
                         )}
                       </div>
                       {track.description && (
-                        <p className="text-sm leading-relaxed text-muted-foreground">
-                          {track.description}
+                        <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                          {stripMarkdown(track.description)}
                         </p>
                       )}
                     </div>

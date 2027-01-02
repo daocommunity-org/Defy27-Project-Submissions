@@ -3,14 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Loader2 } from "lucide-react";
+import { ChevronLeft, Globe, Loader2 } from "lucide-react";
 
 import { PublicHeading } from "./public-heading";
-import { ExternalLinkChip } from "@/components/projects/external-link-chip";
+import { SponsorSocialLinks } from "./sponsor-social-links";
 import { Button } from "@/components/ui/button";
+import { MarkdownProse } from "@/components/ui/markdown-prose";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEvent } from "@/hooks/queries/use-event";
 import { usePublicSponsor } from "@/hooks/queries/use-public-sponsors";
+import { stripMarkdown } from "@/lib/markdown";
 import { safeExternalUrl } from "@/lib/url";
 
 export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
@@ -27,6 +29,7 @@ export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
 
   const sponsor = sponsorQuery.data;
   const safeLogo = safeExternalUrl(sponsor?.logoUrl);
+  const safeWebsite = safeExternalUrl(sponsor?.websiteUrl);
   const showcaseOpen = Boolean(eventQuery.data?.showcaseOpen);
 
   return (
@@ -34,7 +37,6 @@ export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
       <PublicHeading
         pending={sponsorQuery.isPending}
         title={sponsor?.name || "Sponsor details"}
-        description="Hackathon sponsor"
         actions={
           <Link
             href="/sponsors"
@@ -93,27 +95,57 @@ export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
 
         {sponsor && (
           <>
-            <section className="flex flex-col gap-5  sm:flex-row sm:items-start sm:justify-between">
-              <div className="flex min-w-0 items-start gap-4">
-                {safeLogo && failedLogoUrl !== safeLogo && (
+            <section className="space-y-6">
+              <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-start">
+                {safeLogo && failedLogoUrl !== safeLogo ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
                     src={safeLogo}
                     alt={sponsor.name}
                     referrerPolicy="no-referrer"
                     onError={() => setFailedLogoUrl(safeLogo)}
-                    className="size-16 shrink-0 rounded-xl object-cover"
+                    className="size-16 shrink-0 rounded-xl object-contain"
                   />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="grid size-16 shrink-0 place-items-center rounded-xl bg-secondary text-2xl font-medium text-primary"
+                  >
+                    {sponsor.name.slice(0, 1)}
+                  </span>
                 )}
-                <div className="max-w-2xl space-y-2">
-                  <p className="max-w-[68ch] text-base leading-7 text-foreground/75">
-                    {sponsor.description?.trim() ||
-                      "No organization description provided."}
-                  </p>
+                <div className="min-w-0 flex-1 space-y-6">
+                  {sponsor.description?.trim() ? (
+                    <MarkdownProse content={sponsor.description} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      No organization description provided.
+                    </p>
+                  )}
+
+                  {(safeWebsite ||
+                    sponsor.xUrl ||
+                    sponsor.linkedinUrl ||
+                    sponsor.instagramUrl ||
+                    sponsor.githubUrl ||
+                    sponsor.discordUrl ||
+                    sponsor.telegramUrl) && (
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-5">
+                      {safeWebsite && (
+                        <a
+                          href={safeWebsite}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-9 items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 text-xs font-medium text-primary transition-colors hover:border-primary/70 hover:bg-primary/15"
+                        >
+                          <Globe className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
+                          <span>Website</span>
+                        </a>
+                      )}
+                      <SponsorSocialLinks urls={sponsor} variant="chips" />
+                    </div>
+                  )}
                 </div>
-              </div>
-              <div className="shrink-0">
-                <ExternalLinkChip href={sponsor.websiteUrl} label="Website" />
               </div>
             </section>
 
@@ -144,8 +176,27 @@ export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
                             </Link>
                           </h3>
                           {track.description && (
-                            <p className="max-w-[68ch] text-base leading-7 text-foreground/75">
-                              {track.description}
+                            <p className="line-clamp-3 max-w-[68ch] text-sm leading-6 text-foreground/75">
+                              {stripMarkdown(track.description)}
+                            </p>
+                          )}
+                          {(track.qualificationRequirements.length > 0 ||
+                            track.extraPoints.length > 0 ||
+                            track.resources.length > 0) && (
+                            <p className="text-xs text-muted-foreground">
+                              {[
+                                track.qualificationRequirements.length > 0
+                                  ? `${track.qualificationRequirements.length} requirements`
+                                  : null,
+                                track.extraPoints.length > 0
+                                  ? `${track.extraPoints.length} extra points`
+                                  : null,
+                                track.resources.length > 0
+                                  ? `${track.resources.length} resources`
+                                  : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
                             </p>
                           )}
                         </div>

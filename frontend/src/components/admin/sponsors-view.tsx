@@ -6,6 +6,7 @@ import { Building2, ExternalLink, Loader2, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
 import { ImageUploadField } from "@/components/projects/image-upload-field";
+import { SponsorSocialLinks } from "@/components/public/sponsor-social-links";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -17,6 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MarkdownProse } from "@/components/ui/markdown-prose";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ListLoading } from "./list-loading";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -24,6 +27,7 @@ import {
   useUpdateAdminSponsor,
 } from "@/hooks/mutations/use-admin-sponsor-mutations";
 import { useAdminSponsors } from "@/hooks/queries/use-admin-sponsors";
+import { stripMarkdown } from "@/lib/markdown";
 import { nullableTrim, safeExternalUrl } from "@/lib/url";
 import type { SponsorDto } from "@/types/api/admin";
 
@@ -182,19 +186,46 @@ function SponsorModalForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="sponsor-description">
-          Description{" "}
-          <span className="font-normal text-muted-foreground">(optional)</span>
-        </Label>
-        <Textarea
-          id="sponsor-description"
-          rows={3}
-          maxLength={2000}
-          value={description}
-          aria-invalid={Boolean(fieldError("description"))}
-          placeholder="Brief overview of the sponsor organization"
-          onChange={(e) => setDescription(e.target.value)}
-        />
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="sponsor-description">
+            Description{" "}
+            <span className="font-normal text-muted-foreground">
+              (optional, Markdown)
+            </span>
+          </Label>
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+            {description.length}/2000
+          </span>
+        </div>
+        <Tabs defaultValue="write" className="w-full">
+          <TabsList>
+            <TabsTrigger value="write">Write</TabsTrigger>
+            <TabsTrigger value="preview">Preview</TabsTrigger>
+          </TabsList>
+          <TabsContent value="write" className="pt-2">
+            <Textarea
+              id="sponsor-description"
+              rows={6}
+              maxLength={2000}
+              value={description}
+              aria-invalid={Boolean(fieldError("description"))}
+              placeholder="Supports Markdown headings, bold text, links, and lists."
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </TabsContent>
+          <TabsContent
+            value="preview"
+            className="min-h-36 rounded-xl border border-border bg-card/60 p-4"
+          >
+            {description.trim() ? (
+              <MarkdownProse content={description} className="text-sm leading-6" />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Nothing to preview yet.
+              </p>
+            )}
+          </TabsContent>
+        </Tabs>
         {fieldError("description") && (
           <p role="alert" className="text-xs text-destructive">
             {fieldError("description")}
@@ -496,38 +527,14 @@ export function AdminSponsorsView({
                           </div>
                             {sponsor.description && (
                               <p className="line-clamp-2 text-sm text-muted-foreground">
-                                {sponsor.description}
+                                {stripMarkdown(sponsor.description)}
                               </p>
                             )}
-                            {(() => {
-                              const socials = [
-                                ["X", sponsor.xUrl],
-                                ["LinkedIn", sponsor.linkedinUrl],
-                                ["Instagram", sponsor.instagramUrl],
-                                ["GitHub", sponsor.githubUrl],
-                                ["Discord", sponsor.discordUrl],
-                                ["Telegram", sponsor.telegramUrl],
-                              ].flatMap(([label, raw]) => {
-                                const href = safeExternalUrl(raw);
-                                return href ? [{ label, href }] : [];
-                              });
-                              if (socials.length === 0) return null;
-                              return (
-                                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                                  {socials.map(({ label, href }) => (
-                                    <a
-                                      key={label}
-                                      href={href}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="text-muted-foreground transition-colors hover:text-primary"
-                                    >
-                                      {label}
-                                    </a>
-                                  ))}
-                                </div>
-                              );
-                            })()}
+                            <SponsorSocialLinks
+                              urls={sponsor}
+                              variant="inline"
+                              className="mt-1.5"
+                            />
                         </div>
                       </div>
 
