@@ -366,3 +366,68 @@ async fn is_media_url_referenced_detects_cross_user_avatar_references() {
 
     fx.cleanup(&db).await;
 }
+
+#[test]
+fn collect_all_project_media_urls_includes_disqualified_snapshot_urls() {
+    use chrono::Utc;
+    use project_submission::models::enums::ProjectStatus;
+    use project_submission::models::projects;
+    use project_submission::services::v1::projects::collect_all_project_media_urls;
+    use serde_json::json;
+    use uuid::Uuid;
+
+    let now = Utc::now().fixed_offset();
+    let project = projects::Model {
+        id: Uuid::new_v4(),
+        team_id: Uuid::new_v4(),
+        slug: "disqualified-proj".to_string(),
+        status: ProjectStatus::Disqualified,
+        revision: 2,
+        name: Some("Disqualified".to_string()),
+        tagline: None,
+        description: None,
+        how_its_made: None,
+        main_track_id: None,
+        source_code_url: None,
+        live_demo_url: None,
+        pitch_deck_url: None,
+        logo_url: Some("https://cdn.example.com/uploads/images/working-logo.webp".to_string()),
+        cover_image_url: None,
+        gallery_images: json!([
+            { "url": "https://cdn.example.com/uploads/images/working-shot.webp" }
+        ]),
+        demo_video_url: None,
+        tech_stack: json!({}),
+        chains: json!([]),
+        deployments: json!([]),
+        submitted_snapshot: Some(json!({
+            "logoUrl": "https://cdn.example.com/uploads/images/snap-logo.webp",
+            "coverImageUrl": "https://cdn.example.com/uploads/images/snap-cover.webp",
+            "galleryImages": [
+                { "url": "https://cdn.example.com/uploads/images/snap-shot.webp" }
+            ]
+        })),
+        submitted_at: Some(now),
+        disqualification_reason: Some("rule violation".to_string()),
+        disqualified_at: Some(now),
+        created_at: now,
+        created_by: Uuid::new_v4(),
+        updated_at: now,
+        updated_by: None,
+    };
+
+    let urls = collect_all_project_media_urls(&project);
+    for expected in [
+        "https://cdn.example.com/uploads/images/working-logo.webp",
+        "https://cdn.example.com/uploads/images/working-shot.webp",
+        "https://cdn.example.com/uploads/images/snap-logo.webp",
+        "https://cdn.example.com/uploads/images/snap-cover.webp",
+        "https://cdn.example.com/uploads/images/snap-shot.webp",
+    ] {
+        assert!(
+            urls.iter().any(|u| u == expected),
+            "missing expected url: {expected}"
+        );
+    }
+    assert_eq!(urls.len(), 5);
+}

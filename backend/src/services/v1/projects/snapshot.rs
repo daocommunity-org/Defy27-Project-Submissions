@@ -125,14 +125,16 @@ pub fn collect_all_project_media_urls(project: &projects::Model) -> Vec<String> 
     }
     push_gallery(&project.gallery_images, &mut urls);
 
-    if let Some(snap) = parse_submitted_snapshot(project) {
-        if let Some(url) = snap.logo_url {
-            urls.push(url);
+    if let Some(snap) = project.submitted_snapshot.as_ref() {
+        if let Some(url) = snap.get("logoUrl").and_then(Json::as_str) {
+            urls.push(url.to_string());
         }
-        if let Some(url) = snap.cover_image_url {
-            urls.push(url);
+        if let Some(url) = snap.get("coverImageUrl").and_then(Json::as_str) {
+            urls.push(url.to_string());
         }
-        push_gallery(&snap.gallery_images, &mut urls);
+        if let Some(gallery) = snap.get("galleryImages") {
+            push_gallery(gallery, &mut urls);
+        }
     }
     urls
 }

@@ -34,7 +34,7 @@ pub async fn admin_disband_team(
         .ok_or_else(|| AppError::NotFound("team not found".to_string()))?;
 
     let member_count = teams_repo::count_team_members(&txn, team.id).await?;
-    let project = projects_repo::find_project_by_team_id(&txn, team.id).await?;
+    let project = projects_repo::find_project_by_team_id_for_update(&txn, team.id).await?;
     let old_media_urls = project
         .as_ref()
         .map(collect_all_project_media_urls)
