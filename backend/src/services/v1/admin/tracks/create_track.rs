@@ -111,6 +111,9 @@ pub async fn create_track(
             "kind": created.kind,
             "sponsorId": created.sponsor_id,
             "displayOrder": created.display_order,
+            "qualificationRequirementCount": created.qualification_requirements.as_array().map_or(0, Vec::len),
+            "extraPointCount": created.extra_points.as_array().map_or(0, Vec::len),
+            "resourceCount": created.resources.as_array().map_or(0, Vec::len),
         }),
     )
     .await?;

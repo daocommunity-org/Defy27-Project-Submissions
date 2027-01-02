@@ -18,8 +18,7 @@ pub struct CreateTrackRequest {
     pub kind: TrackKind,
     /// Sponsor organization UUID (required iff `kind == SPONSOR`).
     pub sponsor_id: Option<Uuid>,
-    /// Optional track description (`<= 10000` chars, Markdown supported).
-    #[validate(length(max = 10000, message = "Must be at most 10000 characters"))]
+    /// Optional track description (`<= 10000` chars after trimming, Markdown supported).
     pub description: Option<String>,
     /// Optional bullet list of qualification requirements (`<= 20` items, `1..=500` chars each).
     #[serde(default)]

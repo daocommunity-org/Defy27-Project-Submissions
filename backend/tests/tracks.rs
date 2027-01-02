@@ -952,7 +952,7 @@ async fn tracks_and_prizes_rbac_csrf_idor_validation_and_redaction() {
     assert!(!prod_msg.contains("sneaky") && !prod_msg.contains("unknown field"));
     assert!(dev_msg.contains("sneaky") || dev_msg.contains("unknown field"));
 
-    // Body limits: > 64 KiB on JSON write and > 4 KiB on DELETE -> 413.
+    // Body limits: > 256 KiB on track JSON write and > 4 KiB on DELETE -> 413.
     let (status, _, _) = common::send(
         prod_app.clone(),
         authed_json(
@@ -960,7 +960,7 @@ async fn tracks_and_prizes_rbac_csrf_idor_validation_and_redaction() {
             "/api/v1/admin/tracks",
             &admin_fx.session_token,
             &admin_fx.csrf_token,
-            json!({ "name": "x".repeat(70 * 1024), "kind": "MAIN" }),
+            json!({ "name": "x".repeat(260 * 1024), "kind": "MAIN" }),
         ),
     )
     .await;

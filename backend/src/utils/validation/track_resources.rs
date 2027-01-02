@@ -26,18 +26,18 @@ pub fn validate_track_resources(
         let label = item.label.trim();
         let mut valid = true;
 
-        if label.is_empty() || label.chars().count() > MAX_LABEL_LEN {
+        if label.contains('\0') {
+            fields.push(FieldError {
+                path: format!("resources[{idx}].label"),
+                code: "invalid_char".to_string(),
+                message: "Must not contain NUL bytes".to_string(),
+            });
+            valid = false;
+        } else if label.is_empty() || label.chars().count() > MAX_LABEL_LEN {
             fields.push(FieldError {
                 path: format!("resources[{idx}].label"),
                 code: "length".to_string(),
                 message: format!("Must be between 1 and {MAX_LABEL_LEN} characters"),
-            });
-            valid = false;
-        } else if label.contains('\0') {
-            fields.push(FieldError {
-                path: format!("resources[{idx}].label"),
-                code: "invalid".to_string(),
-                message: "Must not contain NUL bytes".to_string(),
             });
             valid = false;
         }

@@ -23,19 +23,19 @@ pub fn validate_string_list(
     let mut out = Vec::with_capacity(items.len());
     for (idx, raw) in items.into_iter().enumerate() {
         let trimmed = raw.trim();
+        if trimmed.contains('\0') {
+            fields.push(FieldError {
+                path: format!("{field_path}[{idx}]"),
+                code: "invalid_char".to_string(),
+                message: "Must not contain NUL bytes".to_string(),
+            });
+            continue;
+        }
         if trimmed.is_empty() || trimmed.chars().count() > max_len {
             fields.push(FieldError {
                 path: format!("{field_path}[{idx}]"),
                 code: "length".to_string(),
                 message: format!("Must be between 1 and {max_len} characters"),
-            });
-            continue;
-        }
-        if trimmed.contains('\0') {
-            fields.push(FieldError {
-                path: format!("{field_path}[{idx}]"),
-                code: "invalid".to_string(),
-                message: "Must not contain NUL bytes".to_string(),
             });
             continue;
         }
