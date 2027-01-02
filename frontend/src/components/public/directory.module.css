@@ -1,0 +1,467 @@
+.page {
+  --rule: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  --body: color-mix(in srgb, var(--foreground) 83%, transparent);
+  padding-block: clamp(3rem, 5.75vw, 6rem) 4rem;
+  overflow-wrap: anywhere;
+}
+.page h1 {
+  font-size: clamp(2.5rem, 5vw, 4.75rem);
+  line-height: 1.06;
+  font-weight: 500;
+  letter-spacing: -0.052em;
+  text-wrap: balance;
+  max-width: 26ch;
+}
+.page :is(h2, h3) {
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.026em;
+}
+.page h2 {
+  font-size: clamp(1.375rem, 1.9vw, 1.75rem);
+}
+.page h3 {
+  font-size: 1.25rem;
+}
+.directoryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-bottom: clamp(2.25rem, 4vw, 4rem);
+}
+.headline,
+.tools,
+.contacts,
+.back,
+.partner,
+.trackIdentity {
+  display: flex;
+  align-items: center;
+}
+.headline {
+  gap: 1rem;
+}
+.count {
+  align-self: flex-start;
+  margin-top: 0.3em;
+  font-size: clamp(0.9rem, 1.4vw, 1.125rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.tools {
+  justify-content: space-between;
+  gap: 1rem;
+}
+.tools > div:last-child {
+  width: clamp(16rem, 23vw, 22rem);
+}
+.directoryHead:has(.tools > :nth-child(2)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(2.25rem, 4vw, 4rem);
+  margin-bottom: 1.5rem;
+}
+.page .filters {
+  gap: clamp(1.25rem, 3vw, 2.5rem);
+  padding: 0;
+  border-radius: 0;
+}
+.page .filters button[aria-pressed] {
+  background: none;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+  padding: 0;
+  font-weight: 500;
+  font-size: 0.95rem;
+  min-height: 3rem;
+  flex: none;
+}
+.page .filters button[aria-pressed]:hover {
+  color: var(--foreground);
+}
+.page .filters button[aria-pressed="true"] {
+  color: var(--primary);
+  border-color: currentColor;
+}
+.page .tools input[data-slot="input"] {
+  border: 1px solid color-mix(in srgb, var(--foreground) 24%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--background) 86%, transparent);
+  backdrop-filter: blur(30px) saturate(90%);
+  box-shadow: var(--reflection);
+  color: var(--foreground);
+}
+.page .tools input[data-slot="input"]::placeholder {
+  color: color-mix(in srgb, var(--foreground) 78%, transparent);
+  opacity: 1;
+}
+.page .tools input[data-slot="input"]:hover {
+  border-color: color-mix(in srgb, var(--foreground) 40%, transparent);
+}
+.page .tools input[data-slot="input"]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ring) 30%, transparent);
+  outline-offset: 2px;
+  border-color: var(--primary);
+}
+.sponsors,
+.results {
+  margin-bottom: 2rem;
+}
+.partner,
+.entry {
+  position: relative;
+  padding-block: clamp(1.25rem, 2vw, 1.75rem);
+}
+.partner + .partner,
+.entry + .entry {
+  border-top: var(--rule);
+}
+.partner {
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+}
+.page .partner h2 {
+  font-size: clamp(1.25rem, 1.85vw, 1.5rem);
+}
+.partner h2 a {
+  display: flex;
+  align-items: center;
+  gap: 1.125rem;
+}
+.partner h2 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.partner h2 a:focus-visible::after {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.partner > a {
+  position: relative;
+  z-index: 1;
+}
+.partner h2 a:is(:hover, :focus-visible),
+.entry h2 a:is(:hover, :focus-visible) {
+  color: var(--primary);
+}
+.entry h2 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.entry h2 a:focus-visible::after {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.track,
+.detail,
+.guidelines {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.track {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+}
+.trackIdentity {
+  align-items: center;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.page .track h2 {
+  font-size: clamp(1.125rem, 1.85vw, 1.5rem);
+}
+
+.track > :only-child,
+.detail > :only-child {
+  grid-column: 1/-1;
+}
+.summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 0.875rem;
+  max-width: 64ch;
+  font-size: 0.95rem;
+  line-height: 1.64;
+  font-weight: 400;
+  color: var(--body);
+}
+.profile {
+  padding-top: clamp(1.5rem, 3vw, 3rem);
+}
+.back {
+  width: fit-content;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  margin: 0 0 1.5rem -0.25rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.back:hover {
+  color: var(--primary);
+}
+.profile h1 {
+  font-size: clamp(2.25rem, 4.25vw, 4rem);
+}
+.identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(1.125rem, 2vw, 2rem);
+}
+.identity:has(.profileLinks) > :first-child {
+  grid-row: 1 / span 2;
+}
+.identity:has(.profileLinks) h1 {
+  align-self: end;
+}
+.profileLinks {
+  align-self: start;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 0.75rem;
+}
+.profileLinks > a {
+  color: var(--foreground);
+  font-weight: 400;
+}
+.profileLinks > a:hover {
+  color: var(--primary);
+}
+.identity .socials {
+  gap: 0.5rem;
+}
+.identity .socials a {
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  border-color: var(--glass-border);
+}
+.identity .socials svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+.identity .socials a:is(:hover, :focus-visible) {
+  color: var(--primary);
+  border-color: currentColor;
+}
+.contacts:empty {
+  display: none;
+}
+.contacts {
+  margin-top: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.detail {
+  grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr);
+  align-items: start;
+  gap: 2.5rem clamp(3rem, 6vw, 6rem);
+  margin-top: clamp(2rem, 3.5vw, 3.5rem);
+  padding-top: clamp(2.25rem, 3.5vw, 3.5rem);
+  border-top: var(--rule);
+}
+.detail > section:only-child {
+  max-width: 54rem;
+}
+.guidelines {
+  gap: 2rem;
+  min-width: 0;
+}
+.guidelines > * + section {
+  border-top: var(--rule);
+  padding-top: 2rem;
+}
+.page .prose {
+  max-width: 70ch;
+  font-size: 1.0625rem;
+  color: var(--body);
+}
+.prose :is(p, li) {
+  line-height: 1.78;
+}
+.page .prizePanel {
+  min-width: 0;
+  padding: clamp(1.25rem, 2.25vw, 2rem);
+  border-radius: 1.375rem;
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--foreground) 2.5%, transparent),
+      transparent 55%
+    ),
+    color-mix(in srgb, var(--background) 86%, transparent);
+  backdrop-filter: blur(30px) saturate(90%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--foreground) 7%, transparent),
+    0 16px 48px color-mix(in srgb, var(--background) 48%, transparent);
+}
+.page .prizePanel h2 {
+  padding-bottom: 1.25rem;
+  border-bottom: var(--rule);
+  font-size: 1.375rem;
+}
+.prizePanel .summary {
+  -webkit-line-clamp: 3;
+}
+@media (min-width: 60.01rem) {
+  .prizePanel:not(:only-child) {
+    position: sticky;
+    top: 1.5rem;
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--glass-border) transparent;
+  }
+  .prizePanel::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+  .prizePanel::-webkit-scrollbar-thumb {
+    background: var(--glass-border);
+    border-radius: 1rem;
+  }
+}
+aside.prizePanel:only-child {
+  width: 100%;
+  max-width: 44rem;
+}
+.preview {
+  display: grid;
+  gap: 0.75rem;
+  font-size: 0.91rem;
+}
+.tier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem 1rem;
+  line-height: 1.5;
+}
+.tier dt {
+  color: var(--body);
+  font-weight: 400;
+}
+.tier dd:first-of-type {
+  margin-inline-start: auto;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.awards .tier {
+  padding-block: 1.25rem;
+}
+.awards .tier:last-child {
+  padding-bottom: 0;
+}
+.awards .tier + .tier {
+  border-top: var(--rule);
+}
+.awards dd:first-of-type {
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+.tier .note {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.65;
+  color: var(--muted-foreground);
+  white-space: pre-line;
+}
+
+@media (max-width: 60rem) {
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brief .guidelines {
+    display: contents;
+  }
+  .brief .guidelines section {
+    order: 1;
+  }
+}
+@media (max-width: 48rem) {
+  .page {
+    padding-block: 2.25rem 3rem;
+  }
+  .page.profile {
+    padding-top: 1.25rem;
+  }
+  .directoryHead,
+  .directoryHead:has(.tools > :nth-child(2)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+    margin-bottom: 1.25rem;
+  }
+  .tools {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .page .tools > div {
+    width: 100%;
+    max-width: none;
+  }
+
+  .trackIdentity {
+    gap: 1rem;
+  }
+
+  .partner {
+    gap: 1rem;
+    row-gap: 0.375rem;
+  }
+  .detail {
+    margin-top: 1.75rem;
+    padding-top: 1.75rem;
+    gap: 1.75rem;
+  }
+  .page .prose {
+    font-size: 1rem;
+  }
+  .identity:has(.profileLinks) > :first-child {
+    grid-row: 1;
+  }
+  .identity:has(.profileLinks) h1 {
+    align-self: center;
+  }
+  .profileLinks {
+    grid-column: 1/-1;
+    margin-top: 1rem;
+  }
+  .contacts {
+    gap: 0.25rem 1rem;
+  }
+  .back {
+    margin-bottom: 1rem;
+  }
+}
+@media (max-width: 36rem) {
+  .partner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .partner > a {
+    margin-left: 4.125rem;
+    max-width: calc(100% - 4.125rem);
+  }
+  .page .tools .filters {
+    justify-content: space-between;
+    gap: 1rem;
+  }
+}

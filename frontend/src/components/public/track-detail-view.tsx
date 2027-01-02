@@ -1,292 +1,183 @@
 "use client";
-
-import { useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Award, ArrowUpRight, CheckCircle2, ChevronLeft, Loader2, Sparkles } from "lucide-react";
-
-import { PublicHeading } from "./public-heading";
-import { ExternalLinkChip } from "@/components/projects/external-link-chip";
-import { Button } from "@/components/ui/button";
+import { Check, ExternalLink, Trophy } from "lucide-react";
 import { MarkdownProse } from "@/components/ui/markdown-prose";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useEvent } from "@/hooks/queries/use-event";
 import { useTrack } from "@/hooks/queries/use-tracks";
+import { useEvent } from "@/hooks/queries/use-event";
 import { safeExternalUrl } from "@/lib/url";
+import { DirectoryError } from "./directory-controls";
+import { DirectoryDetail } from "./directory-detail";
+import { SponsorWebsite } from "./sponsor-website";
+import { SponsorMark } from "./sponsor-mark";
+import { PrizeList } from "./prize-list";
+import styles from "./directory.module.css";
 
 export function PublicTrackDetailView({ trackId }: { trackId: string }) {
-  const trackQuery = useTrack(trackId);
-  const eventQuery = useEvent();
-  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
-
+  const query = useTrack(trackId);
+  const event = useEvent();
   if (
-    !trackQuery.isFetching &&
-    (trackQuery.error?.status === 404 || trackQuery.error?.status === 400)
-  ) {
+    !query.isFetching &&
+    (query.error?.status === 404 || query.error?.status === 400)
+  )
     notFound();
-  }
+  const track = query.data;
+  const sponsor = track?.sponsor;
 
-  const track = trackQuery.data;
-  const showcaseOpen = Boolean(eventQuery.data?.showcaseOpen);
-  const safeSponsorLogo = safeExternalUrl(track?.sponsor?.logoUrl);
-  const validResources = (track?.resources ?? []).flatMap((resource) => {
-    const href = safeExternalUrl(resource.url);
-    return href ? [{ label: resource.label, href }] : [];
-  });
-
+  const resources =
+    track?.resources.flatMap((resource) => {
+      const url = safeExternalUrl(resource.url);
+      return url ? [{ url, label: resource.label }] : [];
+    }) ?? [];
+  const hasBrief = Boolean(
+    track?.description?.trim() ||
+    track?.qualificationRequirements.length ||
+    track?.extraPoints.length ||
+    resources.length,
+  );
   return (
-    <div>
-      <PublicHeading
-        pending={trackQuery.isPending}
-        title={track?.name || "Track details"}
-        description={
-          track
-            ? track.kind === "MAIN"
-              ? "Main hackathon track"
-              : "Sponsor bounty track"
-            : "View track prizes and details"
-        }
-        actions={
-          <Link
-            href="/tracks"
-            className="inline-flex items-center gap-1 py-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary"
-          >
-            <ChevronLeft
-              className="size-4"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>Back to tracks</span>
-          </Link>
-        }
-      />
-
-      <main className="public-width space-y-14 pt-10 pb-20">
-        {trackQuery.isPending && (
-          <div
-            className="space-y-6"
-            aria-busy="true"
-            aria-label="Loading track"
-          >
-            <Skeleton className="h-20 w-full rounded-sm bg-card" />
-            <Skeleton className="h-48 w-full rounded-sm bg-card" />
-          </div>
-        )}
-
-        {!trackQuery.isPending &&
-          trackQuery.error &&
-          trackQuery.error.status !== 404 &&
-          trackQuery.error.status !== 400 && (
-            <div
-              role="alert"
-              className="flex flex-col gap-3 border-b border-destructive/60 pb-6 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <p className="text-sm text-destructive">
-                {trackQuery.error.message}
-              </p>
-              <Button
-                variant="outline"
-                disabled={trackQuery.isFetching}
-                aria-busy={trackQuery.isFetching}
-                onClick={() => void trackQuery.refetch()}
-              >
-                {trackQuery.isFetching && (
-                  <Loader2
-                    className="size-4 animate-spin"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                )}
-                <span>Retry</span>
-              </Button>
-            </div>
-          )}
-
-        {track && (
+    <DirectoryDetail section="tracks" pending={query.isPending}>
+      {query.error ? (
+        <DirectoryError
+          busy={query.isFetching}
+          retry={() => void query.refetch()}
+        />
+      ) : (
+        track && (
           <>
-            <section className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
-              <div className="min-w-0 flex-1 space-y-5">
-                {track.description?.trim() ? (
-                  <MarkdownProse content={track.description} />
+            <header>
+              <h1>{track.name}</h1>
+              <div className={styles.contacts}>
+                {sponsor ? (
+                  <>
+                    <Link
+                      className="inline-flex min-h-9 min-w-0 items-center gap-2 text-sm hover:text-primary"
+                      href={`/sponsors/${encodeURIComponent(sponsor.id)}`}
+                    >
+                      <SponsorMark sponsor={sponsor} size="byline" />
+                      <span>
+                        <span className="font-normal text-muted-foreground">
+                          By{" "}
+                        </span>
+                        {sponsor.name}
+                      </span>
+                    </Link>
+                    <SponsorWebsite website={sponsor.websiteUrl} />
+                  </>
                 ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No track description provided.
-                  </p>
+                  <span className="text-sm text-muted-foreground">
+                    {track.kind === "MAIN" ? "Main track" : "Sponsor track"}
+                  </span>
                 )}
-                {showcaseOpen && (
+                {event.data?.showcaseOpen && (
                   <Link
-                    href={
-                      track.kind === "MAIN"
-                        ? `/showcase?mainTrackId=${encodeURIComponent(track.id)}`
-                        : `/showcase?sponsorTrackId=${encodeURIComponent(track.id)}`
-                    }
-                    className="public-action action-glass"
+                    className="inline-flex min-h-10 items-center text-sm text-primary hover:underline underline-offset-4 sm:ml-auto"
+                    href={`/showcase?${track.kind === "MAIN" ? "mainTrackId" : "sponsorTrackId"}=${encodeURIComponent(track.id)}`}
                   >
-                    <span>
-                      {track.kind === "MAIN"
-                        ? "View projects in this track"
-                        : "View winning projects"}
-                    </span>
+                    View projects
                   </Link>
                 )}
               </div>
-
-              {track.sponsor && (
-                <div className="flex shrink-0 flex-wrap items-center gap-4 lg:max-w-[32%] lg:pl-6">
-                  {safeSponsorLogo && failedLogoUrl !== safeSponsorLogo ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={safeSponsorLogo}
-                      alt={track.sponsor.name}
-                      referrerPolicy="no-referrer"
-                      onError={() => setFailedLogoUrl(safeSponsorLogo)}
-                      className="size-11 shrink-0 rounded-xl object-contain"
+            </header>
+            <div className={`${styles.detail} ${styles.brief}`}>
+              {hasBrief && (
+                <div className={styles.guidelines}>
+                  {track.description?.trim() && (
+                    <MarkdownProse
+                      className={styles.prose}
+                      content={track.description}
                     />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-lg font-medium text-primary"
-                    >
-                      {track.sponsor.name.slice(0, 1)}
-                    </span>
                   )}
-                  <div className="space-y-0.5">
-                    <p className="text-xs text-muted-foreground">
-                      Sponsored by
-                    </p>
-                    <Link
-                      href={`/sponsors/${encodeURIComponent(track.sponsor.id)}`}
-                      className="text-sm font-medium text-foreground transition-colors hover:text-primary"
-                    >
-                      {track.sponsor.name}
-                    </Link>
-                  </div>
-                  <ExternalLinkChip
-                    href={track.sponsor.websiteUrl}
-                    label="Website"
-                  />
-                </div>
-              )}
-            </section>
-
-            {(track.qualificationRequirements.length > 0 ||
-              track.extraPoints.length > 0) && (
-              <section className="grid gap-6 md:grid-cols-2">
-                {track.qualificationRequirements.length > 0 && (
-                  <div className="public-panel glass-surface space-y-4">
-                    <h2 className="text-lg font-medium tracking-tight text-foreground">
-                      Qualification requirements
-                    </h2>
-                    <ul className="space-y-2.5 text-sm leading-relaxed text-foreground/85">
-                      {track.qualificationRequirements.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5">
-                          <CheckCircle2
-                            className="mt-0.5 size-4 shrink-0 text-primary"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {track.extraPoints.length > 0 && (
-                  <div className="public-panel glass-surface space-y-4">
-                    <h2 className="text-lg font-medium tracking-tight text-foreground">
-                      Extra points
-                    </h2>
-                    <ul className="space-y-2.5 text-sm leading-relaxed text-foreground/85">
-                      {track.extraPoints.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5">
-                          <Sparkles
-                            className="mt-0.5 size-4 shrink-0 text-primary"
-                            strokeWidth={1.5}
-                            aria-hidden="true"
-                          />
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </section>
-            )}
-
-            {validResources.length > 0 && (
-              <section className="space-y-4">
-                <h2 className="text-lg font-medium tracking-tight text-foreground">
-                  Links &amp; resources
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  {validResources.map((resource, idx) => (
-                    <a
-                      key={`${resource.label}-${idx}`}
-                      href={resource.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card/70 px-4 text-xs font-medium text-foreground/85 transition-colors hover:border-primary/50 hover:text-primary"
-                    >
-                      <span>{resource.label}</span>
-                      <ArrowUpRight
-                        className="size-3.5 text-muted-foreground"
-                        strokeWidth={1.5}
-                        aria-hidden="true"
-                      />
-                    </a>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <section className="public-panel glass-surface space-y-4">
-              <h2 className="text-2xl tracking-tight text-foreground">
-                Prize tiers
-              </h2>
-              {track.prizes.length === 0 ? (
-                <p className=" text-sm text-muted-foreground">
-                  No prizes have been listed for this track yet.
-                </p>
-              ) : (
-                <div className="overflow-x-auto border-t border-border">
-                  <table className="w-full text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-xs text-muted-foreground">
-                        <th className="py-3 pr-4 font-medium">Tier</th>
-                        <th className="py-3 pr-4 font-medium">Prize</th>
-                        <th className="py-3 font-medium">Details</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {track.prizes.map((prize) => (
-                        <tr key={prize.id}>
-                          <td className="py-3.5 pr-4">
-                            <span className="inline-flex items-center gap-2 font-medium text-foreground">
-                              <Award
-                                className="size-4 text-primary"
-                                strokeWidth={1.5}
-                                aria-hidden="true"
+                  {[
+                    {
+                      title: "Requirements",
+                      items: track.qualificationRequirements,
+                    },
+                    { title: "Extra points", items: track.extraPoints },
+                  ].map(
+                    ({ title, items }) =>
+                      items.length > 0 && (
+                        <section key={title}>
+                          <h2 className="mb-5">{title}</h2>
+                          <ul className="space-y-3.5">
+                            {items.map((item, i) => (
+                              <li
+                                key={i}
+                                className="flex max-w-[72ch] gap-3 leading-7 font-normal text-foreground/85"
+                              >
+                                {title === "Requirements" ? (
+                                  <Check
+                                    className="mt-1.5 size-4 shrink-0 text-primary"
+                                    aria-hidden
+                                  />
+                                ) : (
+                                  <span
+                                    className="mt-3 ml-1 size-1.5 shrink-0 rounded-full bg-primary"
+                                    aria-hidden
+                                  />
+                                )}
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      ),
+                  )}
+                  {resources.length > 0 && (
+                    <section>
+                      <h2 className="mb-3">Resources</h2>
+                      <ul className="divide-y divide-foreground/10">
+                        {resources.map(({ url, label }, i) => (
+                          <li key={i}>
+                            <a
+                              className="flex items-center justify-between gap-4 py-4 hover:text-primary"
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <span>
+                                {label}
+                                <span className="mt-1 block text-sm font-normal text-muted-foreground">
+                                  {new URL(url).hostname}
+                                </span>
+                              </span>
+                              <ExternalLink
+                                className="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden
                               />
-                              <span>{prize.prizeName}</span>
-                            </span>
-                          </td>
-                          <td className="py-3.5 pr-4 text-sm text-primary">
-                            {prize.prize}
-                          </td>
-                          <td className="py-3.5 text-sm text-muted-foreground">
-                            {prize.description ?? "—"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
                 </div>
               )}
-            </section>
+              {track.prizes.length > 0 && (
+                <aside
+                  aria-labelledby="track-prizes"
+                  className={`glass-surface ${styles.prizePanel}`}
+                >
+                  <h2 id="track-prizes" className="flex items-center gap-3">
+                    <Trophy
+                      aria-hidden
+                      className="size-5 text-primary"
+                      strokeWidth={1.5}
+                    />
+                    Prizes
+                  </h2>
+                  <PrizeList prizes={track.prizes} />
+                </aside>
+              )}
+              {!hasBrief && !track.prizes.length && (
+                <p className="text-muted-foreground">
+                  Track details haven’t been announced yet.
+                </p>
+              )}
+            </div>
           </>
-        )}
-      </main>
-    </div>
+        )
+      )}
+    </DirectoryDetail>
   );
 }

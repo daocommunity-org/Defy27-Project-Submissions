@@ -1,246 +1,133 @@
 "use client";
-
-import { useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Globe, Loader2 } from "lucide-react";
 
-import { PublicHeading } from "./public-heading";
-import { hasValidSocialLinks, SponsorSocialLinks } from "./sponsor-social-links";
-import { Button } from "@/components/ui/button";
 import { MarkdownProse } from "@/components/ui/markdown-prose";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useEvent } from "@/hooks/queries/use-event";
 import { usePublicSponsor } from "@/hooks/queries/use-public-sponsors";
-import { stripMarkdown } from "@/lib/markdown";
 import { safeExternalUrl } from "@/lib/url";
+import { stripMarkdown } from "@/lib/markdown";
+
+import { SponsorMark } from "./sponsor-mark";
+import {
+  SponsorSocialLinks,
+  hasValidSocialLinks,
+} from "./sponsor-social-links";
+import { DirectoryError } from "./directory-controls";
+import { DirectoryDetail } from "./directory-detail";
+import { SponsorWebsite } from "./sponsor-website";
+import { PrizeList } from "./prize-list";
+import styles from "./directory.module.css";
 
 export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
-  const sponsorQuery = usePublicSponsor(sponsorId);
-  const eventQuery = useEvent();
-  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
-
+  const query = usePublicSponsor(sponsorId);
+  const event = useEvent();
   if (
-    !sponsorQuery.isFetching &&
-    (sponsorQuery.error?.status === 404 || sponsorQuery.error?.status === 400)
-  ) {
+    !query.isFetching &&
+    (query.error?.status === 404 || query.error?.status === 400)
+  )
     notFound();
-  }
-
-  const sponsor = sponsorQuery.data;
-  const safeLogo = safeExternalUrl(sponsor?.logoUrl);
-  const safeWebsite = safeExternalUrl(sponsor?.websiteUrl);
-  const showcaseOpen = Boolean(eventQuery.data?.showcaseOpen);
+  const sponsor = query.data;
+  const hasAbout = Boolean(sponsor?.description?.trim());
+  const hasTracks = Boolean(sponsor?.tracks.length);
+  const hasPrizes = sponsor?.tracks.some((track) => track.prizes.length > 0);
 
   return (
-    <div>
-      <PublicHeading
-        pending={sponsorQuery.isPending}
-        title={sponsor?.name || "Sponsor details"}
-        actions={
-          <Link
-            href="/sponsors"
-            className="inline-flex items-center gap-1 py-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary"
-          >
-            <ChevronLeft
-              className="size-4"
-              strokeWidth={1.5}
-              aria-hidden="true"
-            />
-            <span>Back to sponsors</span>
-          </Link>
-        }
-      />
-
-      <main className="public-width space-y-14 pt-10 pb-20">
-        {sponsorQuery.isPending && (
-          <div
-            className="space-y-6"
-            aria-busy="true"
-            aria-label="Loading sponsor"
-          >
-            <Skeleton className="h-20 w-full rounded-sm bg-card" />
-            <Skeleton className="h-48 w-full rounded-sm bg-card" />
-          </div>
-        )}
-
-        {!sponsorQuery.isPending &&
-          sponsorQuery.error &&
-          sponsorQuery.error.status !== 404 &&
-          sponsorQuery.error.status !== 400 && (
-            <div
-              role="alert"
-              className="flex flex-col gap-3 border-b border-destructive/60 pb-6 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <p className="text-sm text-destructive">
-                {sponsorQuery.error.message}
-              </p>
-              <Button
-                variant="outline"
-                disabled={sponsorQuery.isFetching}
-                aria-busy={sponsorQuery.isFetching}
-                onClick={() => void sponsorQuery.refetch()}
-              >
-                {sponsorQuery.isFetching && (
-                  <Loader2
-                    className="size-4 animate-spin"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                )}
-                <span>Retry</span>
-              </Button>
-            </div>
-          )}
-
-        {sponsor && (
+    <DirectoryDetail section="sponsors" pending={query.isPending}>
+      {query.error ? (
+        <DirectoryError
+          busy={query.isFetching}
+          retry={() => void query.refetch()}
+        />
+      ) : (
+        sponsor && (
           <>
-            <section className="space-y-6">
-              <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-start">
-                {safeLogo && failedLogoUrl !== safeLogo ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={safeLogo}
-                    alt={sponsor.name}
-                    referrerPolicy="no-referrer"
-                    onError={() => setFailedLogoUrl(safeLogo)}
-                    className="size-16 shrink-0 rounded-xl object-contain"
+            <header className={styles.identity}>
+              <SponsorMark sponsor={sponsor} size="profile" />
+              <h1>{sponsor.name}</h1>
+              {(safeExternalUrl(sponsor.websiteUrl) ||
+                hasValidSocialLinks(sponsor)) && (
+                <nav
+                  className={styles.profileLinks}
+                  aria-label={`${sponsor.name} links`}
+                >
+                  <SponsorWebsite website={sponsor.websiteUrl} />
+                  <SponsorSocialLinks
+                    urls={sponsor}
+                    variant="icons"
+                    className={styles.socials}
                   />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="grid size-16 shrink-0 place-items-center rounded-xl bg-secondary text-2xl font-medium text-primary"
-                  >
-                    {sponsor.name.slice(0, 1)}
-                  </span>
+                </nav>
+              )}
+            </header>
+            {(hasAbout || hasTracks) && (
+              <div className={styles.detail}>
+                {hasAbout && sponsor.description && (
+                  <section className="min-w-0">
+                    <h2 className="mb-5">About</h2>
+                    <MarkdownProse
+                      content={sponsor.description}
+                      className={styles.prose}
+                    />
+                  </section>
                 )}
-                <div className="min-w-0 flex-1 space-y-6">
-                  {sponsor.description?.trim() ? (
-                    <MarkdownProse content={sponsor.description} />
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      No organization description provided.
-                    </p>
-                  )}
-
-                  {(safeWebsite || hasValidSocialLinks(sponsor)) && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-5">
-                      {safeWebsite && (
-                        <a
-                          href={safeWebsite}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-9 items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 text-xs font-medium text-primary transition-colors hover:border-primary/70 hover:bg-primary/15"
+                {hasTracks && (
+                  <section
+                    aria-labelledby="sponsor-tracks"
+                    className={`glass-surface ${styles.prizePanel}`}
+                  >
+                    <h2 id="sponsor-tracks">
+                      {hasPrizes ? "Tracks & prizes" : "Tracks"}
+                    </h2>
+                    <div className="divide-y divide-foreground/10">
+                      {sponsor.tracks.map((track) => (
+                        <article
+                          key={track.id}
+                          className="space-y-5 py-6 last:pb-0"
                         >
-                          <Globe className="size-3.5" strokeWidth={1.5} aria-hidden="true" />
-                          <span>Website</span>
-                        </a>
-                      )}
-                      <SponsorSocialLinks urls={sponsor} variant="chips" />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-
-            <section className="space-y-6">
-              <h2 className="text-2xl tracking-tight text-foreground">
-                Sponsor tracks &amp; prizes
-              </h2>
-
-              {sponsor.tracks.length === 0 ? (
-                <p className=" text-sm text-muted-foreground">
-                  No sponsor tracks have been published yet.
-                </p>
-              ) : (
-                <div className="space-y-4">
-                  {sponsor.tracks.map((track) => (
-                    <div
-                      key={track.id}
-                      className="public-panel glass-surface space-y-5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="max-w-2xl space-y-1">
-                          <h3 className="text-2xl tracking-tight text-foreground">
+                          <h3>
                             <Link
                               href={`/tracks/${encodeURIComponent(track.id)}`}
-                              className="transition-colors hover:text-primary"
+                              className="hover:text-primary"
                             >
                               {track.name}
                             </Link>
                           </h3>
-                          {track.description && (
-                            <p className="line-clamp-3 max-w-[68ch] text-sm leading-6 text-foreground/75">
+                          {track.description?.trim() && (
+                            <p className={styles.summary}>
                               {stripMarkdown(track.description)}
                             </p>
                           )}
-                          {(track.qualificationRequirements.length > 0 ||
-                            track.extraPoints.length > 0 ||
-                            track.resources.length > 0) && (
-                            <p className="text-xs text-muted-foreground">
-                              {[
-                                track.qualificationRequirements.length > 0
-                                  ? `${track.qualificationRequirements.length} ${track.qualificationRequirements.length === 1 ? "requirement" : "requirements"}`
-                                  : null,
-                                track.extraPoints.length > 0
-                                  ? `${track.extraPoints.length} ${track.extraPoints.length === 1 ? "extra point" : "extra points"}`
-                                  : null,
-                                track.resources.length > 0
-                                  ? `${track.resources.length} ${track.resources.length === 1 ? "resource" : "resources"}`
-                                  : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
+                          {track.prizes.length > 0 && (
+                            <PrizeList prizes={track.prizes} compact />
                           )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-4 text-xs">
-                          <Link
-                            href={`/tracks/${encodeURIComponent(track.id)}`}
-                            className="public-action action-glass compact-action"
-                          >
-                            <span>Track details</span>
-                          </Link>
-                          {showcaseOpen && (
+                          <div className="flex flex-wrap items-center gap-4">
                             <Link
-                              href={`/showcase?sponsorTrackId=${encodeURIComponent(track.id)}`}
-                              className="public-action action-lime compact-action"
+                              className="public-action action-lime min-w-32 flex-1"
+                              href={`/tracks/${encodeURIComponent(track.id)}`}
+                              aria-label={`View ${track.name} track`}
                             >
-                              <span>Winning projects</span>
+                              View track
                             </Link>
-                          )}
-                        </div>
-                      </div>
-
-                      {track.prizes.length > 0 && (
-                        <div className="overflow-x-auto border-t border-border">
-                          <table className="w-full text-left text-sm">
-                            <tbody className="divide-y divide-border">
-                              {track.prizes.map((prize) => (
-                                <tr key={prize.id}>
-                                  <td className="py-2.5 pr-4 font-medium text-foreground">
-                                    {prize.prizeName}
-                                  </td>
-                                  <td className="py-2.5 pr-4 font-mono text-primary">
-                                    {prize.prize}
-                                  </td>
-                                  <td className="py-2.5 text-muted-foreground">
-                                    {prize.description ?? "—"}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
+                            {event.data?.showcaseOpen && (
+                              <Link
+                                className="text-sm hover:text-primary"
+                                href={`/showcase?sponsorTrackId=${encodeURIComponent(track.id)}`}
+                              >
+                                View projects
+                              </Link>
+                            )}
+                          </div>
+                        </article>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
-            </section>
+                  </section>
+                )}
+              </div>
+            )}
           </>
-        )}
-      </main>
-    </div>
+        )
+      )}
+    </DirectoryDetail>
   );
 }

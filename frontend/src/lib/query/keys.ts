@@ -5,6 +5,7 @@ import type { ListAdminTeamsParams } from "@/lib/api/admin/teams";
 import type { ListShowcaseProjectsParams } from "@/lib/api/showcase";
 import type { ListSponsorProjectsParams } from "@/lib/api/sponsor";
 import type { ListPublicSponsorsParams } from "@/lib/api/sponsors";
+import type { ListTracksParams } from "@/lib/api/tracks";
 import type { TrackKind } from "@/types/api/tracks";
 
 export const queryKeys = {
@@ -29,6 +30,8 @@ export const queryKeys = {
     all: ["tracks"] as const,
     list: (kind?: TrackKind) =>
       [...queryKeys.tracks.all, "list", kind ?? "ALL"] as const,
+    publicList: (params: ListTracksParams) =>
+      [...queryKeys.tracks.all, "public-list", params] as const,
     detail: (trackId: string) =>
       [...queryKeys.tracks.all, "detail", trackId] as const,
   },

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { YouTubeEmbed } from "@/components/projects/youtube-embed";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { MarkdownProse } from "@/components/ui/markdown-prose";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -370,6 +371,17 @@ export function AdminProjectDetailView({
                 <TabsTrigger value="awards">Awards</TabsTrigger>
               </TabsList>
               <TabsContent value="summary" className="space-y-8">
+                {project.demoVideoUrl && (
+                  <section className="space-y-3">
+                    <h2>Demo video</h2>
+                    <YouTubeEmbed
+                      url={project.demoVideoUrl}
+                      title={`${project.name ?? "Project"} demo video`}
+                      fallbackImageUrl={project.coverImageUrl}
+                      className="max-w-3xl"
+                    />
+                  </section>
+                )}
                 <div className="staff-detail-columns">
                   <section className="space-y-4">
                     <h2>About the project</h2>

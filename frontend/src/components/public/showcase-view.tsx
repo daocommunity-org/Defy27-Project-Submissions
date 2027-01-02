@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Search, Trophy, X } from "lucide-react";
 
+import { AwardStack } from "./award-mark";
 import { DirectorySkeleton } from "./directory-skeleton";
 import { ProjectCoverFallback } from "./project-cover-fallback";
 import { PublicHeading } from "./public-heading";
@@ -445,7 +446,7 @@ export function ShowcaseView() {
                             )}
 
                             <div className="flex flex-1 flex-col gap-2">
-                              <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center justify-between gap-3">
                                 <div className="flex min-w-0 items-center gap-2.5">
                                   {showLogo && (
                                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -461,16 +462,10 @@ export function ShowcaseView() {
                                     {project.name?.trim() || "Untitled project"}
                                   </h2>
                                 </div>
-                                {project.awards.length > 0 && (
-                                  <span className="inline-flex shrink-0 items-center gap-1 text-sm text-primary tabular-nums">
-                                    <Trophy
-                                      className="size-3.5"
-                                      strokeWidth={1.5}
-                                      aria-hidden="true"
-                                    />
-                                    <span>{project.awards.length}</span>
-                                  </span>
-                                )}
+                                <AwardStack
+                                  awards={project.awards}
+                                  tracks={sponsorTracksQuery.data?.items}
+                                />
                               </div>
 
                               {project.tagline && (

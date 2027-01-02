@@ -5,16 +5,24 @@ import type {
 } from "@/types/api/tracks";
 import { apiClient } from "./axios";
 
-export async function listTracks(params?: {
+export interface ListTracksParams {
   kind?: TrackKind;
+  sponsorId?: string;
+  q?: string;
   limit?: number;
   page?: number;
-}): Promise<ListTracksResponse> {
+}
+
+export async function listTracks(
+  params?: ListTracksParams,
+): Promise<ListTracksResponse> {
   const { data } = await apiClient.get<ListTracksResponse>("/api/v1/tracks", {
     params: {
       page: params?.page ?? 1,
       limit: params?.limit ?? 100,
       ...(params?.kind ? { kind: params.kind } : {}),
+      ...(params?.sponsorId ? { sponsorId: params.sponsorId } : {}),
+      ...(params?.q?.trim() ? { q: params.q.trim() } : {}),
     },
   });
   return data;
