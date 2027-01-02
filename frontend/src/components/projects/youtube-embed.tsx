@@ -56,26 +56,25 @@ export function extractYouTubeVideoId(raw: string | null | undefined): string | 
 }
 
 /**
- * Click-to-load YouTube embed using youtube-nocookie.com so zero third-party
- * tracking scripts load until the viewer explicitly clicks play.
+ * Click-to-load YouTube embed using youtube-nocookie.com so third-party player
+ * scripts do not load until the viewer clicks play. Thumbnail previews are
+ * requested from i.ytimg.com with referrerPolicy="no-referrer".
  */
-export function YouTubeEmbed({
-  url,
-  title = "Demo video",
+function YouTubeEmbedInner({
+  videoId,
+  safeWatchUrl,
+  title,
   fallbackImageUrl,
   className,
 }: {
-  url: string | null | undefined;
-  title?: string;
+  videoId: string;
+  safeWatchUrl: string;
+  title: string;
   fallbackImageUrl?: string | null;
   className?: string;
 }) {
   const [playing, setPlaying] = useState(false);
   const [thumbFailed, setThumbFailed] = useState(false);
-
-  const videoId = extractYouTubeVideoId(url);
-  const safeWatchUrl = safeExternalUrl(url);
-  if (!videoId || !safeWatchUrl) return null;
 
   const embedUrl = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`;
   const thumbUrl = !thumbFailed
@@ -92,7 +91,7 @@ export function YouTubeEmbed({
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
-            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
             className="absolute inset-0 size-full border-0"
           />
         ) : (
@@ -136,5 +135,32 @@ export function YouTubeEmbed({
         </a>
       </div>
     </div>
+  );
+}
+
+export function YouTubeEmbed({
+  url,
+  title = "Demo video",
+  fallbackImageUrl,
+  className,
+}: {
+  url: string | null | undefined;
+  title?: string;
+  fallbackImageUrl?: string | null;
+  className?: string;
+}) {
+  const videoId = extractYouTubeVideoId(url);
+  const safeWatchUrl = safeExternalUrl(url);
+  if (!videoId || !safeWatchUrl) return null;
+
+  return (
+    <YouTubeEmbedInner
+      key={videoId}
+      videoId={videoId}
+      safeWatchUrl={safeWatchUrl}
+      title={title}
+      fallbackImageUrl={fallbackImageUrl}
+      className={className}
+    />
   );
 }

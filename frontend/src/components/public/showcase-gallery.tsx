@@ -41,7 +41,10 @@ export function ShowcaseGallery({
   const active = slides[index];
   const move = (delta: number) =>
     setSelected(slides[(index + delta + slides.length) % slides.length].id);
-  const fail = (src: string) => setFailed((previous) => [...previous, src]);
+  const fail = (src: string) =>
+    setFailed((previous) =>
+      previous.includes(src) ? previous : [...previous, src],
+    );
   return (
     <section>
       <h2>Screenshots</h2>
