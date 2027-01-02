@@ -13,6 +13,7 @@ use project_submission::models::{audit_logs, event_settings};
 use project_submission::routes::create_router;
 use project_submission::services::common::event::{assert_event_window_open, assert_showcase_open};
 use project_submission::state::AppState;
+use sea_orm::QueryOrder;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectOptions, ConnectionTrait, Database, DatabaseConnection,
     EntityTrait, QueryFilter, Set,
@@ -655,14 +656,16 @@ async fn manual_switches_gate_submissions_and_showcase_independently_of_timers()
     .await;
     assert_eq!(status, StatusCode::OK);
 
-    // Verify audit log recorded both manual switch changes.
+    // Verify audit log recorded both manual switch changes deterministically.
     let audits = audit_logs::Entity::find()
         .filter(audit_logs::Column::ActorId.eq(admin_fx.user.id))
         .filter(audit_logs::Column::Action.eq("EVENT_SETTINGS_UPDATED"))
+        .order_by_asc(audit_logs::Column::CreatedAt)
+        .order_by_asc(audit_logs::Column::Id)
         .all(&db)
         .await
         .unwrap();
-    assert!(!audits.is_empty());
+    assert_eq!(audits.len(), 1);
     let last_fields = audits
         .last()
         .unwrap()
@@ -673,6 +676,21 @@ async fn manual_switches_gate_submissions_and_showcase_independently_of_timers()
     let names: Vec<&str> = last_fields.iter().filter_map(|v| v.as_str()).collect();
     assert!(names.contains(&"submissionsOpen"), "names={names:?}");
     assert!(names.contains(&"showcaseOpen"), "names={names:?}");
+
+    // Single-switch partial PATCH (matching Admin UI one-click button).
+    let (status, _, body) = common::send(
+        app.clone(),
+        patch_event_req(
+            &admin_fx.session_token,
+            &admin_fx.csrf_token,
+            json!({ "submissionsOpen": true }),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let toggled = common::parse_json(&body);
+    assert_eq!(toggled["submissionsOpen"], true);
+    assert_eq!(toggled["showcaseOpen"], true);
 
     // Cleanup team and fixtures.
     project_submission::models::team_members::Entity::delete_many()

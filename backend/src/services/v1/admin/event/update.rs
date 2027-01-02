@@ -279,6 +279,8 @@ pub async fn update_event_settings(
                 "showcaseReleaseAt": created.showcase_release_at,
                 "minTeamSize": created.min_team_size,
                 "maxTeamSize": created.max_team_size,
+                "submissionsOpen": created.submissions_open,
+                "showcaseOpen": created.showcase_open,
             }),
         )
         .await?;

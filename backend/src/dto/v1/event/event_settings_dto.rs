@@ -20,17 +20,17 @@ pub struct EventSettingsDto {
     pub rules_version: String,
     /// Event rules document in Markdown.
     pub rules_markdown: String,
-    /// Timestamp when team and submission actions open.
+    /// Display timestamp for when submissions open (used for `phase` and countdown timers).
     pub start_at: DateTime<FixedOffset>,
-    /// Hard deadline when team and submission actions lock.
+    /// Display deadline timestamp for submissions (used for `phase` and countdown timers).
     pub end_at: DateTime<FixedOffset>,
-    /// Mandatory timestamp when the public showcase opens.
+    /// Display release timestamp for the public showcase (used for countdown timers).
     pub showcase_release_at: DateTime<FixedOffset>,
     /// Minimum allowed team size.
     pub min_team_size: i32,
     /// Maximum allowed team size.
     pub max_team_size: i32,
-    /// Authoritative server timestamp used to compute `phase` and open flags.
+    /// Authoritative server timestamp used to compute `phase` and client countdown offsets.
     pub server_now: DateTime<FixedOffset>,
     /// Current lifecycle phase (`UPCOMING`, `ACTIVE`, or `ENDED`).
     pub phase: EventPhase,
