@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { SimpleSelect } from "@/components/ui/simple-select";
 import {
@@ -14,6 +15,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ListLoading } from "./list-loading";
@@ -162,15 +172,17 @@ function TrackModalForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <DialogHeader>
-        <DialogTitle>{editing ? "Edit track" : "Add track"}</DialogTitle>
-        <DialogDescription>
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+      <SheetHeader>
+        <SheetTitle>{editing ? "Edit track" : "Add track"}</SheetTitle>
+        <SheetDescription>
           {editing
             ? "Update track metadata. Tracks with submitted projects cannot change kind."
             : "Create a main or sponsor track for submissions and prizes."}
-        </DialogDescription>
-      </DialogHeader>
+        </SheetDescription>
+      </SheetHeader>
+
+      <SheetBody className="space-y-4">
 
       <div className="space-y-2">
         <Label htmlFor="track-name">Track name</Label>
@@ -360,21 +372,24 @@ function TrackModalForm({
       </div>
 
       {activeError && (
-        <div role="alert" className="space-y-1 text-xs text-destructive">
-          <p>{activeError.message}</p>
-          {activeError.fields.length > 0 && (
-            <ul className="list-disc space-y-0.5 pl-4">
-              {activeError.fields.map((f, i) => (
-                <li key={`${f.path}-${i}`}>
-                  {f.path}: {f.message}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription className="space-y-1 text-xs">
+            <p>{activeError.message}</p>
+            {activeError.fields.length > 0 && (
+              <ul className="list-disc space-y-0.5 pl-4">
+                {activeError.fields.map((f, i) => (
+                  <li key={`${f.path}-${i}`}>
+                    {f.path}: {f.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
+      </SheetBody>
 
-      <DialogFooter>
+      <SheetFooter>
         <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
@@ -388,7 +403,7 @@ function TrackModalForm({
           )}
           <span>{editing ? "Save track" : "Create track"}</span>
         </Button>
-      </DialogFooter>
+      </SheetFooter>
     </form>
   );
 }
@@ -469,15 +484,17 @@ function PrizeModalForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <DialogHeader>
-        <DialogTitle>{editing ? "Edit prize" : "Add prize"}</DialogTitle>
-        <DialogDescription>
+    <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+      <SheetHeader>
+        <SheetTitle>{editing ? "Edit prize" : "Add prize"}</SheetTitle>
+        <SheetDescription>
           {editing
             ? `Update prize under ${trackName}.`
             : `Add a prize tier under ${trackName}.`}
-        </DialogDescription>
-      </DialogHeader>
+        </SheetDescription>
+      </SheetHeader>
+
+      <SheetBody className="space-y-4">
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -532,21 +549,24 @@ function PrizeModalForm({
       </div>
 
       {activeError && (
-        <div role="alert" className="space-y-1 text-xs text-destructive">
-          <p>{activeError.message}</p>
-          {activeError.fields.length > 0 && (
-            <ul className="list-disc space-y-0.5 pl-4">
-              {activeError.fields.map((f, i) => (
-                <li key={`${f.path}-${i}`}>
-                  {f.path}: {f.message}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription className="space-y-1 text-xs">
+            <p>{activeError.message}</p>
+            {activeError.fields.length > 0 && (
+              <ul className="list-disc space-y-0.5 pl-4">
+                {activeError.fields.map((f, i) => (
+                  <li key={`${f.path}-${i}`}>
+                    {f.path}: {f.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </AlertDescription>
+        </Alert>
       )}
+      </SheetBody>
 
-      <DialogFooter>
+      <SheetFooter>
         <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
           Cancel
         </Button>
@@ -560,7 +580,7 @@ function PrizeModalForm({
           )}
           <span>{editing ? "Save prize" : "Create prize"}</span>
         </Button>
-      </DialogFooter>
+      </SheetFooter>
     </form>
   );
 }
@@ -855,14 +875,14 @@ export function AdminTracksView() {
         )}
       </main>
 
-      <Dialog
+      <Sheet
         open={trackModal.open}
         onOpenChange={(open) => {
           if (!open && !modalBusy)
             setTrackModal({ open: false, editing: null });
         }}
       >
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+        <SheetContent className="sm:max-w-2xl">
           <TrackModalForm
             key={trackModal.editing?.id ?? "new-track"}
             editing={trackModal.editing}
@@ -870,16 +890,16 @@ export function AdminTracksView() {
             onClose={() => setTrackModal({ open: false, editing: null })}
             onBusyChange={setModalBusy}
           />
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      <Dialog
+      <Sheet
         open={prizeModal !== null}
         onOpenChange={(open) => {
           if (!open && !modalBusy) setPrizeModal(null);
         }}
       >
-        <DialogContent className="sm:max-w-lg">
+        <SheetContent className="sm:max-w-lg">
           {prizeModal && (
             <PrizeModalForm
               key={prizeModal.editing?.id ?? `${prizeModal.trackId}-new-prize`}
@@ -890,8 +910,8 @@ export function AdminTracksView() {
               onBusyChange={setModalBusy}
             />
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
       <Dialog
         open={confirmDelete !== null}

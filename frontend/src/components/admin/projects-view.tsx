@@ -6,13 +6,21 @@ import { Download, Loader2, Search, Trophy } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { PaginationBar } from "@/components/layout/pagination-bar";
+import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/simple-select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ListLoading } from "./list-loading";
 import { useExportAdminProjectsCsv } from "@/hooks/mutations/use-admin-export-mutations";
 import { useAdminProjects } from "@/hooks/queries/use-admin-projects";
-import { cn } from "@/lib/utils";
 import type { ProjectStatus } from "@/types/api/projects";
 
 export function AdminProjectsView({
@@ -194,21 +202,21 @@ export function AdminProjectsView({
               </div>
             ) : (
               <div className="staff-results">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs text-muted-foreground">
-                      <th className="py-3 pr-4 font-medium">Project</th>
-                      <th className="py-3 pr-4 font-medium">Team</th>
-                      <th className="py-3 pr-4 font-medium">Main track</th>
-                      <th className="py-3 pr-4 font-medium">Status</th>
-                      <th className="py-3 pr-4 font-medium">Awards</th>
-                      <th className="py-3 text-right font-medium">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="text-xs text-muted-foreground hover:bg-transparent">
+                      <TableHead>Project</TableHead>
+                      <TableHead>Team</TableHead>
+                      <TableHead>Main track</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Awards</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {projectsQuery.data.items.map((project) => (
-                      <tr key={project.id}>
-                        <td data-label="Project" className="py-3 pr-4">
+                      <TableRow key={project.id}>
+                        <TableCell data-label="Project">
                           <p className="font-medium text-foreground">
                             {project.name?.trim() || "Untitled project"}
                           </p>
@@ -217,40 +225,39 @@ export function AdminProjectsView({
                               {project.tagline}
                             </p>
                           )}
-                        </td>
-                        <td
+                        </TableCell>
+                        <TableCell
                           data-label="Team"
-                          className="py-3 pr-4 text-xs text-foreground"
+                          className="text-xs text-foreground"
                         >
                           {project.teamName}
-                        </td>
-                        <td
+                        </TableCell>
+                        <TableCell
                           data-label="Main track"
-                          className="py-3 pr-4 text-xs text-muted-foreground"
+                          className="text-xs text-muted-foreground"
                         >
                           {project.mainTrack?.name ?? "—"}
-                        </td>
-                        <td data-label="Status" className="py-3 pr-4">
-                          <span
-                            className={cn(
-                              "text-sm font-medium",
+                        </TableCell>
+                        <TableCell data-label="Status">
+                          <Badge
+                            variant={
                               project.status === "SUBMITTED"
-                                ? "text-primary"
+                                ? "default"
                                 : project.status === "DISQUALIFIED"
-                                  ? "text-destructive"
-                                  : "text-muted-foreground",
-                            )}
+                                  ? "destructive"
+                                  : "secondary"
+                            }
                           >
                             {project.status === "SUBMITTED"
                               ? "Submitted"
                               : project.status === "DISQUALIFIED"
                                 ? "Disqualified"
                                 : "Draft"}
-                          </span>
-                        </td>
-                        <td
+                          </Badge>
+                        </TableCell>
+                        <TableCell
                           data-label="Awards"
-                          className="py-3 pr-4 font-mono text-xs text-foreground tabular-nums"
+                          className="font-mono text-xs text-foreground tabular-nums"
                         >
                           {project.awards.length > 0 ? (
                             <span className="inline-flex items-center gap-1 text-primary">
@@ -264,8 +271,8 @@ export function AdminProjectsView({
                           ) : (
                             "—"
                           )}
-                        </td>
-                        <td data-label="Actions" className="py-3 text-right">
+                        </TableCell>
+                        <TableCell data-label="Actions" className="text-right">
                           <Link
                             href={`${basePath}/projects/${encodeURIComponent(project.id)}`}
                             className={buttonVariants({
@@ -275,11 +282,11 @@ export function AdminProjectsView({
                           >
                             <span>Review</span>
                           </Link>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
 
