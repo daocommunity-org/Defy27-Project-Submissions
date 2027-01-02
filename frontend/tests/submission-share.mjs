@@ -88,3 +88,23 @@ test("the tagline stands in for an empty description without repetition", () => 
   assert.equal(share.description, project.tagline);
   assert.equal(share.post.split(project.tagline).length, 2);
 });
+
+test("sharing still works without browser sentence segmentation", () => {
+  const original = Intl.Segmenter;
+  try {
+    Intl.Segmenter = undefined;
+    const { description, x } = submissionShare(
+      { ...project, tagline: "🚀".repeat(140) },
+      "Builders",
+      "Tools",
+      "A short introduction.",
+    );
+    assert.equal(description, "🚀".repeat(140));
+    const text = new URL(x).searchParams.get("text");
+    assert.ok(text.includes("🚀"));
+    assert.ok(text.includes("@defy_2027"));
+    assert.ok(!text.includes("�"));
+  } finally {
+    Intl.Segmenter = original;
+  }
+});

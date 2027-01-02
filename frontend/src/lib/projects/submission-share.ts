@@ -18,10 +18,13 @@ export function submissionShare(
   const link = demo || source;
   const organizer = "https://www.linkedin.com/company/daovitcc/posts/";
 
-  const firstSentence = new Intl.Segmenter("en", { granularity: "sentence" })
-    .segment(plainDescription.trim())
-    .containing(0)
-    ?.segment.trim();
+  const canSegment = typeof Intl.Segmenter === "function";
+  const firstSentence =
+    canSegment &&
+    new Intl.Segmenter("en", { granularity: "sentence" })
+      .segment(plainDescription.trim())
+      .containing(0)
+      ?.segment.trim();
   const description =
     firstSentence && firstSentence.length <= 180
       ? firstSentence
@@ -41,7 +44,13 @@ export function submissionShare(
   if (weight(tweet) > budget) {
     const room = budget - weight(intro) - 4;
     let excerpt = "";
-    for (const { segment } of new Intl.Segmenter("en").segment(description)) {
+    const segments = canSegment
+      ? Array.from(
+          new Intl.Segmenter("en").segment(description),
+          ({ segment }) => segment,
+        )
+      : Array.from(description);
+    for (const segment of segments) {
       if (weight(excerpt + segment) > room) break;
       excerpt += segment;
     }
