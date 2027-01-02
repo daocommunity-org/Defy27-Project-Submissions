@@ -6,4 +6,4 @@ The review step keeps confirmation and success in the same dialog. Closing it
 clears the success state so the next submission requires confirmation again.
 
 The success dialog shows the submitted name and a short description.
-Confetti lasts 3.5 seconds. Post on X opens an editable draft.
+Fresh confetti falls from the top for 4.5 seconds, then the last pieces drift offscreen. Post on X opens an editable draft.

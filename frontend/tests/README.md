@@ -23,7 +23,7 @@
 
 Run `node --test tests/submission-share.mjs` with Node 24 from the frontend.
 
-1. Submit a complete project. Check the project name, 3.5 seconds of confetti and the X draft.
+1. Submit a complete project. Check the project name, 4.5 seconds of continuous confetti from the top and the X draft.
 2. Close and resubmit twice. Confirm each time and check that the effect replays.
 3. Save, refresh, or simulate a rejected request. No celebration should appear.
 4. Check reduced motion, narrow screens and a single full-width Post on X action.
