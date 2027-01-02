@@ -571,7 +571,7 @@ async fn submitted_track_guards_block_delete_and_kind_or_sponsor_changes() {
 fn webp_only_image_mode_accepts_webp_and_rejects_png_and_jpeg() {
     let mut png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR".to_vec();
     png.extend_from_slice(&[0u8; 16]);
-    let jpeg = b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00".to_vec();
+    let jpeg = b"\xFF\xD8\xFF\xE0\x00\x10JFIF\x00\x01\xFF\xD9".to_vec();
     let webp = b"RIFF\x12\x00\x00\x00WEBPVP8 \x06\x00\x00\x00\x00\x00\x00\x00\x00\x00".to_vec();
     let bad_webp = b"RIFF\x00\x00\x00\x00WEBPVP8 ".to_vec();
 

@@ -11,7 +11,11 @@ fn sniff_image(bytes: &[u8]) -> Option<(&'static str, &'static str)> {
     // PNG: 8-byte signature + 4-byte IHDR length + "IHDR" chunk type (min 24 bytes for IHDR header).
     if bytes.len() >= 24 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") && &bytes[12..16] == b"IHDR" {
         Some(("image/png", "png"))
-    } else if bytes.len() >= 4 && bytes.starts_with(b"\xFF\xD8\xFF") && bytes[3] >= 0xC0 {
+    } else if bytes.len() >= 12
+        && bytes.starts_with(b"\xFF\xD8\xFF")
+        && bytes[3] >= 0xC0
+        && bytes.ends_with(b"\xFF\xD9")
+    {
         Some(("image/jpeg", "jpg"))
     } else if bytes.len() >= 16 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
         let riff_size = u32::from_le_bytes(bytes[4..8].try_into().ok()?) as usize;
