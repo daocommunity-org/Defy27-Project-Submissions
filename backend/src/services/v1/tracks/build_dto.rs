@@ -15,6 +15,10 @@ pub fn build_track_dto(
         kind: track.kind,
         sponsor: sponsor.map(TrackSponsorDto::from),
         description: track.description,
+        qualification_requirements: serde_json::from_value(track.qualification_requirements)
+            .unwrap_or_default(),
+        extra_points: serde_json::from_value(track.extra_points).unwrap_or_default(),
+        resources: serde_json::from_value(track.resources).unwrap_or_default(),
         display_order: track.display_order,
         prizes: prizes.into_iter().map(TrackPrizeDto::from).collect(),
         created_at: track.created_at,

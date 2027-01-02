@@ -4,6 +4,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 use validator::Validate;
 
+use crate::dto::v1::tracks::TrackResourceDto;
 use crate::models::enums::TrackKind;
 use crate::utils::serde::{deserialize_nullable_option, deserialize_nullable_uuid};
 
@@ -19,9 +20,15 @@ pub struct UpdateTrackRequest {
     /// Optional updated sponsor UUID (`null` clears; required when effective kind is `SPONSOR`).
     #[serde(default, deserialize_with = "deserialize_nullable_uuid")]
     pub sponsor_id: Option<Option<Uuid>>,
-    /// Optional updated description (`null` or blank clears; `<= 2000` chars).
+    /// Optional updated description (`null` or blank clears; `<= 10000` chars).
     #[serde(default, deserialize_with = "deserialize_nullable_option")]
     pub description: Option<Option<String>>,
+    /// Optional updated qualification requirements (`[]` clears; `<= 20` items, `1..=500` chars each).
+    pub qualification_requirements: Option<Vec<String>>,
+    /// Optional updated bonus / extra-points criteria (`[]` clears; `<= 20` items, `1..=500` chars each).
+    pub extra_points: Option<Vec<String>>,
+    /// Optional updated links and resources (`[]` clears; `<= 20` items, `https://` URLs).
+    pub resources: Option<Vec<TrackResourceDto>>,
     /// Optional updated sort order ascending (`0..=10000`).
     #[validate(range(min = 0, max = 10000, message = "Must be between 0 and 10000"))]
     pub display_order: Option<i32>,

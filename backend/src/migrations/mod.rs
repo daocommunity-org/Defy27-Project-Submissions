@@ -10,6 +10,7 @@ mod m20261228_000005_create_tracks_and_prizes;
 mod m20261228_000006_create_projects_tables;
 mod m20261228_000007_create_project_awards;
 mod m20270102_000008_add_sponsor_socials;
+mod m20270102_000009_add_track_challenge_details;
 
 /// Registers and executes all database migrations in order.
 pub struct Migrator;
@@ -26,6 +27,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261228_000006_create_projects_tables::Migration),
             Box::new(m20261228_000007_create_project_awards::Migration),
             Box::new(m20270102_000008_add_sponsor_socials::Migration),
+            Box::new(m20270102_000009_add_track_challenge_details::Migration),
         ]
     }
 }

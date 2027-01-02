@@ -46,6 +46,12 @@ pub async fn get_public_sponsor(
                 id: track.id,
                 name: track.name,
                 description: track.description,
+                qualification_requirements: serde_json::from_value(
+                    track.qualification_requirements,
+                )
+                .unwrap_or_default(),
+                extra_points: serde_json::from_value(track.extra_points).unwrap_or_default(),
+                resources: serde_json::from_value(track.resources).unwrap_or_default(),
                 display_order: track.display_order,
                 prizes,
             }
