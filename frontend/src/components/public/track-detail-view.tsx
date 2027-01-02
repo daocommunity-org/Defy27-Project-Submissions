@@ -29,6 +29,10 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
   const track = trackQuery.data;
   const showcaseOpen = Boolean(eventQuery.data?.showcaseOpen);
   const safeSponsorLogo = safeExternalUrl(track?.sponsor?.logoUrl);
+  const validResources = (track?.resources ?? []).flatMap((resource) => {
+    const href = safeExternalUrl(resource.url);
+    return href ? [{ label: resource.label, href }] : [];
+  });
 
   return (
     <div>
@@ -210,32 +214,28 @@ export function PublicTrackDetailView({ trackId }: { trackId: string }) {
               </section>
             )}
 
-            {track.resources.length > 0 && (
+            {validResources.length > 0 && (
               <section className="space-y-4">
                 <h2 className="text-lg font-medium tracking-tight text-foreground">
                   Links &amp; resources
                 </h2>
                 <div className="flex flex-wrap gap-2">
-                  {track.resources.map((resource, idx) => {
-                    const href = safeExternalUrl(resource.url);
-                    if (!href) return null;
-                    return (
-                      <a
-                        key={`${resource.label}-${idx}`}
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card/70 px-4 text-xs font-medium text-foreground/85 transition-colors hover:border-primary/50 hover:text-primary"
-                      >
-                        <span>{resource.label}</span>
-                        <ArrowUpRight
-                          className="size-3.5 text-muted-foreground"
-                          strokeWidth={1.5}
-                          aria-hidden="true"
-                        />
-                      </a>
-                    );
-                  })}
+                  {validResources.map((resource, idx) => (
+                    <a
+                      key={`${resource.label}-${idx}`}
+                      href={resource.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-card/70 px-4 text-xs font-medium text-foreground/85 transition-colors hover:border-primary/50 hover:text-primary"
+                    >
+                      <span>{resource.label}</span>
+                      <ArrowUpRight
+                        className="size-3.5 text-muted-foreground"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
+                    </a>
+                  ))}
                 </div>
               </section>
             )}

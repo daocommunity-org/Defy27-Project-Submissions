@@ -143,7 +143,7 @@ export function PublicSponsorsView() {
                           ) : (
                             <span
                               aria-hidden="true"
-                              className="grid size-12 shrink-0 place-items-center rounded-xl bg-secondary text-xl font-medium text-primary"
+                              className="grid size-14 shrink-0 place-items-center rounded-xl bg-secondary text-xl font-medium text-primary"
                             >
                               {sponsor.name.slice(0, 1)}
                             </span>
@@ -151,7 +151,7 @@ export function PublicSponsorsView() {
                           <h2 className="truncate text-xl font-medium tracking-tight text-foreground">
                             <Link
                               href={`/sponsors/${encodeURIComponent(sponsor.id)}`}
-                              className="transition-colors after:absolute after:inset-0 group-hover:text-primary hover:text-primary"
+                              className="transition-colors after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-ring group-hover:text-primary hover:text-primary"
                             >
                               {sponsor.name}
                             </Link>

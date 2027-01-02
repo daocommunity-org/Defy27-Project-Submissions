@@ -90,6 +90,17 @@ function buildSocialItems(urls: SponsorSocialUrls): SocialItem[] {
   return items;
 }
 
+export function hasValidSocialLinks(urls: SponsorSocialUrls): boolean {
+  return (
+    Boolean(safeExternalUrl(urls.xUrl)) ||
+    Boolean(safeExternalUrl(urls.linkedinUrl)) ||
+    Boolean(safeExternalUrl(urls.instagramUrl)) ||
+    Boolean(safeExternalUrl(urls.githubUrl)) ||
+    Boolean(safeExternalUrl(urls.discordUrl)) ||
+    Boolean(safeExternalUrl(urls.telegramUrl))
+  );
+}
+
 export function SponsorSocialLinks({
   urls,
   variant = "chips",

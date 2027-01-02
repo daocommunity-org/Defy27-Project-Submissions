@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, Globe, Loader2 } from "lucide-react";
 
 import { PublicHeading } from "./public-heading";
-import { SponsorSocialLinks } from "./sponsor-social-links";
+import { hasValidSocialLinks, SponsorSocialLinks } from "./sponsor-social-links";
 import { Button } from "@/components/ui/button";
 import { MarkdownProse } from "@/components/ui/markdown-prose";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -123,13 +123,7 @@ export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
                     </p>
                   )}
 
-                  {(safeWebsite ||
-                    sponsor.xUrl ||
-                    sponsor.linkedinUrl ||
-                    sponsor.instagramUrl ||
-                    sponsor.githubUrl ||
-                    sponsor.discordUrl ||
-                    sponsor.telegramUrl) && (
+                  {(safeWebsite || hasValidSocialLinks(sponsor)) && (
                     <div className="flex flex-wrap items-center gap-2 border-t border-border pt-5">
                       {safeWebsite && (
                         <a
@@ -186,13 +180,13 @@ export function PublicSponsorDetailView({ sponsorId }: { sponsorId: string }) {
                             <p className="text-xs text-muted-foreground">
                               {[
                                 track.qualificationRequirements.length > 0
-                                  ? `${track.qualificationRequirements.length} requirements`
+                                  ? `${track.qualificationRequirements.length} ${track.qualificationRequirements.length === 1 ? "requirement" : "requirements"}`
                                   : null,
                                 track.extraPoints.length > 0
-                                  ? `${track.extraPoints.length} extra points`
+                                  ? `${track.extraPoints.length} ${track.extraPoints.length === 1 ? "extra point" : "extra points"}`
                                   : null,
                                 track.resources.length > 0
-                                  ? `${track.resources.length} resources`
+                                  ? `${track.resources.length} ${track.resources.length === 1 ? "resource" : "resources"}`
                                   : null,
                               ]
                                 .filter(Boolean)
