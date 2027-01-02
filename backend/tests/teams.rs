@@ -66,6 +66,8 @@ impl EventWindowGuard {
             showcase_release_at: Set(now + Duration::hours(end_offset_hours + 2)),
             min_team_size: Set(min_team_size),
             max_team_size: Set(max_team_size),
+            submissions_open: Set(start_offset_hours <= 0 && end_offset_hours > 0),
+            showcase_open: Set(false),
             created_at: Set(now),
             created_by: Set(None),
             updated_at: Set(now),
@@ -101,6 +103,7 @@ impl EventWindowGuard {
         active.showcase_release_at = Set(now + Duration::hours(end_offset_hours + 2));
         active.min_team_size = Set(min_team_size);
         active.max_team_size = Set(max_team_size);
+        active.submissions_open = Set(start_offset_hours <= 0 && end_offset_hours > 0);
         active.updated_at = Set(now);
         active.update(db).await.unwrap();
     }
@@ -123,6 +126,8 @@ impl EventWindowGuard {
                 showcase_release_at: Set(prev.showcase_release_at),
                 min_team_size: Set(prev.min_team_size),
                 max_team_size: Set(prev.max_team_size),
+                submissions_open: Set(prev.submissions_open),
+                showcase_open: Set(prev.showcase_open),
                 created_at: Set(prev.created_at),
                 created_by: Set(prev.created_by),
                 updated_at: Set(prev.updated_at),

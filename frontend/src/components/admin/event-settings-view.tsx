@@ -8,6 +8,7 @@ import {
   toDatetimeLocalValue,
 } from "@/components/admin/form-styles";
 import { PageHeader } from "@/components/layout/page-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -71,6 +72,10 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
   const [formOverride, setFormOverride] = useState<EventFormState | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [switchAction, setSwitchAction] = useState<{
+    field: "submissionsOpen" | "showcaseOpen";
+    next: boolean;
+  } | null>(null);
 
   const form = formOverride ?? base;
   const isDirty =
@@ -155,8 +160,102 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
     }
   };
 
+  const confirmSwitch = async () => {
+    if (!switchAction) return;
+    try {
+      await updateMutation.mutateAsync({
+        [switchAction.field]: switchAction.next,
+      });
+      setSwitchAction(null);
+      setSavedNotice(true);
+    } catch {
+      // Displayed inside the dialog
+    }
+  };
+
   return (
     <form onSubmit={handleSubmit} className="staff-settings space-y-10">
+      {event && (
+        <section className="space-y-4">
+          <div>
+            <h2>Manual controls</h2>
+            <p className="text-xs text-muted-foreground">
+              Timers are shown to users for guidance. These switches control
+              actual API access immediately.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card/50 p-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium text-foreground">
+                    Submissions
+                  </p>
+                  <Badge
+                    variant={event.submissionsOpen ? "default" : "destructive"}
+                  >
+                    {event.submissionsOpen ? "Open" : "Closed"}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {event.submissionsOpen
+                    ? "Teams can create, edit, and submit."
+                    : "All team and submission writes are locked."}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant={event.submissionsOpen ? "destructive" : "default"}
+                size="sm"
+                disabled={updateMutation.isPending}
+                onClick={() => {
+                  updateMutation.reset();
+                  setSwitchAction({
+                    field: "submissionsOpen",
+                    next: !event.submissionsOpen,
+                  });
+                }}
+              >
+                {event.submissionsOpen ? "Close" : "Open"}
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-card/50 p-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium text-foreground">
+                    Public showcase
+                  </p>
+                  <Badge variant={event.showcaseOpen ? "default" : "secondary"}>
+                    {event.showcaseOpen ? "Live" : "Hidden"}
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {event.showcaseOpen
+                    ? "Submitted projects are publicly visible."
+                    : "Visitors see the countdown or opening soon screen."}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant={event.showcaseOpen ? "destructive" : "default"}
+                size="sm"
+                disabled={updateMutation.isPending}
+                onClick={() => {
+                  updateMutation.reset();
+                  setSwitchAction({
+                    field: "showcaseOpen",
+                    next: !event.showcaseOpen,
+                  });
+                }}
+              >
+                {event.showcaseOpen ? "Hide" : "Open"}
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {!event && (
         <div className="border-b border-warning/60 pb-4 text-sm text-warning">
           No event window is configured yet. Set start, deadline, and showcase
@@ -432,6 +531,67 @@ function EventSettingsForm({ event }: { event: EventSettingsDto | null }) {
               disabled={updateMutation.isPending}
               aria-busy={updateMutation.isPending}
               onClick={() => void confirmSave()}
+            >
+              {updateMutation.isPending && (
+                <Loader2
+                  className="size-4 animate-spin"
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+              )}
+              <span>Confirm</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={switchAction !== null}
+        onOpenChange={(open) => {
+          if (!open && !updateMutation.isPending) setSwitchAction(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {switchAction?.field === "submissionsOpen"
+                ? switchAction.next
+                  ? "Open submissions?"
+                  : "Close submissions?"
+                : switchAction?.next
+                  ? "Open public showcase?"
+                  : "Hide public showcase?"}
+            </DialogTitle>
+            <DialogDescription>
+              {switchAction?.field === "submissionsOpen"
+                ? switchAction.next
+                  ? "Teams will immediately be able to create, edit, and submit projects."
+                  : "All participant team and project edits will immediately be blocked."
+                : switchAction?.next
+                  ? "All submitted projects will immediately become publicly visible."
+                  : "Visitors will immediately see the countdown or opening soon screen."}
+            </DialogDescription>
+          </DialogHeader>
+          {updateMutation.error && (
+            <p role="alert" className="text-xs text-destructive">
+              {updateMutation.error.message}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={updateMutation.isPending}
+              onClick={() => setSwitchAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant={switchAction?.next ? "default" : "destructive"}
+              disabled={updateMutation.isPending}
+              aria-busy={updateMutation.isPending}
+              onClick={() => void confirmSwitch()}
             >
               {updateMutation.isPending && (
                 <Loader2

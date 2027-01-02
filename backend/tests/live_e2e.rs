@@ -72,6 +72,8 @@ impl EventGuard {
                 showcase_release_at: Set(prev.showcase_release_at),
                 min_team_size: Set(prev.min_team_size),
                 max_team_size: Set(prev.max_team_size),
+                submissions_open: Set(prev.submissions_open),
+                showcase_open: Set(prev.showcase_open),
                 created_at: Set(prev.created_at),
                 created_by: Set(prev.created_by),
                 updated_at: Set(prev.updated_at),
